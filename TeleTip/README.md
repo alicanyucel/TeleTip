@@ -3,7 +3,7 @@
 [![CI/CD](https://github.com/alicanyucel/TeleTip/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/alicanyucel/TeleTip/actions/workflows/ci-cd.yml)
 [![codecov](https://codecov.io/gh/alicanyucel/TeleTip/branch/master/graph/badge.svg)](https://codecov.io/gh/alicanyucel/TeleTip)
 
-TeleTip, yapay zekâ destekli uzaktan sağlık hizmetleri için geliştirilen bir .NET Web API projesidir. Sistem; hasta ve doktor yönetimi, görüntülü görüşme, gerçek zamanlı chat, IoT sağlık verileri, AI analiz modeli ve blockchain üzerinde sağlık kaydı doğrulama altyapısı içerir.
+TeleTip, yapay zekâ destekli uzaktan sağlık hizmetleri için geliştirilen bir .NET Web API projesidir. Sistem; hasta ve doktor yönetimi, görüntülü görüşme, gerçek zamanlı chat, IoT sağlık verileri, DICOM görüntüleri, AI analiz modeli ve blockchain üzerinde sağlık kaydı doğrulama altyapısı içerir.
 
 Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, doktorların bu verilere erişmesini kolaylaştırmak ve uzaktan sağlık hizmetlerini tek bir platformda sunmaktır.
 
@@ -21,6 +21,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [Görüntülü Görüşme ve Chat](#görüntülü-görüşme-ve-chat)
 - [Blockchain](#blockchain)
 - [IoT ve AI](#iot-ve-ai)
+- [DICOM Görüntü Yönetimi](#dicom-görüntü-yönetimi)
 - [Samsung Galaxy Watch 8](#samsung-galaxy-watch-8)
 - [Güvenlik](#güvenlik)
 - [KVKK ve GDPR](#kvkk-ve-gdpr)
@@ -49,6 +50,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - Health Checks
 - Docker Compose
 - MQTT / Mosquitto
+- DICOM / fo-dicom
 - Wear OS ve Kotlin
 - Samsung Health entegrasyon sınırı
 
@@ -456,7 +458,7 @@ Ollama üzerinden çalışan yerel AI analiz motoru; hastanın son sağlık öl�
 }
 ```
 
-Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `ClinicalHandover`, `PlainLanguageExplanation`, `SymptomTimeline` ve `VisitQuestionPreparation` şeklindedir. Ek olarak `POST /api/telecare/analyses/clinical-handover`, `/plain-language`, `/symptom-timeline` ve `/visit-questions` uçları hasta ve isteğe bağlı görüşme kimliği alır; yetki kontrolünden sonra gerekli kayıtları sunucu tarafında toplar ve sonucu `AiAnalysis` tablosuna kaydeder. Hekimlerin acil durum profilini AI bağlamına ekleyebilmesi için hastanın profil paylaşım izni açık olmalıdır. Belirti zaman çizelgesi, ayrı yapılandırılmış belirti kaydı bulunmadığından yalnızca görüşme notu/mesajları ve acil durum olaylarında açıkça yazılanları listeler; ölçümden belirti çıkarmaz. Bu dört yeni analiz tanı/tedavi üretmez ve risk puanı oluşturmaz. Analiz sonucu ve diğer analiz kayıtları `GET /api/telecare/analyses/{id}` üzerinden, mevcut hasta erişim kurallarıyla alınır.
+Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `ClinicalHandover`, `PlainLanguageExplanation`, `SymptomTimeline`, `VisitQuestionPreparation`, `TeamMeetingSummary` ve `DicomMetadataReview` şeklindedir. Ek olarak `POST /api/telecare/analyses/clinical-handover`, `/plain-language`, `/symptom-timeline` ve `/visit-questions` uçları hasta ve isteğe bağlı görüşme kimliği alır; yetki kontrolünden sonra gerekli kayıtları sunucu tarafında toplar ve sonucu `AiAnalysis` tablosuna kaydeder. Hekimlerin acil durum profilini AI bağlamına ekleyebilmesi için hastanın profil paylaşım izni açık olmalıdır. Belirti zaman çizelgesi, ayrı yapılandırılmış belirti kaydı bulunmadığından yalnızca görüşme notu/mesajları ve acil durum olaylarında açıkça yazılanları listeler; ölçümden belirti çıkarmaz. Bu dört yeni analiz tanı/tedavi üretmez ve risk puanı oluşturmaz. Analiz sonucu ve diğer analiz kayıtları `GET /api/telecare/analyses/{id}` üzerinden, mevcut hasta erişim kurallarıyla alınır.
 
 ### Bakım toplantıları ve dashboard API
 
@@ -491,6 +493,14 @@ docker exec teletip-ollama ollama pull qwen2.5:7b
 Compose yapılandırması API'yi `http://ollama:11434` adresine yönlendirir; model indirildikten sonra analiz endpoint'i kullanılabilir. Modelin indirilmesi ve çalıştırılması ciddi disk/RAM/CPU/GPU kaynağı gerektirebilir; servis varsayılan Compose profilinde kapalıdır.
 
 Bu özellik klinik olarak doğrulanmış bir tanı veya puanlama sistemi değildir. Model çıktısı yalnızca karar desteği amaçlıdır ve doktor değerlendirmesinin yerine geçmez. Yalnızca atanmış doktorlar analiz başlatabilir; sağlık verileri yapılandırdığınız Ollama sunucusuna gönderilir. Sağlık verisi mevzuatı, erişim güvenliği ve model sağlayıcısı/veri saklama koşulları üretim kullanımından önce ayrıca değerlendirilmelidir.
+
+## DICOM Görüntü Yönetimi
+
+TeleTip, hasta bazında DICOM görüntü dosyalarının yüklenmesini, ayrıştırılmasını ve saklanmasını destekler. `POST /api/dicom/studies` uç noktası yetkili kullanıcı tarafından bir hasta ve DICOM dosyasıyla çağrılır; dosya sunucuda güvenli bir adla saklanır ve standart DICOM etiketleri `DicomStudy` kaydıyla ilişkilendirilir.
+
+DICOM kaydı; hasta, yükleyen kullanıcı, kaynak dosya adı, saklama yolu, Study/Series/SOP Instance UID, modalite, çalışma tarihi, seri/çalışma açıklaması ve ayrıştırılan metadata bilgisini içerir. Yalnızca erişim yetkisi bulunan doktorlar ve hastalar kayıtları görüntüleyebilir. Desteklenen uçlar ve ayrıntılı kullanım Swagger arayüzünde bulunur.
+
+DICOM dosyaları yalnızca dosya saklama alanında tutulur; hassas hasta verileri AI/Ollama veya blockchain'e otomatik olarak gönderilmez. Üretim ortamında dosya dizini, yedekleme, şifreleme, erişim denetimi ve veri saklama süresi ayrıca yapılandırılmalıdır. Bu modül klinik görüntüleme veya radyolojik teşhis sistemi değildir.
 
 ## Samsung Galaxy Watch 8 ve MQTT
 
@@ -806,7 +816,7 @@ https://codecov.io/gh/alicanyucel/TeleTip
 
 ### Projenin Amacı
 
-TeleTip; hastaların, doktorların ve sağlık kuruluşlarının uzaktan sağlık hizmetlerini güvenli ve düzenli şekilde yürütebilmesi amacıyla geliştirilen dijital sağlık platformudur. Proje; hasta ve doktor yönetimi, görüntülü görüşme, gerçek zamanlı mesajlaşma, IoT sağlık verileri, yapay zekâ destekli analiz ve blockchain tabanlı kayıt doğrulama altyapılarını tek bir sistemde birleştirir.
+TeleTip; hastaların, doktorların ve sağlık kuruluşlarının uzaktan sağlık hizmetlerini güvenli ve düzenli şekilde yürütebilmesi amacıyla geliştirilen dijital sağlık platformudur. Proje; hasta ve doktor yönetimi, görüntülü görüşme, gerçek zamanlı mesajlaşma, IoT sağlık verileri, DICOM görüntüleri, yapay zekâ destekli analiz ve blockchain tabanlı kayıt doğrulama altyapılarını tek bir sistemde birleştirir.
 
 TeleTip’in amacı yalnızca görüntülü görüşme sağlamak değildir. Hastaya ait sağlık ölçümlerinin farklı cihazlardan alınması, merkezi olarak saklanması, doktor tarafından incelenmesi ve gelecekte yapay zekâ ile analiz edilmesi hedeflenmektedir. Böylece özellikle kronik hastaların, yaşlıların ve düzenli takip gerektiren kişilerin sağlık süreçleri uzaktan izlenebilir hale getirilebilir.
 
@@ -843,8 +853,9 @@ TeleTip aşağıdaki sorunları azaltmayı hedefler:
 5. **Sağlık ölçümleri:** Kalp atışı, tansiyon, glikoz, oksijen, sıcaklık ve benzeri verilerin standart modelde saklanması.
 6. **IoT cihaz yönetimi:** Akıllı saat, tansiyon cihazı, glikometre ve benzeri cihazların sisteme bağlanabilmesi.
 7. **Yapay zekâ analiz altyapısı:** Risk tespiti, trend analizi, uyarı ve risk skoru üretimine uygun yapı.
-8. **Reçete, rapor ve bildirim yönetimi:** Sağlık sürecine ait ek kayıtların yönetilmesi.
-9. **Blockchain doğrulama:** Sağlık verisinin kendisini paylaşmadan kayıt bütünlüğünün hash ile doğrulanması.
+8. **DICOM görüntü yönetimi:** DICOM dosyalarının güvenli saklanması, metadata ayrıştırılması ve hasta ile ilişkilendirilmesi.
+9. **Reçete, rapor ve bildirim yönetimi:** Sağlık sürecine ait ek kayıtların yönetilmesi.
+10. **Blockchain doğrulama:** Sağlık verisinin kendisini paylaşmadan kayıt bütünlüğünün hash ile doğrulanması.
 
 ### Samsung Galaxy Watch 8 IoT Entegrasyonu
 
