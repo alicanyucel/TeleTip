@@ -78,6 +78,10 @@ builder.Services.AddCors(options =>
 });
 
 // ── JWT Auth ──────────────────────────────────────────────────────────────
+var jwtSecretKey = builder.Configuration["Jwt:SecretKey"];
+if (string.IsNullOrWhiteSpace(jwtSecretKey) || Encoding.UTF8.GetByteCount(jwtSecretKey) < 32)
+    throw new InvalidOperationException("Configure Jwt:SecretKey with a strong secret of at least 32 UTF-8 bytes using a secret manager or environment variable.");
+
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>
     {
@@ -89,11 +93,22 @@ builder.Services.AddAuthentication("Bearer")
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:SecretKey"]!))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecretKey))
         };
         options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
         {
+            OnTokenValidated = context =>
+            {
+                var tenantIds = context.Principal?.FindAll("tenant_id")
+                    .Select(claim => claim.Value)
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Distinct(StringComparer.Ordinal)
+                    .Take(2)
+                    .ToArray();
+                if (tenantIds is not { Length: 1 })
+                    context.Fail("The authenticated token must contain exactly one authorized tenant_id claim.");
+                return Task.CompletedTask;
+            },
             OnMessageReceived = context =>
             {
                 var accessToken = context.Request.Query["access_token"];

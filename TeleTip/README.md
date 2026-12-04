@@ -482,7 +482,7 @@ Kayıtlı ve aktif cihaz, kendi cihaz UUID'sini MQTT kullanıcı adı olarak kul
 teletip/tenants/{tenantId}/patients/{patientId}/devices/{deviceId}/measurements
 ```
 
-Cihaz kayıt isteği tenant bağlamı için `X-Tenant-Id` başlığını taşımalıdır. Broker ACL'si her hesabın yalnızca kullanıcı adıyla eşleşen `{deviceId}` topic segmentine yazmasına izin verir; `teletip-api` hesabı yalnızca ölçümleri okuyabilir çünkü bu kullanıcı adı kayıtlı bir UUID cihaz kimliği değildir. Backend ayrıca topic'teki tenant/hasta/cihaz eşleşmesini ve cihazın aktif kayıt durumunu doğrular.
+Tenant kapsamı kullanıcı tarafından gönderilen bir başlıktan alınmaz; JWT sağlayıcısı her erişim token'ına tam olarak bir imzalı ve yetkili `tenant_id` claim'i koymalıdır. Broker ACL'si her cihaz hesabının yalnızca kullanıcı adıyla eşleşen `{deviceId}` topic segmentine yazmasına izin verir; `teletip-api` hesabı yalnızca ölçümleri okuyabilir. Backend topic'teki tenant/hasta/cihaz eşleşmesini ve cihazın aktif kaydını ayrıca doğrular.
 
 Örnek MQTT payload:
 
@@ -602,7 +602,7 @@ Health Connect READ_BLOOD_PRESSURE ve READ_BLOOD_GLUCOSE (kullanıcıdan çalı�
 
 ## Güvenlik
 
-Test projesinde Doctor/Patient JWT claim doğrulaması, TURN yapılandırması ve API erişim kontrolleri için otomatik güvenlik regresyon testleri bulunur. Yerel HTTP entegrasyon testleri kimlik doğrulamamış chat erişimini, hastanın hasta listesini veya başka bir hastanın kaydını istemesini, doktorun atanmadığı görüşmenin chat geçmişine erişmesini ve sayfalı geçmişin görüşme kapsamını doğrular. Test auth şeması ve bellek içi veritabanı kullanılır; production JWT sağlayıcısını veya gerçek bir dağıtımı sınamaz.
+Test projesinde Doctor/Patient kimlik doğrulaması, tenant sınırları, TURN yapılandırması ve API erişim kontrolleri için otomatik güvenlik regresyon testleri bulunur. HTTP entegrasyon testleri kimlik doğrulamamış chat erişimini, sahte `X-Tenant-Id` başlığının tenant kapsamını değiştirememesini, hastanın başka kaydına erişmesini, doktorun atanmadığı görüşmenin chat geçmişine erişmesini ve sayfalı geçmişin görüşme kapsamını doğrular. Test auth şeması ve bellek içi veritabanı kullanılır; production JWT sağlayıcısını veya gerçek bir dağıtımı sınamaz.
 
 Testleri çalıştırmak için:
 
@@ -610,24 +610,39 @@ Testleri çalıştırmak için:
 dotnet test .\tests\TeleTip.Tests\TeleTip.Tests.csproj --filter FullyQualifiedName~TeleCareSecurityIntegrationTests
 ```
 
-Bu otomatik kontroller bağımsız penetrasyon testi değildir ve gerçek deployment üzerinde güvenlik değerlendirmesinin yerine geçmez. Production öncesi bağımsız, yetkili ve kapsamı yazılı bir penetrasyon testi yapılmalı; bulgular giderilip yeniden test edilmelidir.
+API artık varsayılan bir JWT anahtarı içermez. Yerel çalıştırmada proje için User Secrets başlatıp sadece geliştirme makinesinde saklanan güçlü bir değer ayarlayın; gerçek anahtarı kaynak koda veya README'ye yazmayın:
+
+```powershell
+dotnet user-secrets init --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
+dotnet user-secrets set "Jwt:SecretKey" "<en-az-32-byte-rastgele-gelistirme-anahtari>" --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
+```
+
+Repository düzeyinde ele alınan yüksek riskli bulgular:
+
+- Tenant bağlamı artık `X-Tenant-Id` başlığından değil, JWT imzası doğrulandıktan sonra okunan tek `tenant_id` claim'inden alınır. Claim eksik/çelişkiliyse token reddedilir; tenant bilgisi yoksa veri sorguları hiçbir tenant kaydını döndürmez. Yeni kayıtlar oturum tenant'ına bağlanır ve farklı tenant'a ait açıkça işaretlenmiş kayıt ekleme reddedilir.
+- Repodaki tahmin edilebilir JWT imza anahtarı kaldırıldı. API, `Jwt:SecretKey` en az 32 UTF-8 byte olmadığında başlamaz.
+- NuGet taramasında görülen yüksek riskli AutoMapper ve `System.Security.Cryptography.Pkcs` paketleri kaldırıldı/yamalı sürüme yükseltildi. Son `dotnet list package --vulnerable --include-transitive` taramasında yüksek bulgu kalmadı; bir orta seviye OpenTelemetry bildirimi hâlâ mevcut.
+- Tenant izolasyonu ve sahte header davranışı için entegrasyon regresyon testi eklendi.
+
+Bu repository düzeltmeleri gerçek dağıtımda doğrulanmış güvenlik sertifikası değildir. **Bağımsız, yetkili ve kapsamı yazılı production penetrasyon testi henüz yapılmadı**; production öncesi test yapılmalı, kritik/yüksek bulgular giderilmeli ve bağımsız yeniden testle kapanış doğrulanmalıdır. Testte `tenant_id` claim'inin güvenilir kimlik sağlayıcısı tarafından kullanıcıya gerçekten yetki verilmiş tenant ile üretildiğini ayrıca doğrulayın. TenantId değeri boş olan mevcut veriler yeni filtrelerde görünmez; dağıtımdan önce veritabanı sahibi doğrulanmış bir sahiplik eşlemesiyle bu kayıtları tenant'lara atamalıdır. Kaynağı doğrulanmayan kayıtları otomatik olarak tek tenant'a bağlamayın.
 
 - JWT authentication
 - Controller seviyesinde `[Authorize]`
 - SignalR hub seviyesinde `[Authorize]`
 - Doktor/hasta rol politikaları ve JWT kimlik claim’leri
 - Görüşme katılımcısı doğrulaması; chat geçmişi ve mesaj gönderiminde görüşme bazlı erişim kontrolü
-- Tenant bazlı global query filter
+- İmzalı JWT `tenant_id` claim'ine bağlı, tenant bilgisi yokken kapalı tenant query filter ve kayıt sahipliği ataması
 - Hassas sağlık verisini blockchain’e göndermeme
 - Private key’leri User Secrets/environment variable ile saklama
 - HTTPS kullanımı
 
 Production ortamında ayrıca şu önlemler alınmalıdır:
 
-- Gerçek ve güçlü JWT secret kullanımı
+- Secret manager/environment üzerinden en az 32 UTF-8 byte güçlü `Jwt:SecretKey` sağlanması (uygulama bunu başlangıçta doğrular)
+- JWT sağlayıcısının her erişim token'ına tek ve doğru `tenant_id` claim'i eklediğinin doğrulanması
 - Refresh token mekanizması
 - TURN sunucusunu production ortamında kurup TLS, kota ve erişim kurallarıyla güvenli yapılandırma
-- Production öncesi yetkili ve kapsamı belirlenmiş bağımsız penetrasyon testi; bulguların giderilmesi ve yeniden test edilmesi
+- Production öncesi henüz yapılmamış bağımsız, yetkili penetrasyon testi; kritik/yüksek bulguların giderilmesi ve yeniden test edilmesi
 - Rate limiting ayarlarının gözden geçirilmesi
 - CORS adreslerinin sadece güvenilir domain’lerle sınırlandırılması
 - Secret manager kullanımı
@@ -641,7 +656,7 @@ Production ortamında ayrıca şu önlemler alınmalıdır:
 - API reverse proxy'si dış HTTPS'yi sağlamalı; compose API portunu yalnızca loopback'e açar.
 - `TURN_URL` değeri `turns:turn.example.com:5349?transport=tcp` biçiminde, sertifikası geçerli TURN sunucusuna işaret etmelidir. Coturn için `docker/coturn/turnserver.conf.example` şablonunu, `TURN_SHARED_SECRET` ile aynı güçlü secret, TLS sertifikaları, realm ve sunucuya özgü relay/IP ayarlarıyla tamamlayın.
 
-Cihaz UUID'siyle broker hesabı oluşturulduktan ve cihaz `X-Tenant-Id` ile kaydedildikten sonra Galaxy Watch uygulamasına `ssl://<MQTT_HOST>:8883`, tenant/hasta UUID'leri, device UUID'si (username) ve cihaz parolasını girin. Uygulama parola varsa TLS olmayan bağlantıyı ve UUID ile eşleşmeyen kullanıcı adını reddeder. Üretim ortamını başlatın:
+Cihaz UUID'siyle broker hesabı oluşturulduktan ve tenant claim'i içeren geçerli JWT ile cihaz kaydedildikten sonra Galaxy Watch uygulamasına `ssl://<MQTT_HOST>:8883`, tenant/hasta UUID'leri, device UUID'si (username) ve cihaz parolasını girin. Uygulama parola varsa TLS olmayan bağlantıyı ve UUID ile eşleşmeyen kullanıcı adını reddeder. Üretim ortamını başlatın:
 
 ```powershell
 docker compose -f .\docker-compose.production.yml up -d --build
@@ -649,7 +664,7 @@ docker compose -f .\docker-compose.production.yml up -d --build
 
 Compose çalıştırmadan önce `TELETIP_SQLSERVER_CONNECTION`, `TELETIP_REDIS_CONNECTION`, `TELETIP_RABBITMQ_CONNECTION`, `TELETIP_JWT_SECRET`, `MQTT_HOST`, `MQTT_API_PASSWORD`, `TURN_URL`, `TURN_SHARED_SECRET` ve gerekiyorsa `TURN_CREDENTIAL_TTL_MINUTES` değerlerini secret manager/ortam üzerinden sağlayın. Bu yapılandırma dosyaları üretim dağıtımını tamamlamaz: gerçek sertifikalar, parola dosyası, Coturn kurulumu ve dış HTTPS reverse proxy'si operatör tarafından sağlanmalıdır.
 
-Doktor/hasta rol politikaları ve görüşme katılımcısı bazlı erişim kontrolleri uygulanmıştır. Production’a geçmeden önce JWT sağlayıcısının `sub` ve `role` claim’lerini doğru ürettiği doğrulanmalıdır.
+Doktor/hasta rol politikaları ve görüşme katılımcısı bazlı erişim kontrolleri uygulanmıştır. Production’a geçmeden önce JWT sağlayıcısının `sub`, `role` ve kullanıcı için yetkili tenant'ı belirten tek `tenant_id` claim'ini doğru ürettiği doğrulanmalıdır.
 
 ## KVKK ve GDPR
 
@@ -967,7 +982,8 @@ Doğrulanması veya tamamlanması gereken özellikler:
 
 - Gerçek Galaxy Watch 8 üzerinde sensör/MQTT uçtan uca ve uzun süreli arka plan çalışma testi (cihaz bağlı olmadığı için henüz yapılmadı)
 - Health Connect'e veri yazan destekli harici tansiyon/glikoz cihazlarıyla gerçek cihaz doğrulaması
-- Production MQTT için TLS ve cihaz kimlik doğrulaması
-- Production ortamında TURN sunucusunun kurulumu, TLS ve güvenlik ayarları
-- Production öncesi bağımsız penetrasyon testi ve kritik/yüksek bulguların giderilmesi
+- [x] Repository'de production Mosquitto TLS/ACL ve Coturn güvenlik yapılandırma şablonları hazırlandı; gerçek secret/sertifika ve deployment doğrulaması bekleniyor.
+- [ ] Production MQTT broker ve TURN sunucusunun kurulması, geçerli sertifikalar/kimlik bilgileriyle uçtan uca doğrulanması
+- [x] Repository incelemesi ve NuGet taramasında tespit edilen yüksek riskli tenant-header güveni, varsayılan JWT anahtarı ve paket bulguları giderildi; regresyon testleri eklendi.
+- [ ] Production öncesi bağımsız penetrasyon testi ve kritik/yüksek bulguların giderilmesi (henüz yapılmadı; deployment üzerinde doğrulanmalı).
 - Production blockchain ağına deployment

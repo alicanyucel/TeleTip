@@ -9,6 +9,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,6 +61,75 @@ public sealed class TeleCareSecurityIntegrationTests
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync()).Should().NotContain("Other");
+    }
+
+    [Fact]
+    public async Task TenantFilter_UsesTheCurrentAuthenticatedTenantForEachContext()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctorA = Doctor.Create("Tenant", "A", "General", "LIC-A").Value;
+        var patientA = Patient.Create("Tenant", "A", new DateOnly(1990, 1, 1)).Value;
+        var doctorB = Doctor.Create("Tenant", "B", "General", "LIC-B").Value;
+        var patientB = Patient.Create("Tenant", "B", new DateOnly(1991, 1, 1)).Value;
+        doctorA.SetTenant("tenant-a");
+        patientA.SetTenant("tenant-a");
+        doctorB.SetTenant("tenant-b");
+        patientB.SetTenant("tenant-b");
+        var consultationA = TelemedicineConsultation.Create(patientA.Id, doctorA.Id, DateTime.UtcNow).Value;
+        consultationA.SetTenant("tenant-a");
+        var consultationB = TelemedicineConsultation.Create(patientB.Id, doctorB.Id, DateTime.UtcNow).Value;
+        consultationB.SetTenant("tenant-b");
+        await application.SeedAsync(doctorA, patientA, consultationA, doctorB, patientB, consultationB);
+
+        application.AuthenticateAs("Doctor", doctorA.Id, "tenant-a");
+        var responseA = await application.Client.GetAsync("/api/telecare/patients");
+        application.AuthenticateAs("Doctor", doctorB.Id, "tenant-b");
+        var responseB = await application.Client.GetAsync("/api/telecare/patients");
+
+        using var contentA = JsonDocument.Parse(await responseA.Content.ReadAsStringAsync());
+        using var contentB = JsonDocument.Parse(await responseB.Content.ReadAsStringAsync());
+        contentA.RootElement.EnumerateArray().Select(patient => patient.GetProperty("id").GetGuid())
+            .Should().ContainSingle().Which.Should().Be(patientA.Id);
+        contentB.RootElement.EnumerateArray().Select(patient => patient.GetProperty("id").GetGuid())
+            .Should().ContainSingle().Which.Should().Be(patientB.Id);
+    }
+
+    [Fact]
+    public async Task MissingTenantClaim_CannotReadTenantScopedRecords()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Test", "Doctor", "General", "LIC-1").Value;
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow).Value;
+        await application.SeedAsync(doctor, patient, consultation);
+        application.AuthenticateAs("Doctor", doctor.Id, tenantId: null);
+
+        var response = await application.Client.GetAsync("/api/telecare/patients");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        content.RootElement.GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ForgedTenantHeader_CannotExpandDoctorPatientList()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Other", "Tenant Doctor", "General", "LIC-OTHER").Value;
+        var patient = Patient.Create("Other", "Tenant Patient", new DateOnly(1990, 1, 1)).Value;
+        doctor.SetTenant("other-tenant");
+        patient.SetTenant("other-tenant");
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow).Value;
+        consultation.SetTenant("other-tenant");
+        await application.SeedAsync(doctor, patient, consultation);
+        application.AuthenticateAs("Doctor", Guid.NewGuid());
+        application.Client.DefaultRequestHeaders.Add("X-Tenant-Id", "other-tenant");
+
+        var response = await application.Client.GetAsync("/api/telecare/patients");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        content.RootElement.GetArrayLength().Should().Be(0);
     }
 
     [Fact]
@@ -219,7 +289,8 @@ public sealed class TeleCareSecurityIntegrationTests
             builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseInMemoryDatabase(databaseName));
             builder.Services.AddSingleton<IPublisher>(Substitute.For<IPublisher>());
-            builder.Services.AddSingleton<ITenantService, TestTenantService>();
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<ITenantService, TestTenantService>();
             builder.Services.AddSingleton(Substitute.For<ISender>());
             builder.Services.AddAuthentication("Test")
                 .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>("Test", _ => { });
@@ -238,18 +309,23 @@ public sealed class TeleCareSecurityIntegrationTests
             return new SecurityTestApplication(application);
         }
 
-        public void AuthenticateAs(string role, Guid userId)
+        public void AuthenticateAs(string role, Guid userId, string? tenantId = "test-tenant")
         {
             Client.DefaultRequestHeaders.Remove("X-Test-Role");
             Client.DefaultRequestHeaders.Remove("X-Test-User");
+            Client.DefaultRequestHeaders.Remove("X-Test-Tenant");
             Client.DefaultRequestHeaders.Add("X-Test-Role", role);
             Client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+            if (!string.IsNullOrWhiteSpace(tenantId))
+                Client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantId);
         }
 
         public async Task SeedAsync(params object[] entities)
         {
             await using var scope = _application.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            foreach (var entity in entities.OfType<MyProject.Domain.Abstractions.Entity>())
+                entity.SetTenant(entity.TenantId ?? "test-tenant");
             db.AddRange(entities);
             await db.SaveChangesAsync();
         }
@@ -258,7 +334,8 @@ public sealed class TeleCareSecurityIntegrationTests
         {
             await using var scope = _application.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            return await db.Patients.SingleOrDefaultAsync(patient => patient.Id == id);
+            return await db.Patients.IgnoreQueryFilters()
+                .SingleOrDefaultAsync(patient => patient.Id == id && !patient.IsDeleted);
         }
 
         public async Task<Patient?> FindPatientIgnoringFiltersAsync(Guid id)
@@ -275,9 +352,22 @@ public sealed class TeleCareSecurityIntegrationTests
         }
     }
 
-    private sealed class TestTenantService : ITenantService
+    private sealed class TestTenantService(IHttpContextAccessor httpContextAccessor) : ITenantService
     {
-        public string? GetCurrentTenantId() => null;
+        public string? GetCurrentTenantId()
+        {
+            var principal = httpContextAccessor.HttpContext?.User;
+            if (principal?.Identity?.IsAuthenticated != true)
+                return null;
+
+            var tenantIds = principal.FindAll("tenant_id")
+                .Select(claim => claim.Value)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal)
+                .Take(2)
+                .ToArray();
+            return tenantIds.Length == 1 ? tenantIds[0] : null;
+        }
     }
 
     private sealed class TestAuthenticationHandler(
@@ -294,11 +384,13 @@ public sealed class TeleCareSecurityIntegrationTests
                 return Task.FromResult(AuthenticateResult.NoResult());
             }
 
-            var claims = new[]
+            var claims = new List<Claim>
             {
-                new Claim("sub", userIds.ToString()),
-                new Claim(ClaimTypes.Role, roles.ToString())
+                new("sub", userIds.ToString()),
+                new(ClaimTypes.Role, roles.ToString())
             };
+            if (Request.Headers.TryGetValue("X-Test-Tenant", out var tenantIds) && !string.IsNullOrWhiteSpace(tenantIds))
+                claims.Add(new Claim("tenant_id", tenantIds.ToString()));
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(ticket));

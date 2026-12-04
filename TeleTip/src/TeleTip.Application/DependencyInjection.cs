@@ -21,8 +21,6 @@ namespace MyProject.Application
 
             services.AddValidatorsFromAssembly(assembly);
 
-            services.AddAutoMapper(assembly);
-
             return services;
         }
     }

@@ -1,4 +1,3 @@
-using AutoMapper;
 using MyProject.Application.Abstractions.Messaging;
 using MyProject.Application.Features.Products.Dtos;
 using MyProject.Domain.Abstractions;
@@ -7,8 +6,7 @@ using MyProject.Domain.Repositories;
 namespace MyProject.Application.Features.Products.Queries.GetProductById
 {
     internal sealed class GetProductByIdQueryHandler(
-        IProductRepository productRepository,
-        IMapper mapper) : IQueryHandler<GetProductByIdQuery, ProductDto>
+        IProductRepository productRepository) : IQueryHandler<GetProductByIdQuery, ProductDto>
     {
         public async Task<Result<ProductDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
         {
@@ -17,7 +15,13 @@ namespace MyProject.Application.Features.Products.Queries.GetProductById
             if (product is null)
                 return Result.Failure<ProductDto>(Error.NotFound(nameof(product)));
 
-            return Result.Success(mapper.Map<ProductDto>(product));
+            return Result.Success(new ProductDto(
+                product.Id,
+                product.Name,
+                product.Description,
+                product.Price,
+                product.Stock,
+                product.CreatedAt));
         }
     }
 }

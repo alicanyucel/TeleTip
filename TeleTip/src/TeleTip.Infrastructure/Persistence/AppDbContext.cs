@@ -31,31 +31,31 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<CareConferenceDecision> CareConferenceDecisions => Set<CareConferenceDecision>();
         public DbSet<CareActionItem> CareActionItems => Set<CareActionItem>();
 
+        public string? CurrentTenantId => tenantService.GetCurrentTenantId();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
-            var tenantId = tenantService.GetCurrentTenantId();
-            var hasTenant = !string.IsNullOrEmpty(tenantId);
-            modelBuilder.Entity<Product>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<Patient>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<Doctor>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<TelemedicineConsultation>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<IoTDevice>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<HealthMeasurement>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<Prescription>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<MedicalReport>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<AiAnalysis>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<Notification>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<ChatMessage>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<EmergencyIncident>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<EmergencyIncidentEvent>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<EmergencyLocationSnapshot>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<Ambulance>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<CareConference>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<CareConferenceNote>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<CareConferenceDecision>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
-            modelBuilder.Entity<CareActionItem>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<Product>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Patient>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Doctor>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<TelemedicineConsultation>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<IoTDevice>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<HealthMeasurement>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Prescription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<MedicalReport>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<AiAnalysis>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Notification>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<ChatMessage>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<EmergencyIncident>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<EmergencyIncidentEvent>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<EmergencyLocationSnapshot>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Ambulance>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<CareConference>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<CareConferenceNote>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<CareConferenceDecision>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<CareActionItem>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
 
             ConfigureTeleCareEntities(modelBuilder);
 
@@ -244,25 +244,49 @@ namespace MyProject.Infrastructure.Persistence
             });
         }
 
-        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
-            // Publish domain events before saving
+            ApplyTenantOwnership();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override async Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess,
+            CancellationToken cancellationToken = default)
+        {
+            ApplyTenantOwnership();
+
             var domainEvents = ChangeTracker.Entries<Entity>()
-                .Select(e => e.Entity)
-                .SelectMany(e =>
+                .Select(entry => entry.Entity)
+                .SelectMany(entity =>
                 {
-                    var events = e.DomainEvents.ToList();
-                    e.ClearDomainEvents();
+                    var events = entity.DomainEvents.ToList();
+                    entity.ClearDomainEvents();
                     return events;
                 })
                 .ToList();
 
-            var result = await base.SaveChangesAsync(cancellationToken);
+            var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
 
             foreach (var domainEvent in domainEvents)
                 await publisher.Publish(domainEvent, cancellationToken);
 
             return result;
+        }
+
+        private void ApplyTenantOwnership()
+        {
+            var tenantId = CurrentTenantId;
+            if (tenantId is null)
+                return;
+
+            foreach (var entry in ChangeTracker.Entries<Entity>().Where(entry => entry.State == EntityState.Added))
+            {
+                if (entry.Entity.TenantId is null)
+                    entry.Entity.SetTenant(tenantId);
+                else if (!string.Equals(entry.Entity.TenantId, tenantId, StringComparison.Ordinal))
+                    throw new InvalidOperationException("A record cannot be created for a different tenant than the authenticated tenant.");
+            }
         }
     }
 }

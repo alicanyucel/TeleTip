@@ -1,4 +1,3 @@
-using AutoMapper;
 using MyProject.Application.Abstractions.Cache;
 using MyProject.Application.Abstractions.Messaging;
 using MyProject.Application.Features.Products;
@@ -10,8 +9,7 @@ namespace MyProject.Application.Features.Products.Queries.GetAllProducts
 {
     internal sealed class GetAllProductsQueryHandler(
         IProductRepository productRepository,
-        ICacheService cacheService,
-        IMapper mapper) : IQueryHandler<GetAllProductsQuery, IEnumerable<ProductDto>>
+        ICacheService cacheService) : IQueryHandler<GetAllProductsQuery, IEnumerable<ProductDto>>
     {
         public async Task<Result<IEnumerable<ProductDto>>> Handle(GetAllProductsQuery request, CancellationToken cancellationToken)
         {
@@ -20,7 +18,13 @@ namespace MyProject.Application.Features.Products.Queries.GetAllProducts
                 return Result.Success(cached);
 
             var products = await productRepository.GetAllAsync(cancellationToken);
-            var dtos = mapper.Map<IEnumerable<ProductDto>>(products);
+            IEnumerable<ProductDto> dtos = products.Select(product => new ProductDto(
+                product.Id,
+                product.Name,
+                product.Description,
+                product.Price,
+                product.Stock,
+                product.CreatedAt)).ToList();
 
             await cacheService.SetAsync(ProductCacheKeys.All, dtos, TimeSpan.FromMinutes(5), cancellationToken);
 
