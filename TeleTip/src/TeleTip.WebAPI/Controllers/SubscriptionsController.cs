@@ -18,6 +18,7 @@ namespace MyProject.WebAPI.Controllers
         IIyziPaymentService iyziPaymentService,
         IOptions<IyzicoOptions> iyzicoOptions) : ControllerBase
     {
+        /// <summary>Aktif aylık, 3 aylık, 6 aylık ve yıllık abonelik planlarını döndürür.</summary>
         [AllowAnonymous]
         [HttpGet("plans")]
         public async Task<IActionResult> GetPlans(CancellationToken cancellationToken)
@@ -40,6 +41,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(plans);
         }
 
+        /// <summary>Giriş yapan kullanıcının mevcut abonelik durumunu döndürür.</summary>
         [HttpGet("current")]
         public async Task<IActionResult> GetCurrent(CancellationToken cancellationToken)
         {
@@ -63,6 +65,7 @@ namespace MyProject.WebAPI.Controllers
             });
         }
 
+        /// <summary>Seçilen plan için Iyzico 3D Secure ödeme sayfasını başlatır.</summary>
         [HttpPost("checkout")]
         public async Task<IActionResult> Checkout(
             [FromBody] SubscriptionCheckoutRequest request,
@@ -77,8 +80,8 @@ namespace MyProject.WebAPI.Controllers
                 return BadRequest(new ProblemDetails
                 {
                     Status = StatusCodes.Status400BadRequest,
-                    Title = "Invalid identity number",
-                    Detail = "IdentityNumber must contain exactly 11 digits."
+                    Title = "Geçersiz kimlik numarası",
+                    Detail = "Kimlik numarası tam 11 rakamdan oluşmalıdır."
                 });
 
             var plan = await db.SubscriptionPlans
@@ -89,8 +92,8 @@ namespace MyProject.WebAPI.Controllers
                 return NotFound(new ProblemDetails
                 {
                     Status = StatusCodes.Status404NotFound,
-                    Title = "Subscription plan not found",
-                    Detail = "The requested subscription plan does not exist or is inactive."
+                    Title = "Abonelik planı bulunamadı",
+                    Detail = "İstenen abonelik planı bulunmuyor veya aktif değil."
                 });
 
             var utcNow = DateTime.UtcNow;
@@ -104,8 +107,8 @@ namespace MyProject.WebAPI.Controllers
                 return Conflict(new ProblemDetails
                 {
                     Status = StatusCodes.Status409Conflict,
-                    Title = "Active subscription already exists",
-                    Detail = $"The subscription is valid until {existing.EndsAtUtc:O}."
+                    Title = "Aktif abonelik zaten var",
+                    Detail = $"Mevcut aboneliğiniz {existing.EndsAtUtc:O} tarihine kadar geçerli."
                 });
 
             var subscription = Subscription.Create(identity.UserId, plan);
@@ -149,8 +152,8 @@ namespace MyProject.WebAPI.Controllers
                 return StatusCode(StatusCodes.Status502BadGateway, new ProblemDetails
                 {
                     Status = StatusCodes.Status502BadGateway,
-                    Title = "Iyzico checkout failed",
-                    Detail = checkout.ErrorMessage ?? "Iyzico payment page could not be initialized."
+                    Title = "Iyzico ödeme başlatılamadı",
+                    Detail = checkout.ErrorMessage ?? "Iyzico ödeme sayfası başlatılamadı."
                 });
             }
 
@@ -163,10 +166,11 @@ namespace MyProject.WebAPI.Controllers
                 plan.Price,
                 plan.Currency,
                 plan.DurationMonths,
-                "Pending",
+                "Beklemede",
                 checkout.PaymentPageUrl));
         }
 
+        /// <summary>Iyzico 3D Secure ödeme sonucunu doğrular ve aboneliği aktifleştirir.</summary>
         [AllowAnonymous]
         [HttpPost("iyzico/callback")]
         public async Task<IActionResult> IyzicoCallback([FromForm] IyzicoCallbackRequest request,
@@ -197,6 +201,7 @@ namespace MyProject.WebAPI.Controllers
             return Redirect(iyzicoOptions.Value.SuccessRedirectUrl);
         }
 
+        /// <summary>Giriş yapan kullanıcının kendi aboneliğini iptal eder.</summary>
         [HttpPost("{id:guid}/cancel")]
         public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
         {
@@ -242,6 +247,17 @@ namespace MyProject.WebAPI.Controllers
         private static string NormalizeIdentityNumber(string? value)
             => value?.Trim() ?? string.Empty;
 
+        private static string SubscriptionStatusText(SubscriptionStatus status)
+            => status switch
+            {
+                SubscriptionStatus.Pending => "Beklemede",
+                SubscriptionStatus.Active => "Aktif",
+                SubscriptionStatus.Cancelled => "İptal edildi",
+                SubscriptionStatus.Expired => "Süresi doldu",
+                SubscriptionStatus.Failed => "Başarısız",
+                _ => "Bilinmiyor"
+            };
+
         private static string NormalizeCheckoutText(string? value, string fallback)
             => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 
@@ -250,7 +266,7 @@ namespace MyProject.WebAPI.Controllers
                 subscription.Id,
                 subscription.Plan.Code,
                 subscription.Plan.Name,
-                subscription.Status.ToString(),
+                SubscriptionStatusText(subscription.Status),
                 subscription.StartedAtUtc,
                 subscription.EndsAtUtc,
                 subscription.CancelledAtUtc,
