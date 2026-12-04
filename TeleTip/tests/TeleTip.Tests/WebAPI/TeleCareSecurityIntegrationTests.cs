@@ -268,6 +268,92 @@ public sealed class TeleCareSecurityIntegrationTests
         deletedPatient.DeletedAt.Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task Patient_CanExportOwnDataWithoutIncludingAnotherTenant()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var patient = Patient.Create("OwnData", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var otherPatient = Patient.Create("OtherTenantData", "Patient", new DateOnly(1991, 1, 1)).Value;
+        otherPatient.SetTenant("other-tenant");
+        var measurement = HealthMeasurement.Create(patient.Id, MeasurementType.HeartRate, 72, "bpm", DateTime.UtcNow).Value;
+        await application.SeedAsync(patient, otherPatient, measurement);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var response = await application.Client.GetAsync("/api/privacy/export");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var content = await response.Content.ReadAsStringAsync();
+        content.Should().Contain("OwnData").And.NotContain("OtherTenantData");
+        using var export = JsonDocument.Parse(content);
+        export.RootElement.GetProperty("healthMeasurements").GetArrayLength().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Patient_CanSubmitAndListOwnPrivacyRequests()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        await application.SeedAsync(patient);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var accessResponse = await application.Client.PostAsJsonAsync("/api/privacy/requests", new
+        {
+            type = "Access",
+            details = "Verilerimin bir kopyasını istiyorum."
+        });
+        var deletionResponse = await application.Client.PostAsJsonAsync("/api/privacy/deletion-requests", new
+        {
+            details = "Silme talebimin değerlendirilmesini istiyorum."
+        });
+        var requestsResponse = await application.Client.GetAsync("/api/privacy/requests");
+
+        accessResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        deletionResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        requestsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var requests = JsonDocument.Parse(await requestsResponse.Content.ReadAsStringAsync());
+        requests.RootElement.GetArrayLength().Should().Be(2);
+        requests.RootElement.EnumerateArray().Select(item => item.GetProperty("type").GetString())
+            .Should().Contain(new[] { "Access", "Deletion" });
+    }
+
+    [Fact]
+    public async Task Doctor_ExportDoesNotIncludePatientMedicalData()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("OwnDoctor", "Profile", "General", "LICENSE-1").Value;
+        var patient = Patient.Create("PrivatePatient", "Profile", new DateOnly(1990, 1, 1)).Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow).Value;
+        consultation.Complete("PrivateClinicalNote");
+        await application.SeedAsync(doctor, patient, consultation);
+        application.AuthenticateAs("Doctor", doctor.Id);
+
+        var response = await application.Client.GetAsync("/api/privacy/export");
+        var content = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        content.Should().Contain("OwnDoctor").And.NotContain("PrivatePatient").And.NotContain("PrivateClinicalNote");
+        using var export = JsonDocument.Parse(content);
+        export.RootElement.TryGetProperty("consultations", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Patient_CannotSubmitPrivacyRequestForAnotherTenant()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var patient = Patient.Create("Other", "Tenant", new DateOnly(1990, 1, 1)).Value;
+        patient.SetTenant("other-tenant");
+        await application.SeedAsync(patient);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var response = await application.Client.PostAsJsonAsync("/api/privacy/requests", new
+        {
+            type = "Access",
+            details = "Please export my data."
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     private sealed class SecurityTestApplication : IAsyncDisposable
     {
         private readonly WebApplication _application;

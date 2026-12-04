@@ -714,6 +714,15 @@ Doktor/hasta rol politikaları ve görüşme katılımcısı bazlı erişim kont
 
 TeleTip sağlık verisi işleyebilecek şekilde tasarlanmıştır. Sağlık verileri özel nitelikli kişisel veri kapsamına girebildiğinden, bu bölüm bir uyum beyanı veya hukuki görüş değildir. README’de mevzuattan söz edilmesi, uygulamanın ya da işletmecisinin KVKK veya GDPR’ye uygun olduğu anlamına gelmez. Türkiye’de gerçek kullanıcı verisiyle kullanımdan önce veri sorumlusu rolündeki kurumun; kullanım amacı, veri akışları, hukuki işleme şartları ve hizmet modeline göre uzman hukuk danışmanlığı alması gerekir.
 
+Giriş yapmış hasta ve doktorlar için kişisel veri uçları mevcuttur:
+
+- `GET /api/privacy/export`: Kullanıcının kendi verilerinin JSON kopyasını indirir. Hasta dışa aktarımına profil ve hasta ile ilişkilendirilmiş ölçüm, görüşme, reçete/rapor, AI analizi, mesaj, acil durum, DICOM metadata, bakım toplantısı, abonelik ve başvuru geçmişi dahil edilir. Doktor dışa aktarımı kendi profil, abonelik ve başvuru bilgilerini içerir; hastalara ait veriler diğer kişilerin verisi olduğundan bu yanıta eklenmez. Ödeme token’ı ve DICOM dosyasının kendisi/sunucudaki fiziksel dosya yolu dışa aktarılmaz.
+- `POST /api/privacy/requests`: `Access`, `Correction` veya `Deletion` türünde bir başvuru kaydı oluşturur. Gövde örneği: `{ "type": "Correction", "details": "..." }`.
+- `POST /api/privacy/deletion-requests`: Silme talebi için kısayol; gövde `{ "details": "..." }`.
+- `GET /api/privacy/requests`: Yalnızca giriş yapan kullanıcının başvuru kayıtlarını ve durumlarını listeler.
+
+Başvuru uçları talebi kaydeder; veriyi otomatik olarak düzeltmez veya silmez. Başvurunun incelenmesi, yanıtlanması ve varsa silme işleminin uygulanması veri sorumlusu tarafından süreç ve mevzuat değerlendirmesiyle yürütülmelidir. Bu uçların varlığı KVKK uyumluluğu veya yasal sürelerin karşılandığı anlamına gelmez.
+
 ### Hangi mevzuat uygulanabilir?
 
 - Türkiye’de kişisel veri işlenmesi bakımından 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) ve ilgili ikincil düzenlemeler değerlendirilmelidir. Sağlık verileri için KVKK’nın özel nitelikli kişisel verilere ilişkin güncel hükümleri ve sağlık hizmetlerine özgü mevzuat ayrıca incelenmelidir.

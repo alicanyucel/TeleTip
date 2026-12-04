@@ -31,6 +31,7 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<CareConferenceDecision> CareConferenceDecisions => Set<CareConferenceDecision>();
         public DbSet<CareActionItem> CareActionItems => Set<CareActionItem>();
         public DbSet<DicomStudy> DicomStudies => Set<DicomStudy>();
+        public DbSet<PrivacyRequest> PrivacyRequests => Set<PrivacyRequest>();
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
 
@@ -60,6 +61,7 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<CareConferenceDecision>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareActionItem>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<DicomStudy>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<PrivacyRequest>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<SubscriptionPlan>().HasQueryFilter(entity => !entity.IsDeleted);
             modelBuilder.Entity<Subscription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
 
@@ -286,6 +288,16 @@ namespace MyProject.Infrastructure.Persistence
                 entity.HasIndex(item => new { item.AssignedDoctorId, item.Status, item.DueAt });
                 entity.HasIndex(item => new { item.PatientId, item.Status, item.DueAt });
                 entity.HasOne<CareConference>().WithMany().HasForeignKey(item => item.ConferenceId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PrivacyRequest>(entity =>
+            {
+                entity.ToTable("PrivacyRequests");
+                entity.Property(item => item.SubjectRole).HasMaxLength(20).IsRequired();
+                entity.Property(item => item.Type).HasConversion<string>().HasMaxLength(30);
+                entity.Property(item => item.Details).HasMaxLength(2000).IsRequired();
+                entity.Property(item => item.Status).HasMaxLength(20).IsRequired();
+                entity.HasIndex(item => new { item.SubjectId, item.SubjectRole, item.CreatedAt });
             });
         }
 
