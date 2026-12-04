@@ -69,6 +69,7 @@ namespace MyProject.Domain.Entities
         PlainLanguageExplanation,
         SymptomTimeline,
         VisitQuestionPreparation,
-        TeamMeetingSummary
+        TeamMeetingSummary,
+        DicomMetadataReview
     }
 }

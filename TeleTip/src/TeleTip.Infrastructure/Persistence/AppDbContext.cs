@@ -30,6 +30,7 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<CareConferenceNote> CareConferenceNotes => Set<CareConferenceNote>();
         public DbSet<CareConferenceDecision> CareConferenceDecisions => Set<CareConferenceDecision>();
         public DbSet<CareActionItem> CareActionItems => Set<CareActionItem>();
+        public DbSet<DicomStudy> DicomStudies => Set<DicomStudy>();
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
 
@@ -58,6 +59,7 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<CareConferenceNote>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareConferenceDecision>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareActionItem>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<DicomStudy>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<SubscriptionPlan>().HasQueryFilter(entity => !entity.IsDeleted);
             modelBuilder.Entity<Subscription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
 
@@ -259,6 +261,21 @@ namespace MyProject.Infrastructure.Persistence
                 entity.HasIndex(item => item.PaymentConversationId).IsUnique().HasFilter("[PaymentConversationId] IS NOT NULL");
                 entity.HasIndex(item => item.PaymentToken).IsUnique().HasFilter("[PaymentToken] IS NOT NULL");
                 entity.HasOne(item => item.Plan).WithMany().HasForeignKey(item => item.PlanId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<DicomStudy>(entity =>
+            {
+                entity.ToTable("DicomStudies");
+                entity.Property(item => item.OriginalFileName).HasMaxLength(260).IsRequired();
+                entity.Property(item => item.StoredRelativePath).HasMaxLength(500).IsRequired();
+                entity.Property(item => item.StudyInstanceUid).HasMaxLength(100);
+                entity.Property(item => item.SeriesInstanceUid).HasMaxLength(100);
+                entity.Property(item => item.SopInstanceUid).HasMaxLength(100);
+                entity.Property(item => item.Modality).HasMaxLength(30);
+                entity.Property(item => item.Status).HasMaxLength(20).IsRequired();
+                entity.Property(item => item.MetadataJson).HasMaxLength(10000);
+                entity.HasIndex(item => new { item.PatientId, item.CreatedAt });
+                entity.HasIndex(item => item.SopInstanceUid).IsUnique().HasFilter("[SopInstanceUid] IS NOT NULL");
             });
 
             modelBuilder.Entity<CareActionItem>(entity =>

@@ -45,7 +45,8 @@ namespace MyProject.Infrastructure.Ai
                 AnalysisType.SymptomTimeline => "Build a chronological timeline only from symptoms explicitly described in consultation notes or messages and recorded emergency events. Include timestamp and record source where available. Do not infer symptoms from measurements or invent dates/details. If no symptoms were explicitly recorded, say so. Set riskScore to null.",
                 AnalysisType.VisitQuestionPreparation => "Prepare a short, neutral list of questions for the patient to discuss with a healthcare professional, grounded only in supplied records. Do not diagnose, prescribe, or imply urgency. Set riskScore to null.",
                 AnalysisType.TeamMeetingSummary => "Summarize the care-team meeting into decisions and follow-up actions, preserving assigned person and due date only when explicitly recorded. Separate confirmed decisions from suggestions, highlight missing owners or dates, and do not invent tasks or clinical advice. This is a draft for clinician approval. Set riskScore to null.",
-                _ => "Analyze only the supplied measurements for the requested analysis type."
+                AnalysisType.DicomMetadataReview => "Review only DICOM header metadata and explicitly state that pixel-level image analysis was not performed. Summarize modality, study/series context, acquisition metadata, and any missing or inconsistent fields in cautious plain language. Do not diagnose from metadata alone, do not infer a finding, and recommend review of the original images and report by a qualified clinician. Set riskScore to null.",
+                _ => "Analyze only the supplied measurements or supplied context for the requested analysis type."
             };
 
             var prompt = $"""
@@ -101,7 +102,8 @@ namespace MyProject.Infrastructure.Ai
                     }
 
                     var riskScore = analysisType is AnalysisType.ClinicalHandover or AnalysisType.PlainLanguageExplanation or
-                        AnalysisType.SymptomTimeline or AnalysisType.VisitQuestionPreparation or AnalysisType.TeamMeetingSummary
+                        AnalysisType.SymptomTimeline or AnalysisType.VisitQuestionPreparation or AnalysisType.TeamMeetingSummary or
+                        AnalysisType.DicomMetadataReview
                         ? null
                         : draft.RiskScore;
                     return Result.Success(new AiAnalysisDraft(draft.Summary.Trim(), riskScore));

@@ -21,6 +21,8 @@ using MyProject.Infrastructure.MultiTenancy;
 using MyProject.Infrastructure.Payments;
 using MyProject.Application.Abstractions.Payments;
 using MyProject.Infrastructure.Persistence;
+using MyProject.Application.Abstractions.Dicom;
+using MyProject.Infrastructure.Dicom;
 using MyProject.Infrastructure.Repositories;
 using StackExchange.Redis;
 
@@ -36,6 +38,7 @@ namespace MyProject.Infrastructure
 
             services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
             services.AddScoped<ITeleCareRepository, TeleCareRepository>();
+            services.AddScoped<IDicomParser, FellowOakDicomParser>();
 
             services.Configure<IyzicoOptions>(configuration.GetSection(IyzicoOptions.SectionName));
             services.AddSingleton<IIyziPaymentService, IyzicoPaymentService>();
