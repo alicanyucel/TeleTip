@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MyProject.Application.Abstractions.MultiTenancy;
 using MyProject.Application.Abstractions.Persistence;
 using MyProject.Application.Features.TeleCare;
 using MyProject.Domain.Abstractions;
@@ -67,7 +68,9 @@ namespace MyProject.Tests.Application.TeleCare
         [Fact]
         public async Task CreateIoTDevice_ValidCommand_ShouldPersist()
         {
-            var handler = new CreateIoTDeviceCommandHandler(_repository);
+            var tenantService = Substitute.For<ITenantService>();
+            tenantService.GetCurrentTenantId().Returns("tenant-1");
+            var handler = new CreateIoTDeviceCommandHandler(_repository, tenantService);
 
             var result = await handler.Handle(
                 new CreateIoTDeviceCommand(Guid.NewGuid(), "Watch", "SN-1", DeviceType.SmartWatch),
@@ -75,6 +78,8 @@ namespace MyProject.Tests.Application.TeleCare
 
             result.IsSuccess.Should().BeTrue();
             await AssertPersistedAsync<IoTDevice>();
+            await _repository.Received(1).AddAsync(
+                Arg.Is<IoTDevice>(device => device.TenantId == "tenant-1"), Arg.Any<CancellationToken>());
         }
 
         [Fact]

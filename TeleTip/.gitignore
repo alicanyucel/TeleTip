@@ -7,5 +7,8 @@ obj/
 *.user
 *.suo
 
+# Production credentials and certificates
+secrets/
+
 # OS-generated files
 .DS_Store

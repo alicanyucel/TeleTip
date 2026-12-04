@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -37,6 +38,8 @@ namespace MyProject.Infrastructure.Messaging.Mqtt
 
             if (!string.IsNullOrWhiteSpace(_options.Username))
                 builder.WithCredentials(_options.Username, _options.Password);
+            if (_options.UseTls)
+                builder.WithTlsOptions(tls => tls.UseTls());
 
             var mqttOptions = builder.Build();
 
@@ -72,7 +75,7 @@ namespace MyProject.Infrastructure.Messaging.Mqtt
 
         private async Task HandleMessageAsync(MqttApplicationMessageReceivedEventArgs eventArgs)
         {
-            if (!TryParseTopic(eventArgs.ApplicationMessage.Topic, out var tenantId, out var patientId))
+            if (!TryParseTopic(eventArgs.ApplicationMessage.Topic, out var tenantId, out var patientId, out var topicDeviceId))
             {
                 logger.LogWarning("Ignoring MQTT message with invalid topic {Topic}", eventArgs.ApplicationMessage.Topic);
                 return;
@@ -82,9 +85,21 @@ namespace MyProject.Infrastructure.Messaging.Mqtt
             {
                 var payload = eventArgs.ApplicationMessage.Payload;
                 var message = JsonSerializer.Deserialize<WatchMeasurementMessage>(payload.ToArray(), PayloadJsonOptions);
-                if (message is null || message.DeviceId == Guid.Empty || message.Value < 0 || string.IsNullOrWhiteSpace(message.Unit))
+                if (message is null || message.DeviceId == Guid.Empty || message.DeviceId != topicDeviceId ||
+                    message.Value < 0 || string.IsNullOrWhiteSpace(message.Unit))
                 {
-                    logger.LogWarning("Ignoring invalid MQTT telemetry payload.");
+                    logger.LogWarning("Ignoring invalid MQTT telemetry payload or topic/device mismatch.");
+                    return;
+                }
+
+                using var scope = scopeFactory.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var registeredDevice = await db.IoTDevices.IgnoreQueryFilters().AnyAsync(device =>
+                    device.Id == message.DeviceId && device.PatientId == patientId && device.TenantId == tenantId &&
+                    device.IsActive && !device.IsDeleted);
+                if (!registeredDevice)
+                {
+                    logger.LogWarning("Ignoring MQTT telemetry from an unregistered or inactive device.");
                     return;
                 }
 
@@ -103,8 +118,6 @@ namespace MyProject.Infrastructure.Messaging.Mqtt
                 }
 
                 measurement.Value.SetTenant(tenantId);
-                using var scope = scopeFactory.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 db.HealthMeasurements.Add(measurement.Value);
                 await db.SaveChangesAsync();
             }
@@ -118,18 +131,21 @@ namespace MyProject.Infrastructure.Messaging.Mqtt
             }
         }
 
-        private static bool TryParseTopic(string topic, out string tenantId, out Guid patientId)
+        private static bool TryParseTopic(string topic, out string tenantId, out Guid patientId, out Guid deviceId)
         {
             tenantId = string.Empty;
             patientId = Guid.Empty;
+            deviceId = Guid.Empty;
             var segments = topic.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-            if (segments.Length != 6 ||
+            if (segments.Length != 8 ||
                 !segments[0].Equals("teletip", StringComparison.OrdinalIgnoreCase) ||
                 !segments[1].Equals("tenants", StringComparison.OrdinalIgnoreCase) ||
                 !segments[3].Equals("patients", StringComparison.OrdinalIgnoreCase) ||
-                !segments[5].Equals("measurements", StringComparison.OrdinalIgnoreCase) ||
-                !Guid.TryParse(segments[4], out patientId))
+                !segments[5].Equals("devices", StringComparison.OrdinalIgnoreCase) ||
+                !segments[7].Equals("measurements", StringComparison.OrdinalIgnoreCase) ||
+                !Guid.TryParse(segments[4], out patientId) ||
+                !Guid.TryParse(segments[6], out deviceId))
             {
                 return false;
             }

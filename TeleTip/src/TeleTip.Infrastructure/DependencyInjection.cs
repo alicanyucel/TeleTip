@@ -26,7 +26,7 @@ namespace MyProject.Infrastructure
 {
     public static class DependencyInjection
     {
-        public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+        public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool isProduction = false)
         {
             // EF Core
             services.AddDbContext<AppDbContext>(options =>
@@ -90,7 +90,11 @@ namespace MyProject.Infrastructure
             services.AddScoped<IEventBus, EventBus>();
 
             // Samsung Galaxy Watch 8 telemetry over MQTT
-            services.Configure<MqttOptions>(configuration.GetSection(MqttOptions.SectionName));
+            services.AddOptions<MqttOptions>()
+                .Bind(configuration.GetSection(MqttOptions.SectionName))
+                .Validate(options => options.IsValid(isProduction),
+                    "Production MQTT requires TLS, RequireTls=true, a username, and a password; MQTT connection settings must be valid.")
+                .ValidateOnStart();
             services.AddHostedService<GalaxyWatchMqttConsumer>();
 
             return services;

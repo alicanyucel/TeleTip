@@ -25,6 +25,19 @@ class MqttTelemetryPublisher(
 	)
 
 	fun connect(onResult: (Result<Unit>) -> Unit) {
+		if (username.isNotBlank() && !brokerUrl.startsWith("ssl://", ignoreCase = true)) {
+			onResult(Result.failure(IllegalArgumentException("MQTT credentials require a TLS broker")))
+			return
+		}
+		if (username.isNotBlank() && username != deviceId.toString()) {
+			onResult(Result.failure(IllegalArgumentException("MQTT username must match the registered device ID")))
+			return
+		}
+		if (username.isNotBlank() && password.isBlank()) {
+			onResult(Result.failure(IllegalArgumentException("MQTT password is required when using device authentication")))
+			return
+		}
+
 		val options = MqttConnectOptions().apply {
 			isCleanSession = true
 			isAutomaticReconnect = true
@@ -47,7 +60,7 @@ class MqttTelemetryPublisher(
 			return
 		}
 
-		val topic = "teletip/tenants/$tenantId/patients/$patientId/measurements"
+		val topic = "teletip/tenants/$tenantId/patients/$patientId/devices/$deviceId/measurements"
 		val type = when (measurement.type) {
 			WatchHealthType.HEART_RATE -> "HeartRate"
 			WatchHealthType.BLOOD_PRESSURE -> "BloodPressure"

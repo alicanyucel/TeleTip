@@ -27,7 +27,7 @@ builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configurati
 
 // ── Application + Infrastructure ──────────────────────────────────────────
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsProduction());
 
 // ── Controllers + OpenAPI ─────────────────────────────────────────────────
 builder.Services.AddControllers();
@@ -113,7 +113,8 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddOptions<TurnServerOptions>()
     .Bind(builder.Configuration.GetSection(TurnServerOptions.SectionName))
-    .Validate(options => options.IsValid(), "Configure TURN URLs, a shared secret, and a credential TTL between 1 and 1440 minutes.")
+    .Validate(options => options.IsValid(builder.Environment.IsProduction()),
+        "Configure TURN URLs, a strong shared secret, and a credential TTL; production requires turns: URLs and a TTL no greater than 60 minutes.")
     .ValidateOnStart();
 
 // ── Rate Limiting ─────────────────────────────────────────────────────────

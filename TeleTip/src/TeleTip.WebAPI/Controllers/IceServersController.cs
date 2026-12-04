@@ -19,6 +19,7 @@ public sealed class IceServersController(IOptions<TurnServerOptions> options, Ap
     [HttpGet]
     public async Task<IActionResult> GetIceServers([FromQuery] Guid consultationId, CancellationToken ct)
     {
+        Response.Headers.CacheControl = "no-store";
         if (!ConsultationAccess.TryGetIdentity(User, out var identity) ||
             !await ConsultationAccess.IsParticipantAsync(db, consultationId, identity, ct))
         {

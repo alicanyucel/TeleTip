@@ -1,0 +1,3 @@
+user teletip-api
+topic read teletip/tenants/+/patients/+/devices/+/measurements
+pattern write teletip/tenants/+/patients/+/devices/%u/measurements

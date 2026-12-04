@@ -1,0 +1,42 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__SqlServer: ${TELETIP_SQLSERVER_CONNECTION:?Set TELETIP_SQLSERVER_CONNECTION}
+      ConnectionStrings__Redis: ${TELETIP_REDIS_CONNECTION:?Set TELETIP_REDIS_CONNECTION}
+      ConnectionStrings__RabbitMQ: ${TELETIP_RABBITMQ_CONNECTION:?Set TELETIP_RABBITMQ_CONNECTION}
+      Jwt__SecretKey: ${TELETIP_JWT_SECRET:?Set TELETIP_JWT_SECRET}
+      Mqtt__Host: ${MQTT_HOST:?Set MQTT_HOST to the TLS certificate hostname}
+      Mqtt__Port: "8883"
+      Mqtt__UseTls: "true"
+      Mqtt__Username: teletip-api
+      Mqtt__Password: ${MQTT_API_PASSWORD:?Set MQTT_API_PASSWORD}
+      Mqtt__RequireTls: "true"
+      Turn__Urls__0: ${TURN_URL:?Set TURN_URL to a turns:host:port endpoint}
+      Turn__SharedSecret: ${TURN_SHARED_SECRET:?Set TURN_SHARED_SECRET}
+      Turn__CredentialTtlMinutes: ${TURN_CREDENTIAL_TTL_MINUTES:-30}
+    ports:
+      - "127.0.0.1:5000:8080"
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./docker/mosquitto/production/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./docker/mosquitto/production/acl:/mosquitto/config/acl:ro
+      - ./secrets/mosquitto/passwords:/mosquitto/config/passwords:ro
+      - ./secrets/mosquitto/tls.crt:/mosquitto/certs/tls.crt:ro
+      - ./secrets/mosquitto/tls.key:/mosquitto/certs/tls.key:ro
+      - mosquitto_data:/mosquitto/data
+    restart: unless-stopped
+
+volumes:
+  mosquitto_data:

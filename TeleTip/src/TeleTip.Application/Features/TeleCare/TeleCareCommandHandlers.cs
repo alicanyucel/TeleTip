@@ -1,4 +1,5 @@
 using MediatR;
+using MyProject.Application.Abstractions.MultiTenancy;
 using MyProject.Application.Abstractions.Persistence;
 using MyProject.Domain.Abstractions;
 using MyProject.Domain.Entities;
@@ -44,13 +45,16 @@ namespace MyProject.Application.Features.TeleCare
         }
     }
 
-    internal sealed class CreateIoTDeviceCommandHandler(ITeleCareRepository repository)
+    internal sealed class CreateIoTDeviceCommandHandler(ITeleCareRepository repository, ITenantService tenantService)
         : IRequestHandler<CreateIoTDeviceCommand, Result<Guid>>
     {
         public async Task<Result<Guid>> Handle(CreateIoTDeviceCommand request, CancellationToken cancellationToken)
         {
             var result = IoTDevice.Create(request.PatientId, request.Name, request.SerialNumber, request.Type);
             if (result.IsFailure) return Result.Failure<Guid>(result.Error);
+            var tenantId = tenantService.GetCurrentTenantId();
+            if (!string.IsNullOrWhiteSpace(tenantId))
+                result.Value.SetTenant(tenantId);
             await repository.AddAsync(result.Value, cancellationToken);
             await repository.SaveChangesAsync(cancellationToken);
             return Result.Success(result.Value.Id);

@@ -112,11 +112,25 @@ public sealed class ConsultationAccessTests
         var options = new TurnServerOptions
         {
             Urls = ["turn:turn.example.com:3478", "turns:turn.example.com:5349"],
-            SharedSecret = "shared-secret",
+            SharedSecret = "a-production-shared-secret-with-at-least-32-bytes",
             CredentialTtlMinutes = 60
         };
 
         options.IsValid().Should().BeTrue();
+        options.IsValid(requireSecureTurn: true).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TurnServerOptions_WithSecureUrlsAndStrongSecret_IsValidForProduction()
+    {
+        var options = new TurnServerOptions
+        {
+            Urls = ["turns:turn.example.com:5349"],
+            SharedSecret = "a-production-shared-secret-with-at-least-32-bytes",
+            CredentialTtlMinutes = 60
+        };
+
+        options.IsValid(requireSecureTurn: true).Should().BeTrue();
     }
 
     [Fact]

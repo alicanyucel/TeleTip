@@ -473,14 +473,16 @@ Galaxy Watch 8 uygulaması Health Services üzerinden canlı nabız alır. Andro
 Backend, Mosquitto MQTT broker üzerinden aşağıdaki topic filtresini dinler:
 
 ```text
-teletip/tenants/+/patients/+/measurements
+teletip/tenants/+/patients/+/devices/+/measurements
 ```
 
-Saat veya ara cihazın yayınlaması gereken topic formatı:
+Kayıtlı ve aktif cihaz, kendi cihaz UUID'sini MQTT kullanıcı adı olarak kullanarak şu topic'e yayın yapar:
 
 ```text
-teletip/tenants/{tenantId}/patients/{patientId}/measurements
+teletip/tenants/{tenantId}/patients/{patientId}/devices/{deviceId}/measurements
 ```
+
+Cihaz kayıt isteği tenant bağlamı için `X-Tenant-Id` başlığını taşımalıdır. Broker ACL'si her hesabın yalnızca kullanıcı adıyla eşleşen `{deviceId}` topic segmentine yazmasına izin verir; `teletip-api` hesabı yalnızca ölçümleri okuyabilir çünkü bu kullanıcı adı kayıtlı bir UUID cihaz kimliği değildir. Backend ayrıca topic'teki tenant/hasta/cihaz eşleşmesini ve cihazın aktif kayıt durumunu doğrular.
 
 Örnek MQTT payload:
 
@@ -505,7 +507,7 @@ MQTT yapılandırması:
 	"ClientId": "teletip-api",
 	"Username": "",
 	"Password": "",
-	"TopicFilter": "teletip/tenants/+/patients/+/measurements"
+	"TopicFilter": "teletip/tenants/+/patients/+/devices/+/measurements"
   }
 }
 ```
@@ -629,6 +631,23 @@ Production ortamında ayrıca şu önlemler alınmalıdır:
 - Rate limiting ayarlarının gözden geçirilmesi
 - CORS adreslerinin sadece güvenilir domain’lerle sınırlandırılması
 - Secret manager kullanımı
+
+### MQTT ve TURN production yapılandırması
+
+`docker-compose.production.yml`, Mosquitto TLS listener'ını (8883), anonim erişimi kapalı broker'ı ve Coturn shared-secret TURN REST kimlik bilgisi ayarını kullanır. Önce güvenli secret/certificate dosyalarını sağlayın; gerçek secret, parola veya özel anahtarı repoya eklemeyin:
+
+- `secrets/mosquitto/passwords`: `teletip-api` hesabı ve her cihaz UUID'si için Mosquitto parola dosyası. API ve cihaz hesapları için en az 32 karakterlik rastgele parolalar üretin. Mosquitto araçlarıyla dosyayı oluşturun (`mosquitto_passwd -c secrets/mosquitto/passwords teletip-api`) ve her cihazı ekleyin (`mosquitto_passwd secrets/mosquitto/passwords <device-uuid>`); cihaz hesabının kullanıcı adı kayıtlı cihaz UUID'si olmalıdır.
+- `secrets/mosquitto/tls.crt` ve `secrets/mosquitto/tls.key`: `MQTT_HOST` ile eşleşen geçerli broker TLS sertifikası ve özel anahtarı.
+- API reverse proxy'si dış HTTPS'yi sağlamalı; compose API portunu yalnızca loopback'e açar.
+- `TURN_URL` değeri `turns:turn.example.com:5349?transport=tcp` biçiminde, sertifikası geçerli TURN sunucusuna işaret etmelidir. Coturn için `docker/coturn/turnserver.conf.example` şablonunu, `TURN_SHARED_SECRET` ile aynı güçlü secret, TLS sertifikaları, realm ve sunucuya özgü relay/IP ayarlarıyla tamamlayın.
+
+Cihaz UUID'siyle broker hesabı oluşturulduktan ve cihaz `X-Tenant-Id` ile kaydedildikten sonra Galaxy Watch uygulamasına `ssl://<MQTT_HOST>:8883`, tenant/hasta UUID'leri, device UUID'si (username) ve cihaz parolasını girin. Uygulama parola varsa TLS olmayan bağlantıyı ve UUID ile eşleşmeyen kullanıcı adını reddeder. Üretim ortamını başlatın:
+
+```powershell
+docker compose -f .\docker-compose.production.yml up -d --build
+```
+
+Compose çalıştırmadan önce `TELETIP_SQLSERVER_CONNECTION`, `TELETIP_REDIS_CONNECTION`, `TELETIP_RABBITMQ_CONNECTION`, `TELETIP_JWT_SECRET`, `MQTT_HOST`, `MQTT_API_PASSWORD`, `TURN_URL`, `TURN_SHARED_SECRET` ve gerekiyorsa `TURN_CREDENTIAL_TTL_MINUTES` değerlerini secret manager/ortam üzerinden sağlayın. Bu yapılandırma dosyaları üretim dağıtımını tamamlamaz: gerçek sertifikalar, parola dosyası, Coturn kurulumu ve dış HTTPS reverse proxy'si operatör tarafından sağlanmalıdır.
 
 Doktor/hasta rol politikaları ve görüşme katılımcısı bazlı erişim kontrolleri uygulanmıştır. Production’a geçmeden önce JWT sağlayıcısının `sub` ve `role` claim’lerini doğru ürettiği doğrulanmalıdır.
 
@@ -900,9 +919,14 @@ Hazır olan başlıca altyapılar:
 - Health Connect üzerinden izinli harici tansiyon ve glikoz kayıtlarını MQTT'ye aktarma.
 - Wear OS hasta/tenant/broker yapılandırma ekranı; parola şifreli olarak saklanır.
 - Redis, RabbitMQ, blockchain ve health check altyapıları.
+- Bakım toplantısı API'si: yetkili doktorun toplantı açması, hasta/doktor notları, doktor kararları ve toplantı yaşam döngüsü.
+- Sorumlu doktor ve son tarih içeren takip görevleri; atanan doktorun görev durumunu güncellemesi.
+- Toplantı notu ve kararlarından doktor onayına sunulan AI özeti taslağı.
+- Doktor/hasta erişim kapsamına göre randevu, toplantı, görev ve aktif acil olay özetini sunan `GET /api/dashboard/summary`.
+- Bakım toplantısı ve görev tabloları için `AddCareConferences` EF Core migration'ı.
 - Unit test ve Codecov entegrasyonu.
 
-Gerçek Galaxy Watch 8 üzerinde sensör/MQTT uçtan uca ve uzun süreli çalışma testi henüz bu geliştirme ortamında yapılmadı; README'deki test adımlarına göre cihazda doğrulanmalıdır. Harici tansiyon/glikoz aktarımı, cihaz ve eşlikçi uygulamanın Health Connect'e kayıt sağlamasına bağlıdır. Production MQTT için TLS, cihaz kimlik doğrulaması ve topic yetkilendirmesi ayrıca yapılandırılmalıdır. Ollama motoru teknik olarak entegre edilmiştir; klinik doğrulama, model değerlendirmesi ve mevzuat uygunluğu ayrıca gereklidir.
+Bakım toplantısı ve dashboard API'leri uygulama koduna ve migration'a eklidir; veritabanı migration'ı uygulama başlangıcında uygulanır. Çalışan uygulama yeni kodu almak için yeniden başlatılmalıdır. Gerçek Galaxy Watch 8 üzerinde sensör/MQTT uçtan uca ve uzun süreli çalışma testi henüz bu geliştirme ortamında yapılmadı; README'deki test adımlarına göre cihazda doğrulanmalıdır. Harici tansiyon/glikoz aktarımı, cihaz ve eşlikçi uygulamanın Health Connect'e kayıt sağlamasına bağlıdır. Production MQTT için TLS, cihaz kimlik doğrulaması ve topic yetkilendirmesi ayrıca yapılandırılmalıdır. Ollama motoru teknik olarak entegre edilmiştir; klinik doğrulama, model değerlendirmesi ve mevzuat uygunluğu ayrıca gereklidir.
 
 ### Sonuç
 
@@ -933,6 +957,11 @@ Hazır olan özellikler:
 - Doctor/Patient rol tabanlı yetkilendirme ve atanmış görüşme/hasta bazlı erişim kontrolleri
 - Chat geçmişinde görüşme, gönderen rolü ve tarih aralığı filtreleri ile sayfalama
 - TURN sunucusu için yapılandırma ve kısa ömürlü kimlik bilgisi üretimi
+- Bakım toplantısı oluşturma/listeleme, katılımcı notları, doktor kararları ve toplantı durum yönetimi API'si
+- Sorumlu doktor ve isteğe bağlı son tarihli takip görevleri; görev durumu ve tamamlanma zamanı takibi
+- Toplantı notları/kararlarından AI toplantı özeti taslağı üretme (klinik karar yerine geçmez)
+- `GET /api/dashboard/summary` ile rol ve hasta erişim kapsamına göre dashboard metrikleri ve son kayıtlar
+- Bakım toplantısı veritabanı şeması ve `AddCareConferences` migration'ı
 
 Doğrulanması veya tamamlanması gereken özellikler:
 

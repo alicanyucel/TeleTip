@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MyProject.Application.Abstractions.MultiTenancy;
 using MyProject.Application.Features.TeleCare;
 using MyProject.Domain.Abstractions;
 using MyProject.Domain.Entities;
@@ -14,7 +15,7 @@ namespace MyProject.WebAPI.Controllers
     [ApiController]
     [Authorize(Policy = "DoctorOrPatient")]
     [Route("api/telecare")]
-    public sealed class TeleCareController(ISender sender, AppDbContext db) : ControllerBase
+    public sealed class TeleCareController(ISender sender, AppDbContext db, ITenantService tenantService, IHostEnvironment environment) : ControllerBase
     {
         /// <summary>Giriş yapan doktorun danışmanlık ilişkisi bulunan hastalarını listeler.</summary>
         [HttpGet("patients")]
@@ -146,6 +147,8 @@ namespace MyProject.WebAPI.Controllers
             if (!ConsultationAccess.TryGetIdentity(User, out var identity) ||
                 !await ConsultationAccess.CanAccessPatientAsync(db, command.PatientId, identity, ct))
                 return NotFound();
+            if (environment.IsProduction() && string.IsNullOrWhiteSpace(tenantService.GetCurrentTenantId()))
+                return BadRequest("X-Tenant-Id is required when registering a production MQTT device.");
             return await Create(command, nameof(GetDevice), ct);
         }
 

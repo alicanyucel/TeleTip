@@ -13,8 +13,12 @@ services:
       ConnectionStrings__SqlServer: "${TELETIP_SQLSERVER_CONNECTION:?Set TELETIP_SQLSERVER_CONNECTION in .env}"
       ConnectionStrings__Redis: redis:6379
       ConnectionStrings__RabbitMQ: "rabbitmq://teletip:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS}@rabbitmq:5672"
-      Mqtt__Host: mosquitto
-      Mqtt__Port: "1883"
+      Mqtt__Host: ${MQTT_HOST:?Set MQTT_HOST to the TLS certificate hostname}
+      Mqtt__Port: "8883"
+      Mqtt__UseTls: "true"
+      Mqtt__Username: teletip-api
+      Mqtt__Password: ${MQTT_API_PASSWORD:?Set MQTT_API_PASSWORD in .env}
+      Mqtt__RequireTls: "true"
       Jwt__SecretKey: "${TELETIP_JWT_SECRET:?Set TELETIP_JWT_SECRET in .env}"
     depends_on:
       - redis
@@ -26,9 +30,13 @@ services:
     platform: linux/arm64
     image: eclipse-mosquitto:2
     ports:
-      - "1883:1883"
+      - "8883:8883"
     volumes:
-      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./docker/mosquitto/production/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./docker/mosquitto/production/acl:/mosquitto/config/acl:ro
+      - ./secrets/mosquitto/passwords:/mosquitto/config/passwords:ro
+      - ./secrets/mosquitto/tls.crt:/mosquitto/certs/tls.crt:ro
+      - ./secrets/mosquitto/tls.key:/mosquitto/certs/tls.key:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
     restart: unless-stopped
