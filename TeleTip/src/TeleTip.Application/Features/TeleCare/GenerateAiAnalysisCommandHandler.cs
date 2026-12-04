@@ -9,7 +9,8 @@ namespace MyProject.Application.Features.TeleCare
     public sealed record GenerateAiAnalysisCommand(
         Guid PatientId,
         Guid? ConsultationId,
-        AnalysisType Type) : IRequest<Result<Guid>>;
+        AnalysisType Type,
+        string? AdditionalContext = null) : IRequest<Result<Guid>>;
 
     internal sealed class GenerateAiAnalysisCommandHandler(
         ITeleCareRepository repository,
@@ -22,10 +23,10 @@ namespace MyProject.Application.Features.TeleCare
                 return Result.Failure<Guid>(Error.Validation("Analysis", "Patient and a valid analysis type are required."));
 
             var measurements = await repository.GetRecentHealthMeasurementsAsync(request.PatientId, 100, cancellationToken);
-            if (measurements.Count == 0)
-                return Result.Failure<Guid>(Error.Validation("Measurements", "The patient has no health measurements to analyze."));
+            if (measurements.Count == 0 && string.IsNullOrWhiteSpace(request.AdditionalContext))
+                return Result.Failure<Guid>(Error.Validation("Measurements", "The patient has no health records to analyze."));
 
-            var analysisDraft = await analysisEngine.AnalyzeAsync(request.Type, measurements, cancellationToken);
+            var analysisDraft = await analysisEngine.AnalyzeAsync(request.Type, measurements, request.AdditionalContext, cancellationToken);
             if (analysisDraft.IsFailure)
                 return Result.Failure<Guid>(analysisDraft.Error);
 

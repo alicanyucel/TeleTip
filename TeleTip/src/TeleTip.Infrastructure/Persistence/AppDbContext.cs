@@ -26,6 +26,10 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<EmergencyIncidentEvent> EmergencyIncidentEvents => Set<EmergencyIncidentEvent>();
         public DbSet<EmergencyLocationSnapshot> EmergencyLocationSnapshots => Set<EmergencyLocationSnapshot>();
         public DbSet<Ambulance> Ambulances => Set<Ambulance>();
+        public DbSet<CareConference> CareConferences => Set<CareConference>();
+        public DbSet<CareConferenceNote> CareConferenceNotes => Set<CareConferenceNote>();
+        public DbSet<CareConferenceDecision> CareConferenceDecisions => Set<CareConferenceDecision>();
+        public DbSet<CareActionItem> CareActionItems => Set<CareActionItem>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -48,6 +52,10 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<EmergencyIncidentEvent>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
             modelBuilder.Entity<EmergencyLocationSnapshot>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
             modelBuilder.Entity<Ambulance>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<CareConference>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<CareConferenceNote>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<CareConferenceDecision>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<CareActionItem>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
 
             ConfigureTeleCareEntities(modelBuilder);
 
@@ -196,6 +204,43 @@ namespace MyProject.Infrastructure.Persistence
                         : System.Text.Json.JsonSerializer.Deserialize<string[]>(value, (System.Text.Json.JsonSerializerOptions?)null) ?? Array.Empty<string>());
                 entity.Property(p => p.Status).HasConversion<string>().HasMaxLength(30);
                 entity.HasIndex(p => p.PlateNumber).IsUnique().HasFilter("[IsDeleted] = 0");
+            });
+
+            modelBuilder.Entity<CareConference>(entity =>
+            {
+                entity.ToTable("CareConferences");
+                entity.Property(item => item.Title).HasMaxLength(200).IsRequired();
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(30);
+                entity.Property(item => item.AiSummary).HasMaxLength(10000);
+                entity.HasIndex(item => new { item.PatientId, item.ScheduledAt });
+                entity.HasIndex(item => new { item.CreatedByDoctorId, item.Status });
+            });
+
+            modelBuilder.Entity<CareConferenceNote>(entity =>
+            {
+                entity.ToTable("CareConferenceNotes");
+                entity.Property(item => item.AuthorRole).HasConversion<string>().HasMaxLength(20);
+                entity.Property(item => item.Content).HasMaxLength(4000).IsRequired();
+                entity.HasIndex(item => new { item.ConferenceId, item.CreatedAt });
+                entity.HasOne<CareConference>().WithMany().HasForeignKey(item => item.ConferenceId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<CareConferenceDecision>(entity =>
+            {
+                entity.ToTable("CareConferenceDecisions");
+                entity.Property(item => item.Decision).HasMaxLength(4000).IsRequired();
+                entity.HasIndex(item => new { item.ConferenceId, item.CreatedAt });
+                entity.HasOne<CareConference>().WithMany().HasForeignKey(item => item.ConferenceId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<CareActionItem>(entity =>
+            {
+                entity.ToTable("CareActionItems");
+                entity.Property(item => item.Description).HasMaxLength(1000).IsRequired();
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(30);
+                entity.HasIndex(item => new { item.AssignedDoctorId, item.Status, item.DueAt });
+                entity.HasIndex(item => new { item.PatientId, item.Status, item.DueAt });
+                entity.HasOne<CareConference>().WithMany().HasForeignKey(item => item.ConferenceId).OnDelete(DeleteBehavior.Cascade);
             });
         }
 

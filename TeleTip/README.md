@@ -422,7 +422,23 @@ Ollama üzerinden çalışan yerel AI analiz motoru; hastanın son sağlık öl�
 }
 ```
 
-Desteklenen analiz türleri `General`, `RiskDetection` ve `DoctorAlert` şeklindedir. Başarı yanıtı analiz kaydının kimliğini döndürür; analiz özeti ve modelin 0–1 aralığındaki risk dikkati göstergesi `GET /api/telecare/analyses/{id}` ile alınabilir. Doktor erişimi aynı hasta kapsamı kurallarına tabidir.
+Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `ClinicalHandover`, `PlainLanguageExplanation`, `SymptomTimeline` ve `VisitQuestionPreparation` şeklindedir. Ek olarak `POST /api/telecare/analyses/clinical-handover`, `/plain-language`, `/symptom-timeline` ve `/visit-questions` uçları hasta ve isteğe bağlı görüşme kimliği alır; yetki kontrolünden sonra gerekli kayıtları sunucu tarafında toplar ve sonucu `AiAnalysis` tablosuna kaydeder. Hekimlerin acil durum profilini AI bağlamına ekleyebilmesi için hastanın profil paylaşım izni açık olmalıdır. Belirti zaman çizelgesi, ayrı yapılandırılmış belirti kaydı bulunmadığından yalnızca görüşme notu/mesajları ve acil durum olaylarında açıkça yazılanları listeler; ölçümden belirti çıkarmaz. Bu dört yeni analiz tanı/tedavi üretmez ve risk puanı oluşturmaz. Analiz sonucu ve diğer analiz kayıtları `GET /api/telecare/analyses/{id}` üzerinden, mevcut hasta erişim kurallarıyla alınır.
+
+### Bakım toplantıları ve dashboard API
+
+Doktor, hastaya yetkisi varsa `POST /api/care-conferences` ile bakım toplantısı oluşturabilir:
+
+```json
+{
+  "patientId": "00000000-0000-0000-0000-000000000002",
+  "title": "Bakım planı değerlendirmesi",
+  "scheduledAt": "2026-12-10T09:00:00Z"
+}
+```
+
+Toplantı kaydı `GET /api/care-conferences` ve `GET /api/care-conferences/{id}` uçlarından alınır. Yetkili hasta ve doktorlar `POST /{id}/notes` ile not ekleyebilir; doktorlar `POST /{id}/decisions` ile karar, `POST /{id}/action-items` ile sorumlu doktoru ve isteğe bağlı son tarihi olan takip görevi ekleyebilir. Görev durumları `PUT /api/care-conferences/action-items/{taskId}/status` ile güncellenir; toplantı durumu `PUT /{id}/status` ile yönetilir. `POST /{id}/ai-summary` toplantı notu, karar, görev ve son ölçümlerden AI taslağı üretir; son onay ekip doktorundadır.
+
+Dashboard istemcileri rol ve hasta erişim kapsamına göre `GET /api/dashboard/summary` çağırabilir. Yanıtta randevu/toplantı sayıları, açık ve geciken görevler, aktif acil olaylar ve son kayıtlar bulunur. Bu uçlar mevcut hasta-doktor erişim ilişkilerini uygular; dashboard tüm kullanıcıların verilerini döndürmez.
 
 Yerel API çalışırken Ollama'yı `http://localhost:11434` adresinde başlatın, ardından modeli indirin ve API'yi çalıştırın:
 

@@ -64,6 +64,11 @@ namespace MyProject.Domain.Entities
     {
         General,
         RiskDetection,
-        DoctorAlert
+        DoctorAlert,
+        ClinicalHandover,
+        PlainLanguageExplanation,
+        SymptomTimeline,
+        VisitQuestionPreparation,
+        TeamMeetingSummary
     }
 }

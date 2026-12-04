@@ -161,6 +161,30 @@ namespace MyProject.Tests.Domain.Entities
         }
 
         [Fact]
+        public void CareConference_StatusLifecycle_RequiresStartBeforeCompletion()
+        {
+            var conference = CareConference.Create(Guid.NewGuid(), Guid.NewGuid(), "Care review", DateTime.UtcNow).Value;
+
+            conference.Status.Should().Be(CareConferenceStatus.Scheduled);
+            conference.SetStatus(CareConferenceStatus.Completed).IsFailure.Should().BeTrue();
+            conference.SetStatus(CareConferenceStatus.InProgress).IsSuccess.Should().BeTrue();
+            conference.StartedAt.Should().NotBeNull();
+            conference.SetStatus(CareConferenceStatus.Completed).IsSuccess.Should().BeTrue();
+            conference.CompletedAt.Should().NotBeNull();
+            conference.SetStatus(CareConferenceStatus.Cancelled).IsFailure.Should().BeTrue();
+        }
+
+        [Fact]
+        public void CareActionItem_Completion_RecordsCompletionTimeAndPreventsReopening()
+        {
+            var item = CareActionItem.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Call patient", DateTime.UtcNow.AddDays(1)).Value;
+
+            item.SetStatus(CareActionItemStatus.Completed).IsSuccess.Should().BeTrue();
+            item.CompletedAt.Should().NotBeNull();
+            item.SetStatus(CareActionItemStatus.Open).IsFailure.Should().BeTrue();
+        }
+
+        [Fact]
         public void Notification_MarkAsRead_ShouldSetReadState()
         {
             var result = Notification.Create(Guid.NewGuid(), NotificationType.AiAlert, "Alert", "Review required");

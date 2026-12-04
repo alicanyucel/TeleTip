@@ -10,6 +10,7 @@ namespace MyProject.Application.Abstractions.Ai
         Task<Result<AiAnalysisDraft>> AnalyzeAsync(
             AnalysisType analysisType,
             IReadOnlyCollection<HealthMeasurement> measurements,
+            string? additionalContext,
             CancellationToken cancellationToken);
     }
 }
