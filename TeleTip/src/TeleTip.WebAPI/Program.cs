@@ -179,7 +179,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
 
-    if (!await db.Ambulances.AnyAsync())
+    if (!await db.Ambulances.IgnoreQueryFilters().AnyAsync())
     {
         db.Ambulances.AddRange(
             Ambulance.Create("Merkez Ambulans 1", "34 EMG 101", 41.0082, 28.9784).Value,
