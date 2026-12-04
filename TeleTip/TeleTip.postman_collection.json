@@ -1,0 +1,97 @@
+{
+  "info": {
+    "_postman_id": "52e49bc6-8ca6-45f1-a510-733cbdb4615e",
+    "name": "TeleTip API",
+    "description": "TeleTip Web API local collection. Set baseUrl and token before use. The JWT must include sub, role (Doctor or Patient), and exactly one authorized tenant_id claim. Requests requiring doctor/patient roles use the matching token. IDs are collection variables; replace them with IDs returned by your API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5270", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "patientId", "value": "00000000-0000-0000-0000-000000000001", "type": "string" },
+    { "key": "doctorId", "value": "00000000-0000-0000-0000-000000000002", "type": "string" },
+    { "key": "consultationId", "value": "00000000-0000-0000-0000-000000000003", "type": "string" },
+    { "key": "recordId", "value": "00000000-0000-0000-0000-000000000004", "type": "string" },
+    { "key": "incidentId", "value": "00000000-0000-0000-0000-000000000005", "type": "string" },
+    { "key": "ambulanceId", "value": "00000000-0000-0000-0000-000000000006", "type": "string" },
+    { "key": "careConferenceId", "value": "00000000-0000-0000-0000-000000000007", "type": "string" },
+    { "key": "actionItemId", "value": "00000000-0000-0000-0000-000000000008", "type": "string" },
+    { "key": "ambulanceToken", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Dashboard & Products",
+      "item": [
+        { "name": "Dashboard summary", "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/summary" } },
+        { "name": "List products", "request": { "method": "GET", "url": "{{baseUrl}}/api/Products" } },
+        { "name": "Get product", "request": { "method": "GET", "url": "{{baseUrl}}/api/Products/{{recordId}}" } },
+        { "name": "Create product", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Sample product\",\n  \"description\": \"Development sample\",\n  \"price\": 10.00,\n  \"stock\": 5\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/Products" } },
+        { "name": "Update product", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Sample product\",\n  \"description\": \"Updated description\",\n  \"price\": 10.00,\n  \"stock\": 5\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/products/{{recordId}}" } },
+        { "name": "Delete product", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/products/{{recordId}}" } }
+      ]
+    },
+    {
+      "name": "TeleCare",
+      "item": [
+        { "name": "List patients", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/patients" } },
+        { "name": "Get patient", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/patients/{{patientId}}" } },
+        { "name": "Create patient (Doctor)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Ada\",\n  \"lastName\": \"Yilmaz\",\n  \"dateOfBirth\": \"1990-01-15\",\n  \"phoneNumber\": \"+905551112233\",\n  \"email\": \"ada@example.test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/telecare/patients" } },
+        { "name": "List doctors", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/doctors" } },
+        { "name": "List consultations", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/consultations" } },
+        { "name": "Get consultation", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/consultations/{{consultationId}}" } },
+        { "name": "Create consultation", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"scheduledAt\": \"2026-12-05T10:00:00Z\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/telecare/consultations" } },
+        { "name": "List devices", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/devices" } },
+        { "name": "List measurements", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/measurements" } },
+        { "name": "Create measurement", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"deviceId\": null,\n  \"type\": 0,\n  \"value\": 72,\n  \"unit\": \"bpm\",\n  \"measuredAt\": \"2026-12-04T12:00:00Z\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/telecare/measurements" } },
+        { "name": "List prescriptions", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/prescriptions" } },
+        { "name": "List reports", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/reports" } },
+        { "name": "List AI analyses", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/analyses" } },
+        { "name": "Generate early warning (Patient or Doctor)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"consultationId\": null\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/telecare/analyses/early-warning" } },
+        { "name": "List notifications", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/notifications" } },
+        { "name": "List chat messages", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/chat-messages" } },
+        { "name": "Send chat message", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"consultationId\": \"{{consultationId}}\",\n  \"message\": \"Hello\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/telecare/chat-messages" } },
+        { "name": "ICE servers", "request": { "method": "GET", "url": "{{baseUrl}}/api/telecare/ice-servers?consultationId={{consultationId}}" } }
+      ]
+    },
+    {
+      "name": "Emergency operations",
+      "item": [
+        { "name": "Create emergency incident (Patient)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"latitude\": 41.0082,\n  \"longitude\": 28.9784,\n  \"accuracyMeters\": 10,\n  \"addressHint\": \"Test location\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/emergency/incidents" } },
+        { "name": "List open incidents (Doctor)", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/incidents/open" } },
+        { "name": "Live tracking snapshot (Doctor)", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/tracking/live" } },
+        { "name": "My incidents (Doctor)", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/incidents/mine" } },
+        { "name": "Claim incident (Doctor)", "request": { "method": "POST", "url": "{{baseUrl}}/api/emergency/incidents/{{incidentId}}/claim" } },
+        { "name": "Dispatch nearest ambulance (Doctor)", "request": { "method": "POST", "url": "{{baseUrl}}/api/emergency/incidents/{{incidentId}}/dispatch" } },
+        { "name": "Get incident", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/incidents/{{incidentId}}" } },
+        { "name": "Update patient location", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"latitude\": 41.0082,\n  \"longitude\": 28.9784,\n  \"accuracyMeters\": 10\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/emergency/incidents/{{incidentId}}/patient-location" } },
+        { "name": "Get incident locations", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/incidents/{{incidentId}}/locations" } },
+        { "name": "Get incident events", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/incidents/{{incidentId}}/events" } },
+        { "name": "List ambulances (Doctor)", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/ambulances" } },
+        { "name": "Create ambulance (Doctor)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Test ambulance\",\n  \"plateNumber\": \"34 TEST 001\",\n  \"latitude\": 41.0082,\n  \"longitude\": 28.9784\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/emergency/ambulances" } },
+        { "name": "Create ambulance device token (Doctor)", "request": { "method": "POST", "url": "{{baseUrl}}/api/emergency/ambulances/{{ambulanceId}}/device-token" } },
+        { "name": "Update ambulance availability (Doctor)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"available\": true,\n  \"capabilities\": [\"Oxygen\", \"AED\"]\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/emergency/ambulances/{{ambulanceId}}/availability" } },
+        { "name": "Ambulance device GPS update (X-Ambulance-Token)", "request": { "auth": { "type": "noauth" }, "method": "PUT", "header": [{ "key": "X-Ambulance-Token", "value": "{{ambulanceToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"latitude\": 41.0082,\n  \"longitude\": 28.9784,\n  \"accuracyMeters\": 10\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/emergency/ambulances/{{ambulanceId}}/device-location" } },
+        { "name": "Response recommendation (Doctor)", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/incidents/{{incidentId}}/response-recommendation" } },
+        { "name": "Update patient emergency profile (Patient)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"allergies\": null,\n  \"medications\": null,\n  \"conditions\": null,\n  \"emergencyContactName\": null,\n  \"emergencyContactPhone\": null,\n  \"sharingEnabled\": false\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/emergency/patient-profile" } },
+        { "name": "Operations metrics (Doctor)", "request": { "method": "GET", "url": "{{baseUrl}}/api/emergency/operations/metrics?days=30" } }
+      ]
+    },
+    {
+      "name": "Care conferences",
+      "item": [
+        { "name": "List care conferences", "request": { "method": "GET", "url": "{{baseUrl}}/api/care-conferences" } },
+        { "name": "Create care conference (Doctor)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"title\": \"Care review\",\n  \"scheduledAt\": \"2026-12-05T10:00:00Z\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/care-conferences" } },
+        { "name": "Get care conference", "request": { "method": "GET", "url": "{{baseUrl}}/api/care-conferences/{{careConferenceId}}" } },
+        { "name": "Add conference note", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"content\": \"Follow-up note\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/care-conferences/{{careConferenceId}}/notes" } },
+        { "name": "Add conference decision (Doctor)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"decision\": \"Review at next appointment\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/care-conferences/{{careConferenceId}}/decisions" } },
+        { "name": "Generate conference AI summary (Doctor)", "request": { "method": "POST", "url": "{{baseUrl}}/api/care-conferences/{{careConferenceId}}/ai-summary" } }
+      ]
+    }
+  ]
+}

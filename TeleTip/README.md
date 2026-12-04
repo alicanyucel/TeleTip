@@ -211,6 +211,10 @@ Authorization: Bearer <JWT_TOKEN>
 
 Token olmadan korumalı endpoint’ler `401 Unauthorized` döndürür.
 
+### Postman koleksiyonu
+
+`TeleTip.postman_collection.json` dosyasını Postman’a import edin. Koleksiyon değişkenlerinde `baseUrl` değerini yerel API adresinizle, `token` değerini JWT’nizle güncelleyin. İsteklerdeki örnek GUID’leri, API’den aldığınız gerçek kayıt kimlikleriyle değiştirin. JWT, `sub`, `role` ve yetkili tenant’ı belirten tek bir `tenant_id` claim’i içermelidir. Hasta ve doktor endpoint’leri için uygun rol token’ını kullanın.
+
 Doctor/Patient yetkilendirmesinde JWT aşağıdaki claim’leri içermelidir:
 
 ```json
