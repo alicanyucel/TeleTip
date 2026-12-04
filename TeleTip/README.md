@@ -269,7 +269,36 @@ GET    /api/products/{id}
 POST   /api/products
 PUT    /api/products/{id}
 DELETE /api/products/{id}
+
+GET    /api/subscriptions/plans
+GET    /api/subscriptions/current
+POST   /api/subscriptions/checkout
+POST   /api/subscriptions/{id}/cancel
 ```
+
+Abonelik planları aylık (`MONTHLY`, 299 TRY), 3 aylık (`QUARTERLY`, 799 TRY), 6 aylık (`SEMI_ANNUAL`, 1499 TRY) ve yıllık (`YEARLY`, 4999 TRY) sürelerdir. Planlar API'nin ilk plan sorgusunda veya checkout isteğinde veritabanına oluşturulur. `/api/subscriptions/checkout` şu gövdeyle çağrılır:
+
+```json
+{
+  "planCode": "MONTHLY",
+  "identityNumber": "11111111111",
+  "address": "Örnek Mah. Örnek Sok. No:1",
+  "city": "Istanbul",
+  "zipCode": "34000"
+}
+```
+
+Endpoint Iyzico Checkout Form başlatır ve yanıtındaki `paymentPageUrl` adresi kullanıcının 3D Secure ödeme sayfasına yönlendirilir. Callback `POST /api/subscriptions/iyzico/callback` olarak Iyzico tarafından çağrılır, ödeme tekrar Iyzico sunucusundan sorgulanır, tutar/basket kimliği doğrulanır ve başarılı işlem sonrası abonelik `Active` olur. Başarısız veya sahte callback aboneliği `Failed` yapar. Aktif abonelik varsa `409 Conflict` döner.
+
+Iyzico sandbox veya production ayarlarını repo dışındaki User Secrets/ortam değişkenlerinde tanımlayın:
+
+```powershell
+dotnet user-secrets set "Iyzico:ApiKey" "<IYZICO-API-KEY>" --project ".\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj"
+dotnet user-secrets set "Iyzico:SecretKey" "<IYZICO-SECRET-KEY>" --project ".\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj"
+dotnet user-secrets set "Iyzico:BaseUrl" "https://sandbox-api.iyzipay.com" --project ".\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj"
+```
+
+Production için Iyzico production BaseUrl ve callback’e ulaşabilen HTTPS domain’i kullanın. Callback URL API tarafından `{scheme}://{host}/api/subscriptions/iyzico/callback` şeklinde otomatik üretilir.
 
 Chat geçmişi yalnızca görüşmenin atanmış doktoru veya hastası tarafından sorgulanabilir. `senderRole` (`Doctor`/`Patient`), `sentAfter` ve `sentBefore` (UTC ISO 8601) filtreleri desteklenir. `page` 1’den başlar; `pageSize` 1–100 arasındadır. Sonuçlar gönderim zamanına göre sıralanır ve `items`, `page`, `pageSize`, `totalCount` alanlarını içerir.
 
@@ -988,6 +1017,8 @@ Hazır olan özellikler:
 - Toplantı notları/kararlarından AI toplantı özeti taslağı üretme (klinik karar yerine geçmez)
 - `GET /api/dashboard/summary` ile rol ve hasta erişim kapsamına göre dashboard metrikleri ve son kayıtlar
 - Bakım toplantısı veritabanı şeması ve `AddCareConferences` migration'ı
+- Aylık, 3 aylık, 6 aylık ve yıllık planları içeren abonelik tabloları ve `AddSubscriptions` migration'ı
+- Iyzico 3D Secure Checkout Form entegrasyonu, callback doğrulaması ve `AddIyzicoSubscriptionPayment` migration'ı
 
 Doğrulanması veya tamamlanması gereken özellikler:
 

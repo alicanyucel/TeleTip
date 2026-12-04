@@ -30,6 +30,8 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<CareConferenceNote> CareConferenceNotes => Set<CareConferenceNote>();
         public DbSet<CareConferenceDecision> CareConferenceDecisions => Set<CareConferenceDecision>();
         public DbSet<CareActionItem> CareActionItems => Set<CareActionItem>();
+        public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
+        public DbSet<Subscription> Subscriptions => Set<Subscription>();
 
         public string? CurrentTenantId => tenantService.GetCurrentTenantId();
 
@@ -56,6 +58,8 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<CareConferenceNote>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareConferenceDecision>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareActionItem>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<SubscriptionPlan>().HasQueryFilter(entity => !entity.IsDeleted);
+            modelBuilder.Entity<Subscription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
 
             ConfigureTeleCareEntities(modelBuilder);
 
@@ -231,6 +235,30 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(item => item.Decision).HasMaxLength(4000).IsRequired();
                 entity.HasIndex(item => new { item.ConferenceId, item.CreatedAt });
                 entity.HasOne<CareConference>().WithMany().HasForeignKey(item => item.ConferenceId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<SubscriptionPlan>(entity =>
+            {
+                entity.ToTable("SubscriptionPlans");
+                entity.Property(item => item.Code).HasMaxLength(20).IsRequired();
+                entity.Property(item => item.Name).HasMaxLength(100).IsRequired();
+                entity.Property(item => item.Description).HasMaxLength(500).IsRequired();
+                entity.Property(item => item.Price).HasPrecision(18, 2);
+                entity.Property(item => item.Currency).HasMaxLength(3).IsRequired();
+                entity.HasIndex(item => item.Code).IsUnique().HasFilter("[IsDeleted] = 0");
+            });
+
+            modelBuilder.Entity<Subscription>(entity =>
+            {
+                entity.ToTable("Subscriptions");
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+                entity.Property(item => item.PaymentConversationId).HasMaxLength(100);
+                entity.Property(item => item.PaymentToken).HasMaxLength(100);
+                entity.Property(item => item.PaymentId).HasMaxLength(100);
+                entity.HasIndex(item => new { item.UserId, item.Status, item.EndsAtUtc });
+                entity.HasIndex(item => item.PaymentConversationId).IsUnique().HasFilter("[PaymentConversationId] IS NOT NULL");
+                entity.HasIndex(item => item.PaymentToken).IsUnique().HasFilter("[PaymentToken] IS NOT NULL");
+                entity.HasOne(item => item.Plan).WithMany().HasForeignKey(item => item.PlanId).OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<CareActionItem>(entity =>

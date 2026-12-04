@@ -18,6 +18,8 @@ using MyProject.Infrastructure.Messaging.Consumers;
 using MyProject.Infrastructure.Messaging.Mqtt;
 using MyProject.Infrastructure.Messaging.Sagas;
 using MyProject.Infrastructure.MultiTenancy;
+using MyProject.Infrastructure.Payments;
+using MyProject.Application.Abstractions.Payments;
 using MyProject.Infrastructure.Persistence;
 using MyProject.Infrastructure.Repositories;
 using StackExchange.Redis;
@@ -34,6 +36,9 @@ namespace MyProject.Infrastructure
 
             services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
             services.AddScoped<ITeleCareRepository, TeleCareRepository>();
+
+            services.Configure<IyzicoOptions>(configuration.GetSection(IyzicoOptions.SectionName));
+            services.AddSingleton<IIyziPaymentService, IyzicoPaymentService>();
 
             services.AddOptions<OllamaOptions>()
                 .Bind(configuration.GetSection(OllamaOptions.SectionName))
