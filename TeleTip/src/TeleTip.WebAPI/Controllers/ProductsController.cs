@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using MyProject.Application.Features.Products.Commands.CreateProduct;
 using MyProject.Application.Features.Products.Queries.GetAllProducts;
 using MyProject.Application.Features.Products.Queries.GetProductById;
-using MyProject.Domain.Abstractions;
 
 namespace MyProject.WebAPI.Controllers
 {

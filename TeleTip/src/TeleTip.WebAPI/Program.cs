@@ -1,13 +1,13 @@
-using HealthChecks.UI.Client;
+﻿using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using MyProject.Application;
 using MyProject.Infrastructure;
 using MyProject.Infrastructure.Persistence;
+using MyProject.Domain.Entities;
 using MyProject.WebAPI.Hubs;
 using MyProject.WebAPI.Middleware;
 using MyProject.WebAPI.Options;
@@ -90,6 +90,16 @@ builder.Services.AddAuthentication("Bearer")
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(builder.Configuration["Jwt:SecretKey"]!))
         };
+        options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    context.Token = accessToken;
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddAuthorization(options =>
@@ -150,6 +160,15 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
+
+    if (!await db.Ambulances.AnyAsync())
+    {
+        db.Ambulances.AddRange(
+            Ambulance.Create("Merkez Ambulans 1", "34 EMG 101", 41.0082, 28.9784).Value,
+            Ambulance.Create("Merkez Ambulans 2", "34 EMG 102", 41.0151, 28.9550).Value,
+            Ambulance.Create("Merkez Ambulans 3", "34 EMG 103", 40.9821, 29.0250).Value);
+        await db.SaveChangesAsync();
+    }
 }
 
 // ── Pipeline ──────────────────────────────────────────────────────────────
@@ -173,6 +192,7 @@ app.UseAuthorization();
 
 app.MapControllers().RequireRateLimiting("fixed");
 app.MapHub<ConsultationHub>("/hubs/consultation");
+app.MapHub<EmergencyHub>("/hubs/emergency");
 
 // ── Health Check endpoint ─────────────────────────────────────────────────
 app.MapHealthChecks("/health", new HealthCheckOptions

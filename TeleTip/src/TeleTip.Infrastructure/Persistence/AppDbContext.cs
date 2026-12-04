@@ -22,6 +22,10 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<AiAnalysis> AiAnalyses => Set<AiAnalysis>();
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+        public DbSet<EmergencyIncident> EmergencyIncidents => Set<EmergencyIncident>();
+        public DbSet<EmergencyIncidentEvent> EmergencyIncidentEvents => Set<EmergencyIncidentEvent>();
+        public DbSet<EmergencyLocationSnapshot> EmergencyLocationSnapshots => Set<EmergencyLocationSnapshot>();
+        public DbSet<Ambulance> Ambulances => Set<Ambulance>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -40,6 +44,10 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<AiAnalysis>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
             modelBuilder.Entity<Notification>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
             modelBuilder.Entity<ChatMessage>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<EmergencyIncident>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<EmergencyIncidentEvent>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<EmergencyLocationSnapshot>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
+            modelBuilder.Entity<Ambulance>().HasQueryFilter(entity => !entity.IsDeleted && (!hasTenant || entity.TenantId == tenantId));
 
             ConfigureTeleCareEntities(modelBuilder);
 
@@ -131,6 +139,52 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(p => p.SenderRole).HasConversion<string>().HasMaxLength(30);
                 entity.Property(p => p.Message).HasMaxLength(4000).IsRequired();
                 entity.HasIndex(p => new { p.ConsultationId, p.SentAt });
+            });
+
+            modelBuilder.Entity<EmergencyIncident>(entity =>
+            {
+                entity.ToTable("EmergencyIncidents");
+                entity.Property(p => p.Status).HasConversion<string>().HasMaxLength(30);
+                entity.Property(p => p.AddressHint).HasMaxLength(500);
+                entity.Property(p => p.RowVersion).IsRowVersion();
+                entity.HasIndex(p => new { p.PatientId, p.CreatedAt });
+                entity.HasIndex(p => new { p.OperatorId, p.Status });
+                entity.HasMany(p => p.LocationSnapshots)
+                    .WithOne()
+                    .HasForeignKey(p => p.IncidentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.Navigation(p => p.LocationSnapshots)
+                    .HasField("_locationSnapshots")
+                    .UsePropertyAccessMode(PropertyAccessMode.Field);
+            });
+
+            modelBuilder.Entity<EmergencyIncidentEvent>(entity =>
+            {
+                entity.ToTable("EmergencyIncidentEvents");
+                entity.Property(p => p.Type).HasConversion<string>().HasMaxLength(40);
+                entity.Property(p => p.ActorRole).HasConversion<string>().HasMaxLength(30);
+                entity.Property(p => p.Details).HasMaxLength(1000);
+                entity.HasIndex(p => new { p.IncidentId, p.CreatedAt });
+                entity.HasOne<EmergencyIncident>()
+                    .WithMany()
+                    .HasForeignKey(p => p.IncidentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<EmergencyLocationSnapshot>(entity =>
+            {
+                entity.ToTable("EmergencyLocationSnapshots");
+                entity.Property(p => p.Source).HasConversion<string>().HasMaxLength(30);
+                entity.HasIndex(p => new { p.IncidentId, p.CreatedAt });
+            });
+
+            modelBuilder.Entity<Ambulance>(entity =>
+            {
+                entity.ToTable("Ambulances");
+                entity.Property(p => p.Name).HasMaxLength(150).IsRequired();
+                entity.Property(p => p.PlateNumber).HasMaxLength(30).IsRequired();
+                entity.Property(p => p.Status).HasConversion<string>().HasMaxLength(30);
+                entity.HasIndex(p => p.PlateNumber).IsUnique().HasFilter("[IsDeleted] = 0");
             });
         }
 

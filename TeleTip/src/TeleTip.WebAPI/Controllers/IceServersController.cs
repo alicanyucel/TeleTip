@@ -1,11 +1,12 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using MyProject.Infrastructure.Persistence;
 using MyProject.WebAPI.Options;
 using MyProject.WebAPI.Security;
+using System.Security.Cryptography;
+using System.Text;
+
 
 namespace MyProject.WebAPI.Controllers;
 

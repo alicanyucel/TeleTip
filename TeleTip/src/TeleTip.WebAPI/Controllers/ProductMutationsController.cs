@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyProject.Application.Abstractions.Cache;
 using MyProject.Application.Features.Products;
-using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
 
 namespace MyProject.WebAPI.Controllers;

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TeleTip | Canlı Acil Durum Haritası</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #172033; background: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.4rem; color: white; background: #15264a; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header p { margin: .25rem 0 0; color: #c6d3ea; font-size: .82rem; }
+    .connection { display: flex; align-items: center; gap: .5rem; font-size: .85rem; }
+    .dot { width: .65rem; height: .65rem; border-radius: 50%; background: #8993a5; }
+    .dot.online { background: #23c483; box-shadow: 0 0 0 4px #23c48333; }
+    main { display: grid; grid-template-columns: 350px minmax(0, 1fr); min-height: calc(100vh - 68px); }
+    aside { padding: 1rem; overflow: auto; background: #fff; border-right: 1px solid #e1e7f0; }
+    #map { min-height: 620px; height: calc(100vh - 68px); z-index: 1; }
+    .field { display: grid; gap: .4rem; margin-bottom: .8rem; }
+    label { color: #46536b; font-size: .78rem; font-weight: 650; }
+    input, select, button { width: 100%; padding: .68rem .75rem; border: 1px solid #d5ddeb; border-radius: 8px; background: white; font: inherit; }
+    button { cursor: pointer; border: 0; color: white; background: #3156c8; font-weight: 650; }
+    button.secondary { color: #29364d; background: #e9eef8; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .hint { margin: -.25rem 0 .85rem; color: #6b778b; font-size: .75rem; line-height: 1.45; }
+    .section-title { display: flex; justify-content: space-between; align-items: center; margin: 1.2rem 0 .6rem; font-size: .92rem; }
+    .section-title span { color: #68758a; font-size: .75rem; font-weight: 500; }
+    .item { padding: .75rem; margin-bottom: .55rem; border: 1px solid #e1e7f0; border-radius: 10px; }
+    .item h3 { margin: 0 0 .3rem; font-size: .88rem; }
+    .item p { margin: .18rem 0; color: #66738a; font-size: .76rem; }
+    .item-actions { display: flex; gap: .45rem; margin-top: .55rem; }
+    .item-actions button, .item-actions a { flex: 1; padding: .52rem; border-radius: 7px; text-align: center; text-decoration: none; font-size: .75rem; }
+    .item-actions a { color: #29364d; background: #e9eef8; }
+    .empty { color: #7a8698; font-size: .8rem; }
+    .notice { padding: .7rem; margin: .7rem 0; border-radius: 8px; color: #7a4d00; background: #fff4d9; font-size: .76rem; line-height: 1.45; }
+    .legend { display: flex; flex-wrap: wrap; gap: .8rem; margin: .7rem 0; color: #59667b; font-size: .74rem; }
+    .legend b { display: inline-block; width: .55rem; height: .55rem; margin-right: .25rem; border-radius: 50%; background: #e34f55; }
+    .legend .ambulance-dot { background: #3156c8; }
+    .ambulance-marker { display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid white; border-radius: 50%; color: white; background: #3156c8; box-shadow: 0 2px 8px #17203366; font-size: 17px; }
+    .patient-marker { display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid white; border-radius: 50%; color: white; background: #e34f55; box-shadow: 0 2px 8px #17203366; font-weight: 800; }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } aside { order: 2; border-right: 0; } #map { order: 1; min-height: 55vh; height: 55vh; } header { padding: .8rem 1rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>TeleTip Acil Durum Takibi</h1><p>Operatör haritası · Ambulans ve çağrı konumları</p></div>
+    <div class="connection"><span id="connectionDot" class="dot"></span><span id="connectionStatus">Bağlantı yok</span></div>
+  </header>
+  <main>
+    <aside>
+      <div class="field"><label for="token">Operatör JWT erişim anahtarı</label><input id="token" type="password" autocomplete="off" placeholder="Bearer öneki olmadan yapıştırın" /></div>
+      <p class="hint">Anahtar bu sayfada saklanmaz; yalnızca bu sekme açıkken API/SignalR bağlantısında kullanılır.</p>
+      <button id="connectButton">Canlı takibe bağlan</button>
+      <div id="error" class="notice" hidden></div>
+      <div class="field" style="margin-top:1rem"><label for="tileProvider">Harita katmanı</label>
+        <select id="tileProvider">
+          <option value="osm">OpenStreetMap</option>
+          <option value="hot">OpenStreetMap Humanitarian</option>
+          <option value="carto">CARTO Voyager</option>
+          <option value="esri">Esri World Imagery</option>
+          <option value="topo">OpenTopoMap</option>
+        </select>
+      </div>
+      <p class="hint">Harita sağlayıcısı seçildiğinde harita kutucukları doğrudan ilgili sağlayıcıdan yüklenir. Bu sağlayıcılar harita alanını ve bağlantı IP adresinizi görebilir.</p>
+      <div class="legend"><span><b></b> Hasta / çağrı</span><span><b class="ambulance-dot"></b> Ambulans</span></div>
+      <div class="section-title">Açık çağrılar <span id="openCount">0</span></div>
+      <div id="openIncidents"><p class="empty">Bağlanınca çağrılar listelenecek.</p></div>
+      <div class="section-title">Görevlerim <span id="mineCount">0</span></div>
+      <div id="myIncidents"><p class="empty">Henüz atanmış görev yok.</p></div>
+      <div class="section-title">Ambulanslar <span id="ambulanceCount">0</span></div>
+      <div id="ambulances"><p class="empty">Bağlanınca ambulanslar listelenecek.</p></div>
+    </aside>
+    <div id="map" aria-label="Canlı acil durum haritası"></div>
+  </main>
+  <script>
+    const apiBase = location.origin;
+    const tokenInput = document.getElementById('token');
+    const errorBox = document.getElementById('error');
+    const dot = document.getElementById('connectionDot');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const connectButton = document.getElementById('connectButton');
+    const map = L.map('map').setView([39.0, 35.0], 6);
+    const providers = {
+      osm: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', options: { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' } },
+      hot: { url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', options: { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team' } },
+      carto: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', options: { maxZoom: 20, subdomains: 'abcd', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' } },
+      esri: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', options: { maxZoom: 19, attribution: 'Tiles &copy; Esri' } },
+      topo: { url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', options: { maxZoom: 17, attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap' } }
+    };
+    let tileLayer;
+    let connection;
+    const ambulanceMarkers = new Map();
+    const incidentMarkers = new Map();
+    const incidents = new Map();
+    const myIncidentIds = new Set();
+    const ambulances = new Map();
+    const ambulanceIcon = L.divIcon({ className: '', html: '<span class="ambulance-marker">+</span>', iconSize: [34, 34], iconAnchor: [17, 17] });
+    const patientIcon = L.divIcon({ className: '', html: '<span class="patient-marker">!</span>', iconSize: [30, 30], iconAnchor: [15, 15] });
+
+    function setProvider(name) {
+      if (tileLayer) map.removeLayer(tileLayer);
+      const provider = providers[name];
+      tileLayer = L.tileLayer(provider.url, { ...provider.options, crossOrigin: true }).addTo(map);
+    }
+    document.getElementById('tileProvider').addEventListener('change', event => setProvider(event.target.value));
+    setProvider('osm');
+
+    function setConnected(connected, text) {
+      dot.classList.toggle('online', connected);
+      connectionStatus.textContent = text;
+      connectButton.textContent = connected ? 'Bağlandı · yenile' : 'Canlı takibe bağlan';
+    }
+    function showError(message) { errorBox.textContent = message; errorBox.hidden = !message; }
+    const incidentStatuses = ['Çağrı alındı', 'Operatör atandı', 'Ambulans yolda', 'Olay yerinde', 'Tamamlandı', 'İptal edildi'];
+    const incidentStatusNames = ['Requested', 'OperatorAssigned', 'Dispatched', 'Arrived', 'Completed', 'Cancelled'];
+    const ambulanceStatuses = ['Müsait', 'Görevde', 'Olay yerinde', 'Dönüşte', 'Çevrimdışı'];
+    const ambulanceStatusNames = ['Available', 'Dispatched', 'OnScene', 'Returning', 'Offline'];
+    function statusName(value, labels, names) {
+      if (typeof value === 'number') return labels[value] || 'Bilinmiyor';
+      const index = names.indexOf(value);
+      return index >= 0 ? labels[index] : (value || 'Bilinmiyor');
+    }
+    function navigationLinks(lat, lon) {
+      const latitude = Number(lat);
+      const longitude = Number(lon);
+      const coords = `${latitude},${longitude}`;
+      return `<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coords)}&travelmode=driving">Google Maps rota</a><a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}">OSM harita</a>`;
+    }
+    function updateAmbulance(item) {
+      if (item.latitude == null || item.longitude == null) return;
+      ambulances.set(item.id, item);
+      const position = [item.latitude, item.longitude];
+      const marker = ambulanceMarkers.get(item.id);
+      const popup = `<strong>${escapeHtml(item.name)}</strong><br>${escapeHtml(item.plateNumber)} · ${statusName(item.status, ambulanceStatuses, ambulanceStatusNames)}<br><small>Güncelleme: ${new Date(item.updatedAt).toLocaleTimeString('tr-TR')}</small>`;
+      if (marker) marker.setLatLng(position).setPopupContent(popup);
+      else ambulanceMarkers.set(item.id, L.marker(position, { icon: ambulanceIcon }).addTo(map).bindPopup(popup));
+      renderAmbulances();
+    }
+    function updateIncident(item) {
+      if (!item || item.latitude == null || item.longitude == null) return;
+      incidents.set(item.id, item);
+      const popup = `<strong>Acil çağrı</strong><br>${statusName(item.status, incidentStatuses, incidentStatusNames)}<br>${new Date(item.createdAt).toLocaleString('tr-TR')}`;
+      const marker = incidentMarkers.get(item.id);
+      const position = [item.latitude, item.longitude];
+      if (marker) marker.setLatLng(position).setPopupContent(popup);
+      else incidentMarkers.set(item.id, L.marker(position, { icon: patientIcon }).addTo(map).bindPopup(popup));
+      renderIncidents();
+    }
+    function escapeHtml(value) {
+      const element = document.createElement('span');
+      element.textContent = value == null ? '' : String(value);
+      return element.innerHTML;
+    }
+    function renderIncidents() {
+      const open = [...incidents.values()].filter(item => statusName(item.status, incidentStatuses, incidentStatusNames) === incidentStatuses[0]);
+      const mine = [...incidents.values()].filter(item => myIncidentIds.has(item.id) &&
+        statusName(item.status, incidentStatuses, incidentStatusNames) !== incidentStatuses[4] &&
+        statusName(item.status, incidentStatuses, incidentStatusNames) !== incidentStatuses[5]);
+      document.getElementById('openCount').textContent = String(open.length);
+      document.getElementById('mineCount').textContent = String(mine.length);
+      document.getElementById('openIncidents').innerHTML = open.length ? open.map(item => `<article class="item"><h3>Acil çağrı</h3><p>${new Date(item.createdAt).toLocaleString('tr-TR')}</p><p>${escapeHtml(item.addressHint || `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`)}</p><div class="item-actions"><button data-claim="${item.id}">Çağrıyı üstlen</button><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.latitude},${item.longitude}`)}">Haritada aç</a></div></article>`).join('') : '<p class="empty">Bekleyen çağrı yok.</p>';
+      document.getElementById('myIncidents').innerHTML = mine.length ? mine.map(item => `<article class="item"><h3>${statusName(item.status, incidentStatuses, incidentStatusNames)}</h3><p>${new Date(item.createdAt).toLocaleString('tr-TR')}</p><p>${escapeHtml(item.addressHint || `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`)}</p><div class="item-actions">${statusName(item.status, incidentStatuses, incidentStatusNames) === incidentStatuses[1] ? `<button data-dispatch="${item.id}">En yakın ambulansı gönder</button>` : ''}${item.ambulanceId ? navigationLinks(item.latitude, item.longitude) : ''}</div></article>`).join('') : '<p class="empty">Aktif göreviniz yok.</p>';
+    }
+    function renderAmbulances() {
+      document.getElementById('ambulanceCount').textContent = String(ambulances.size);
+      const list = [...ambulances.values()].filter(item => statusName(item.status, ambulanceStatuses, ambulanceStatusNames) !== ambulanceStatuses[4]);
+      document.getElementById('ambulances').innerHTML = list.length ? list.map(item => `<article class="item"><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.plateNumber)} · ${statusName(item.status, ambulanceStatuses, ambulanceStatusNames)}</p><p>Konum: ${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}</p><p>Güncelleme: ${new Date(item.updatedAt).toLocaleTimeString('tr-TR')}</p></article>`).join('') : '<p class="empty">Görüntülenecek ambulans yok.</p>';
+    }
+    async function api(path, options = {}) {
+      const response = await fetch(`${apiBase}${path}`, { ...options, headers: { Authorization: `Bearer ${tokenInput.value.trim()}`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
+      if (!response.ok) throw new Error(`${response.status}: ${await response.text()}`);
+      return response.status === 204 ? null : response.json();
+    }
+    async function loadInitialState() {
+      const [fleet, open, mine] = await Promise.all([
+        api('/api/emergency/ambulances'),
+        api('/api/emergency/incidents/open'),
+        api('/api/emergency/incidents/mine')
+      ]);
+      fleet.forEach(updateAmbulance);
+      open.forEach(updateIncident);
+      mine.forEach(item => { myIncidentIds.add(item.id); updateIncident(item); });
+      await Promise.all(mine.map(item => connection.invoke('JoinEmergency', item.id)));
+      const points = [...ambulances.values()].map(item => [item.latitude, item.longitude]);
+      if (points.length) map.fitBounds(L.latLngBounds(points).pad(.2), { maxZoom: 13 });
+    }
+    async function connect() {
+      showError('');
+      const token = tokenInput.value.trim();
+      if (!token) { showError('Operatör JWT erişim anahtarını girin.'); return; }
+      connectButton.disabled = true;
+      try {
+        if (connection) await connection.stop();
+        connection = new signalR.HubConnectionBuilder()
+          .withUrl(`${apiBase}/hubs/emergency`, { accessTokenFactory: () => tokenInput.value.trim() })
+          .withAutomaticReconnect()
+          .build();
+        connection.onreconnecting(() => setConnected(false, 'Yeniden bağlanıyor…'));
+        connection.onreconnected(async () => {
+          setConnected(true, 'Canlı takip açık');
+          await connection.invoke('JoinOperatorQueue');
+          await connection.invoke('JoinAmbulanceTracking');
+          await loadInitialState();
+        });
+        connection.onclose(() => setConnected(false, 'Bağlantı kesildi'));
+        connection.on('EmergencyIncidentCreated', updateIncident);
+        connection.on('EmergencyIncidentClaimed', async event => {
+          const item = incidents.get(event.incidentId);
+          if (item) { item.operatorId = event.operatorId; item.status = 'OperatorAssigned'; updateIncident(item); }
+        });
+        connection.on('EmergencyIncidentDispatched', event => updateIncident(event.incident));
+        connection.on('AmbulanceDispatched', event => {
+          updateIncident(event.incident);
+          updateAmbulance(event.ambulance);
+        });
+        connection.on('PatientLocationUpdated', event => {
+          const item = incidents.get(event.incidentId);
+          if (item) updateIncident({ ...item, latitude: event.latitude, longitude: event.longitude });
+        });
+        connection.on('AmbulanceLocationUpdated', event => {
+          const item = ambulances.get(event.ambulanceId);
+          if (item) updateAmbulance({ ...item, latitude: event.latitude, longitude: event.longitude, updatedAt: event.updatedAt });
+        });
+        connection.on('AmbulanceStatusUpdated', updateAmbulance);
+        connection.on('EmergencyStatusUpdated', event => {
+          const item = incidents.get(event.incidentId);
+          if (item) updateIncident({ ...item, status: event.status });
+        });
+        await connection.start();
+        await connection.invoke('JoinOperatorQueue');
+        await connection.invoke('JoinAmbulanceTracking');
+        await loadInitialState();
+        setConnected(true, 'Canlı takip açık');
+      } catch (error) {
+        setConnected(false, 'Bağlantı kurulamadı');
+        showError(error.message || 'Bağlantı kurulamadı. Token ve API erişimini kontrol edin.');
+      } finally {
+        connectButton.disabled = false;
+      }
+    }
+    let currentUserId;
+    connectButton.addEventListener('click', connect);
+    document.getElementById('openIncidents').addEventListener('click', async event => {
+      const button = event.target.closest('[data-claim]');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        const item = await api(`/api/emergency/incidents/${button.dataset.claim}/claim`, { method: 'POST' });
+        myIncidentIds.add(item.id);
+        updateIncident(item);
+        await connection.invoke('JoinEmergency', item.id);
+        showError('');
+      } catch (error) { showError(error.message); button.disabled = false; }
+    });
+    document.getElementById('myIncidents').addEventListener('click', async event => {
+      const button = event.target.closest('[data-dispatch]');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        const result = await api(`/api/emergency/incidents/${button.dataset.dispatch}/dispatch`, { method: 'POST' });
+        updateIncident(result.incident);
+        updateAmbulance(result.ambulance);
+        await connection.invoke('JoinAssignedAmbulance', result.incident.id);
+        showError('');
+      } catch (error) { showError(error.message); button.disabled = false; }
+    });
+  </script>
+</body>
+</html>
