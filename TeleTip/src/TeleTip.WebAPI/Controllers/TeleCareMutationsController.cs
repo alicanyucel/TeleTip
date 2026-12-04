@@ -14,6 +14,7 @@ namespace MyProject.WebAPI.Controllers;
 [Route("api/telecare")]
 public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBase
 {
+    /// <summary>Hastanın yalnızca kendi profil bilgilerini güncellemesini sağlar.</summary>
     [HttpPut("patients/{id:guid}")]
     public async Task<IActionResult> UpdatePatient(Guid id, UpdatePatientRequest request, CancellationToken ct)
     {
@@ -25,6 +26,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             patient => Task.FromResult(identity.Role == ApiParticipantRole.Patient && identity.UserId == patient.Id), ct);
     }
 
+    /// <summary>Hastanın kendi profilini silmeden, geri alınabilir biçimde pasife alır.</summary>
     [HttpDelete("patients/{id:guid}")]
     public async Task<IActionResult> DeletePatient(Guid id, CancellationToken ct)
     {
@@ -35,6 +37,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             patient => Task.FromResult(identity.Role == ApiParticipantRole.Patient && identity.UserId == patient.Id), ct);
     }
 
+    /// <summary>Doktorun yalnızca kendi mesleki ve iletişim bilgilerini güncellemesini sağlar.</summary>
     [HttpPut("doctors/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> UpdateDoctor(Guid id, UpdateDoctorRequest request, CancellationToken ct)
@@ -47,6 +50,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             doctor => Task.FromResult(identity.UserId == doctor.Id), ct);
     }
 
+    /// <summary>Doktorun kendi hesabını geri alınabilir biçimde pasife alır.</summary>
     [HttpDelete("doctors/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> DeleteDoctor(Guid id, CancellationToken ct)
@@ -57,6 +61,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
         return await SoftDeleteEntity<Doctor>(id, doctor => Task.FromResult(identity.UserId == doctor.Id), ct);
     }
 
+    /// <summary>Görüşmeyi yalnızca ilgili doktor için yeniden planlar.</summary>
     [HttpPut("consultations/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> UpdateConsultation(Guid id, UpdateConsultationRequest request, CancellationToken ct)
@@ -69,6 +74,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             consultation => Task.FromResult(consultation.DoctorId == identity.UserId), ct);
     }
 
+    /// <summary>Doktorun görüşme kaydını geri alınabilir biçimde iptal etmesini sağlar.</summary>
     [HttpDelete("consultations/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> DeleteConsultation(Guid id, CancellationToken ct)
@@ -80,6 +86,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             consultation => Task.FromResult(consultation.DoctorId == identity.UserId), ct);
     }
 
+    /// <summary>Yetkili doktor veya hastanın bağlı sağlık cihazı bilgilerini güncellemesini sağlar.</summary>
     [HttpPut("devices/{id:guid}")]
     public async Task<IActionResult> UpdateDevice(Guid id, UpdateDeviceRequest request, CancellationToken ct)
     {
@@ -91,6 +98,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             device => ConsultationAccess.CanAccessPatientAsync(db, device.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Yetkili doktor veya hastanın sağlık cihazı kaydını geri alınabilir biçimde pasife alır.</summary>
     [HttpDelete("devices/{id:guid}")]
     public async Task<IActionResult> DeleteDevice(Guid id, CancellationToken ct)
     {
@@ -101,6 +109,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             device => ConsultationAccess.CanAccessPatientAsync(db, device.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Doktorun erişim yetkisi bulunan hasta ölçümünü düzeltmesini sağlar.</summary>
     [HttpPut("measurements/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> UpdateMeasurement(Guid id, UpdateMeasurementRequest request, CancellationToken ct)
@@ -113,6 +122,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             measurement => ConsultationAccess.CanAccessPatientAsync(db, measurement.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Doktorun erişim yetkisi bulunan sağlık ölçümünü geri alınabilir biçimde pasife alır.</summary>
     [HttpDelete("measurements/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> DeleteMeasurement(Guid id, CancellationToken ct)
@@ -124,6 +134,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             measurement => ConsultationAccess.CanAccessPatientAsync(db, measurement.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Reçeteyi yazan doktorun reçete ayrıntılarını güncellemesini sağlar.</summary>
     [HttpPut("prescriptions/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> UpdatePrescription(Guid id, UpdatePrescriptionRequest request, CancellationToken ct)
@@ -137,6 +148,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
                 await ConsultationAccess.CanAccessPatientAsync(db, prescription.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Doktorun kendi reçete kaydını geri alınabilir biçimde pasife alır.</summary>
     [HttpDelete("prescriptions/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> DeletePrescription(Guid id, CancellationToken ct)
@@ -149,6 +161,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
                 await ConsultationAccess.CanAccessPatientAsync(db, prescription.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Raporu oluşturan doktorun rapor başlığını ve içeriğini güncellemesini sağlar.</summary>
     [HttpPut("reports/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> UpdateReport(Guid id, UpdateReportRequest request, CancellationToken ct)
@@ -162,6 +175,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
                 await ConsultationAccess.CanAccessPatientAsync(db, report.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Doktorun kendi tıbbi raporunu geri alınabilir biçimde pasife alır.</summary>
     [HttpDelete("reports/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> DeleteReport(Guid id, CancellationToken ct)
@@ -174,6 +188,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
                 await ConsultationAccess.CanAccessPatientAsync(db, report.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Doktorun erişim yetkisi bulunan yapay zekâ analizinin türünü ve sonucunu güncellemesini sağlar.</summary>
     [HttpPut("analyses/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> UpdateAnalysis(Guid id, UpdateAnalysisRequest request, CancellationToken ct)
@@ -186,6 +201,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             analysis => ConsultationAccess.CanAccessPatientAsync(db, analysis.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Doktorun erişim yetkisi bulunan analiz kaydını geri alınabilir biçimde pasife alır.</summary>
     [HttpDelete("analyses/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> DeleteAnalysis(Guid id, CancellationToken ct)
@@ -197,6 +213,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
             analysis => ConsultationAccess.CanAccessPatientAsync(db, analysis.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Doktorun kendi bildirim başlığını, türünü ve mesajını güncellemesini sağlar.</summary>
     [HttpPut("notifications/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> UpdateNotification(Guid id, UpdateNotificationRequest request, CancellationToken ct)
@@ -210,6 +227,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
                 await ConsultationAccess.CanAccessPatientAsync(db, notification.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Hastanın kendi veya doktorun erişim yetkisi bulunan bildirimi pasife almasını sağlar.</summary>
     [HttpDelete("notifications/{id:guid}")]
     public async Task<IActionResult> DeleteNotification(Guid id, CancellationToken ct)
     {
@@ -223,6 +241,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
                     await ConsultationAccess.CanAccessPatientAsync(db, notification.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Görüşme katılımcısının yalnızca kendi sohbet mesajını düzenlemesini sağlar.</summary>
     [HttpPut("chat-messages/{id:guid}")]
     public async Task<IActionResult> UpdateChatMessage(Guid id, UpdateChatMessageRequest request, CancellationToken ct)
     {
@@ -235,6 +254,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
                 await ConsultationAccess.IsParticipantAsync(db, message.ConsultationId, identity, ct), ct);
     }
 
+    /// <summary>Görüşme katılımcısının kendi mesajını geri alınabilir biçimde silmesini sağlar.</summary>
     [HttpDelete("chat-messages/{id:guid}")]
     public async Task<IActionResult> DeleteChatMessage(Guid id, CancellationToken ct)
     {

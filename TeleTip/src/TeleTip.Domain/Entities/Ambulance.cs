@@ -8,6 +8,9 @@ public sealed class Ambulance : Entity
 
     public string Name { get; private set; } = default!;
     public string PlateNumber { get; private set; } = default!;
+    public string? DeviceTokenHash { get; private set; }
+    public string[] Capabilities { get; private set; } = [];
+    public DateTime? LastHeartbeatAt { get; private set; }
     public double Latitude { get; private set; }
     public double Longitude { get; private set; }
     public AmbulanceStatus Status { get; private set; }
@@ -31,6 +34,39 @@ public sealed class Ambulance : Entity
             Longitude = longitude,
             Status = AmbulanceStatus.Available
         });
+    }
+
+    public void SetDeviceTokenHash(string tokenHash)
+    {
+        if (string.IsNullOrWhiteSpace(tokenHash) || tokenHash.Length != 64)
+            throw new ArgumentException("Device token hash must be a SHA-256 hex string.", nameof(tokenHash));
+
+        DeviceTokenHash = tokenHash;
+        MarkUpdated();
+    }
+
+    public void UpdateAvailability(bool available, IEnumerable<string> capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(capabilities);
+        var normalized = capabilities
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Select(item => item.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (normalized.Any(item => item.Length > 50) || normalized.Length > 30)
+            throw new ArgumentOutOfRangeException(nameof(capabilities), "Provide at most 30 capability names, each up to 50 characters.");
+        if (Status is AmbulanceStatus.Dispatched or AmbulanceStatus.OnScene)
+            throw new InvalidOperationException("Availability cannot be changed while an ambulance is assigned to active work.");
+
+        Capabilities = normalized;
+        Status = available ? AmbulanceStatus.Available : AmbulanceStatus.Offline;
+        MarkUpdated();
+    }
+
+    public void RecordHeartbeat()
+    {
+        LastHeartbeatAt = DateTime.UtcNow;
+        MarkUpdated();
     }
 
     public void UpdateLocation(double latitude, double longitude)

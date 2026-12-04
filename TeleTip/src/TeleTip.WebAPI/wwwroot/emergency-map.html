@@ -135,7 +135,8 @@
       ambulances.set(item.id, item);
       const position = [item.latitude, item.longitude];
       const marker = ambulanceMarkers.get(item.id);
-      const popup = `<strong>${escapeHtml(item.name)}</strong><br>${escapeHtml(item.plateNumber)} · ${statusName(item.status, ambulanceStatuses, ambulanceStatusNames)}<br><small>Güncelleme: ${new Date(item.updatedAt).toLocaleTimeString('tr-TR')}</small>`;
+      const freshness = item.locationIsStale ? ' · GPS eski' : '';
+      const popup = `<strong>${escapeHtml(item.name)}</strong><br>${escapeHtml(item.plateNumber)} · ${statusName(item.status, ambulanceStatuses, ambulanceStatusNames)}${freshness}<br><small>Güncelleme: ${new Date(item.updatedAt).toLocaleTimeString('tr-TR')}</small>`;
       if (marker) marker.setLatLng(position).setPopupContent(popup);
       else ambulanceMarkers.set(item.id, L.marker(position, { icon: ambulanceIcon }).addTo(map).bindPopup(popup));
       renderAmbulances();
@@ -168,7 +169,7 @@
     function renderAmbulances() {
       document.getElementById('ambulanceCount').textContent = String(ambulances.size);
       const list = [...ambulances.values()].filter(item => statusName(item.status, ambulanceStatuses, ambulanceStatusNames) !== ambulanceStatuses[4]);
-      document.getElementById('ambulances').innerHTML = list.length ? list.map(item => `<article class="item"><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.plateNumber)} · ${statusName(item.status, ambulanceStatuses, ambulanceStatusNames)}</p><p>Konum: ${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}</p><p>Güncelleme: ${new Date(item.updatedAt).toLocaleTimeString('tr-TR')}</p></article>`).join('') : '<p class="empty">Görüntülenecek ambulans yok.</p>';
+      document.getElementById('ambulances').innerHTML = list.length ? list.map(item => `<article class="item"><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.plateNumber)} · ${statusName(item.status, ambulanceStatuses, ambulanceStatusNames)}${item.locationIsStale ? ' · GPS eski' : ''}</p><p>Konum: ${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}</p><p>Güncelleme: ${new Date(item.updatedAt).toLocaleTimeString('tr-TR')}</p></article>`).join('') : '<p class="empty">Görüntülenecek ambulans yok.</p>';
     }
     async function api(path, options = {}) {
       const response = await fetch(`${apiBase}${path}`, { ...options, headers: { Authorization: `Bearer ${tokenInput.value.trim()}`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
@@ -176,15 +177,11 @@
       return response.status === 204 ? null : response.json();
     }
     async function loadInitialState() {
-      const [fleet, open, mine] = await Promise.all([
-        api('/api/emergency/ambulances'),
-        api('/api/emergency/incidents/open'),
-        api('/api/emergency/incidents/mine')
-      ]);
-      fleet.forEach(updateAmbulance);
-      open.forEach(updateIncident);
-      mine.forEach(item => { myIncidentIds.add(item.id); updateIncident(item); });
-      await Promise.all(mine.map(item => connection.invoke('JoinEmergency', item.id)));
+      const snapshot = await api('/api/emergency/tracking/live');
+      snapshot.ambulances.forEach(updateAmbulance);
+      snapshot.openIncidents.forEach(updateIncident);
+      snapshot.myIncidents.forEach(item => { myIncidentIds.add(item.id); updateIncident(item); });
+      await Promise.all(snapshot.myIncidents.map(item => connection.invoke('JoinEmergency', item.id)));
       const points = [...ambulances.values()].map(item => [item.latitude, item.longitude]);
       if (points.length) map.fitBounds(L.latLngBounds(points).pad(.2), { maxZoom: 13 });
     }
@@ -223,7 +220,7 @@
         });
         connection.on('AmbulanceLocationUpdated', event => {
           const item = ambulances.get(event.ambulanceId);
-          if (item) updateAmbulance({ ...item, latitude: event.latitude, longitude: event.longitude, updatedAt: event.updatedAt });
+          if (item) updateAmbulance({ ...item, latitude: event.latitude, longitude: event.longitude, updatedAt: event.updatedAt, lastHeartbeatAt: event.updatedAt, locationIsStale: false });
         });
         connection.on('AmbulanceStatusUpdated', updateAmbulance);
         connection.on('EmergencyStatusUpdated', event => {

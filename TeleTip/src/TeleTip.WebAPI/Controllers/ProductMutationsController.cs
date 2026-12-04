@@ -12,6 +12,7 @@ namespace MyProject.WebAPI.Controllers;
 [Route("api/products")]
 public sealed class ProductMutationsController(AppDbContext db, ICacheService cache) : ControllerBase
 {
+    /// <summary>Ürün adını, açıklamasını, fiyatını ve stok miktarını günceller.</summary>
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, UpdateProductRequest request, CancellationToken ct)
     {
@@ -28,6 +29,7 @@ public sealed class ProductMutationsController(AppDbContext db, ICacheService ca
         return NoContent();
     }
 
+    /// <summary>Ürünü geri alınabilir biçimde siler ve ürün önbelleğini temizler.</summary>
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {

@@ -63,6 +63,11 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(p => p.LastName).HasMaxLength(100).IsRequired();
                 entity.Property(p => p.Email).HasMaxLength(320);
                 entity.Property(p => p.PhoneNumber).HasMaxLength(30);
+                entity.Property(p => p.EmergencyAllergies).HasMaxLength(2000);
+                entity.Property(p => p.EmergencyMedications).HasMaxLength(2000);
+                entity.Property(p => p.EmergencyConditions).HasMaxLength(2000);
+                entity.Property(p => p.EmergencyContactName).HasMaxLength(200);
+                entity.Property(p => p.EmergencyContactPhone).HasMaxLength(30);
             });
 
             modelBuilder.Entity<Doctor>(entity =>
@@ -183,6 +188,12 @@ namespace MyProject.Infrastructure.Persistence
                 entity.ToTable("Ambulances");
                 entity.Property(p => p.Name).HasMaxLength(150).IsRequired();
                 entity.Property(p => p.PlateNumber).HasMaxLength(30).IsRequired();
+                entity.Property(p => p.DeviceTokenHash).HasMaxLength(64);
+                entity.Property(p => p.Capabilities).HasConversion(
+                    value => System.Text.Json.JsonSerializer.Serialize(value, (System.Text.Json.JsonSerializerOptions?)null),
+                    value => string.IsNullOrEmpty(value)
+                        ? Array.Empty<string>()
+                        : System.Text.Json.JsonSerializer.Deserialize<string[]>(value, (System.Text.Json.JsonSerializerOptions?)null) ?? Array.Empty<string>());
                 entity.Property(p => p.Status).HasConversion<string>().HasMaxLength(30);
                 entity.HasIndex(p => p.PlateNumber).IsUnique().HasFilter("[IsDeleted] = 0");
             });

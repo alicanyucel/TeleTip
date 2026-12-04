@@ -49,7 +49,11 @@ public enum EmergencyIncidentEventType
     PatientLocationUpdated,
     AmbulanceLocationUpdated,
     AmbulanceStatusChanged,
-    StatusChanged
+    StatusChanged,
+    OperatorAcknowledged,
+    AmbulanceAcknowledged,
+    Escalated,
+    EmergencyProfileAccessed
 }
 
 public enum EmergencyActorRole

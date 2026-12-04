@@ -12,6 +12,7 @@ namespace MyProject.WebAPI.Controllers
     [Route("api/[controller]")]
     public sealed class ProductsController(ISender sender) : ControllerBase
     {
+        /// <summary>Ürün listesini döndürür.</summary>
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
@@ -19,6 +20,7 @@ namespace MyProject.WebAPI.Controllers
             return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
         }
 
+        /// <summary>Belirtilen ürünün ayrıntılarını döndürür.</summary>
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
         {
@@ -26,6 +28,7 @@ namespace MyProject.WebAPI.Controllers
             return result.IsSuccess ? Ok(result.Value) : NotFound(result.Error);
         }
 
+        /// <summary>Yeni bir ürün oluşturur.</summary>
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateProductCommand command, CancellationToken cancellationToken)
         {

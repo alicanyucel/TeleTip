@@ -15,6 +15,7 @@ namespace MyProject.WebAPI.Controllers
     [Route("api/telecare")]
     public sealed class TeleCareController(ISender sender, AppDbContext db) : ControllerBase
     {
+        /// <summary>Giriş yapan doktorun danışmanlık ilişkisi bulunan hastalarını listeler.</summary>
         [HttpGet("patients")]
         [Authorize(Policy = "Doctor")]
         public async Task<IActionResult> GetPatients(CancellationToken ct)
@@ -31,6 +32,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(patients);
         }
 
+        /// <summary>Yetkili hastaya veya hastanın doktoruna hasta profilini döndürür.</summary>
         [HttpGet("patients/{id:guid}")]
         public async Task<IActionResult> GetPatient(Guid id, CancellationToken ct)
         {
@@ -43,22 +45,27 @@ namespace MyProject.WebAPI.Controllers
             return await SendOne(new GetPatientByIdQuery(id), ct);
         }
 
+        /// <summary>Doktor yetkisiyle yeni bir hasta profili oluşturur.</summary>
         [HttpPost("patients")]
         [Authorize(Policy = "Doctor")]
         public Task<IActionResult> CreatePatient(CreatePatientCommand command, CancellationToken ct) => Create(command, nameof(GetPatient), ct);
 
+        /// <summary>Giriş yapmış kullanıcıya doktor listesini döndürür.</summary>
         [HttpGet("doctors")]
         [Authorize(Policy = "DoctorOrPatient")]
         public Task<IActionResult> GetDoctors(CancellationToken ct) => SendList(new GetDoctorsQuery(), ct);
 
+        /// <summary>Belirtilen doktorun profilini döndürür.</summary>
         [HttpGet("doctors/{id:guid}")]
         [Authorize(Policy = "DoctorOrPatient")]
         public Task<IActionResult> GetDoctor(Guid id, CancellationToken ct) => SendOne(new GetDoctorByIdQuery(id), ct);
 
+        /// <summary>Doktor yetkisiyle yeni bir doktor profili oluşturur.</summary>
         [HttpPost("doctors")]
         [Authorize(Policy = "Doctor")]
         public Task<IActionResult> CreateDoctor(CreateDoctorCommand command, CancellationToken ct) => Create(command, nameof(GetDoctor), ct);
 
+        /// <summary>Giriş yapan doktorun veya hastanın katılımcısı olduğu tele-tıp görüşmelerini listeler.</summary>
         [HttpGet("consultations")]
         [Authorize(Policy = "DoctorOrPatient")]
         public async Task<IActionResult> GetConsultations(CancellationToken ct)
@@ -76,6 +83,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(consultations);
         }
 
+        /// <summary>Görüşme katılımcısına belirtilen tele-tıp görüşmesinin ayrıntılarını döndürür.</summary>
         [HttpGet("consultations/{id:guid}")]
         [Authorize(Policy = "DoctorOrPatient")]
         public async Task<IActionResult> GetConsultation(Guid id, CancellationToken ct)
@@ -89,6 +97,7 @@ namespace MyProject.WebAPI.Controllers
             return await SendOne(new GetConsultationByIdQuery(id), ct);
         }
 
+        /// <summary>Doktor veya hastanın yalnızca kendisini ilgili tarafa atayabildiği yeni görüşme planlar.</summary>
         [HttpPost("consultations")]
         [Authorize(Policy = "DoctorOrPatient")]
         public Task<IActionResult> CreateConsultation(CreateConsultationCommand command, CancellationToken ct)
@@ -103,6 +112,7 @@ namespace MyProject.WebAPI.Controllers
             return Create(command, nameof(GetConsultation), ct);
         }
 
+        /// <summary>Kullanıcının erişim yetkisi bulunan hastalara ait bağlı sağlık cihazlarını listeler.</summary>
         [HttpGet("devices")]
         public async Task<IActionResult> GetDevices(CancellationToken ct)
         {
@@ -117,6 +127,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(devices);
         }
 
+        /// <summary>Yetkili kullanıcıya belirtilen sağlık cihazının ayrıntılarını döndürür.</summary>
         [HttpGet("devices/{id:guid}")]
         public async Task<IActionResult> GetDevice(Guid id, CancellationToken ct)
         {
@@ -127,6 +138,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(device);
         }
 
+        /// <summary>Erişim yetkisi doğrulandıktan sonra hasta için yeni bir IoT sağlık cihazı kaydeder.</summary>
         [HttpPost("devices")]
         public async Task<IActionResult> CreateDevice(CreateIoTDeviceCommand command, CancellationToken ct)
         {
@@ -136,6 +148,7 @@ namespace MyProject.WebAPI.Controllers
             return await Create(command, nameof(GetDevice), ct);
         }
 
+        /// <summary>Kullanıcının yetkili olduğu hastalara ait sağlık ölçümlerini listeler.</summary>
         [HttpGet("measurements")]
         public async Task<IActionResult> GetMeasurements(CancellationToken ct)
         {
@@ -150,6 +163,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(measurements);
         }
 
+        /// <summary>Yetkili kullanıcıya belirtilen sağlık ölçümünü döndürür.</summary>
         [HttpGet("measurements/{id:guid}")]
         public async Task<IActionResult> GetMeasurement(Guid id, CancellationToken ct)
         {
@@ -160,6 +174,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(measurement);
         }
 
+        /// <summary>Erişim yetkisi doğrulanmış hasta için yeni bir sağlık ölçümü kaydeder.</summary>
         [HttpPost("measurements")]
         public async Task<IActionResult> CreateMeasurement(CreateHealthMeasurementCommand command, CancellationToken ct)
         {
@@ -169,6 +184,7 @@ namespace MyProject.WebAPI.Controllers
             return await Create(command, nameof(GetMeasurement), ct);
         }
 
+        /// <summary>Giriş yapan doktorun yazdığı veya hastanın kendisine ait reçeteleri listeler.</summary>
         [HttpGet("prescriptions")]
         public async Task<IActionResult> GetPrescriptions(CancellationToken ct)
         {
@@ -183,6 +199,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(prescriptions);
         }
 
+        /// <summary>Yetkili hastaya veya reçeteyi yazan doktora reçete ayrıntılarını döndürür.</summary>
         [HttpGet("prescriptions/{id:guid}")]
         public async Task<IActionResult> GetPrescription(Guid id, CancellationToken ct)
         {
@@ -194,6 +211,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(item);
         }
 
+        /// <summary>Doktorun erişim yetkisi bulunan hasta için reçete oluşturmasını sağlar.</summary>
         [HttpPost("prescriptions")]
         [Authorize(Policy = "Doctor")]
         public async Task<IActionResult> CreatePrescription(CreatePrescriptionCommand command, CancellationToken ct)
@@ -204,6 +222,7 @@ namespace MyProject.WebAPI.Controllers
             return await Create(command, nameof(GetPrescription), ct);
         }
 
+        /// <summary>Giriş yapan doktorun veya hastanın erişebildiği tıbbi raporları listeler.</summary>
         [HttpGet("reports")]
         public async Task<IActionResult> GetReports(CancellationToken ct)
         {
@@ -218,6 +237,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(reports);
         }
 
+        /// <summary>Yetkili kullanıcıya belirtilen tıbbi raporun içeriğini döndürür.</summary>
         [HttpGet("reports/{id:guid}")]
         public async Task<IActionResult> GetReport(Guid id, CancellationToken ct)
         {
@@ -229,6 +249,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(item);
         }
 
+        /// <summary>Doktorun yetkili olduğu hasta için yeni tıbbi rapor oluşturmasını sağlar.</summary>
         [HttpPost("reports")]
         [Authorize(Policy = "Doctor")]
         public async Task<IActionResult> CreateReport(CreateMedicalReportCommand command, CancellationToken ct)
@@ -239,6 +260,7 @@ namespace MyProject.WebAPI.Controllers
             return await Create(command, nameof(GetReport), ct);
         }
 
+        /// <summary>Giriş yapan doktorun veya hastanın erişebildiği yapay zekâ analizlerini listeler.</summary>
         [HttpGet("analyses")]
         public async Task<IActionResult> GetAnalyses(CancellationToken ct)
         {
@@ -253,6 +275,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(analyses);
         }
 
+        /// <summary>Yetkili kullanıcıya belirtilen yapay zekâ analizinin sonucunu döndürür.</summary>
         [HttpGet("analyses/{id:guid}")]
         public async Task<IActionResult> GetAnalysis(Guid id, CancellationToken ct)
         {
@@ -263,6 +286,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(item);
         }
 
+        /// <summary>Doktorun hasta için hazır bir yapay zekâ analiz kaydı oluşturmasını sağlar.</summary>
         [HttpPost("analyses")]
         [Authorize(Policy = "Doctor")]
         public async Task<IActionResult> CreateAnalysis(CreateAiAnalysisCommand command, CancellationToken ct)
@@ -273,6 +297,7 @@ namespace MyProject.WebAPI.Controllers
             return await Create(command, nameof(GetAnalysis), ct);
         }
 
+        /// <summary>Yetkili doktor için Ollama üzerinden analiz üretir ve sonucu yeni analiz kaydı olarak saklar.</summary>
         [HttpPost("analyses/generate")]
         [Authorize(Policy = "Doctor")]
         public async Task<IActionResult> GenerateAnalysis(GenerateAiAnalysisRequest request, CancellationToken ct)
@@ -305,6 +330,7 @@ namespace MyProject.WebAPI.Controllers
             };
         }
 
+        /// <summary>Giriş yapan kullanıcının yetkili olduğu bildirimleri listeler.</summary>
         [HttpGet("notifications")]
         public async Task<IActionResult> GetNotifications(CancellationToken ct)
         {
@@ -319,6 +345,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(notifications);
         }
 
+        /// <summary>Yetkili kullanıcıya belirtilen bildirimin ayrıntılarını döndürür.</summary>
         [HttpGet("notifications/{id:guid}")]
         public async Task<IActionResult> GetNotification(Guid id, CancellationToken ct)
         {
@@ -330,6 +357,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(item);
         }
 
+        /// <summary>Doktorun yetkili olduğu hasta için yeni bildirim oluşturmasını sağlar.</summary>
         [HttpPost("notifications")]
         [Authorize(Policy = "Doctor")]
         public async Task<IActionResult> CreateNotification(CreateNotificationCommand command, CancellationToken ct)
@@ -340,6 +368,7 @@ namespace MyProject.WebAPI.Controllers
             return await Create(command, nameof(GetNotification), ct);
         }
 
+        /// <summary>Görüşme katılımcısına mesaj geçmişini tarih, gönderen rolü ve sayfalama filtreleriyle listeler.</summary>
         [HttpGet("chat-messages")]
         [Authorize(Policy = "DoctorOrPatient")]
         public async Task<IActionResult> GetChatMessages(
@@ -384,6 +413,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(new ChatMessageHistoryPage(items, page, pageSize, totalCount));
         }
 
+        /// <summary>İlgili görüşmenin katılımcısına tek bir sohbet mesajını döndürür.</summary>
         [HttpGet("chat-messages/{id:guid}")]
         [Authorize(Policy = "DoctorOrPatient")]
         public async Task<IActionResult> GetChatMessage(Guid id, CancellationToken ct)
@@ -398,6 +428,7 @@ namespace MyProject.WebAPI.Controllers
             return Ok(message);
         }
 
+        /// <summary>Görüşme katılımcısının yeni sohbet mesajı göndermesini sağlar; gönderen kimliği token'dan alınır.</summary>
         [HttpPost("chat-messages")]
         [Authorize(Policy = "DoctorOrPatient")]
         public async Task<IActionResult> CreateChatMessage(CreateChatMessageRequest request, CancellationToken ct)

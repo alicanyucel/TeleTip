@@ -15,6 +15,7 @@ namespace MyProject.WebAPI.Controllers;
 [Route("api/telecare/ice-servers")]
 public sealed class IceServersController(IOptions<TurnServerOptions> options, AppDbContext db) : ControllerBase
 {
+    /// <summary>Görüşme katılımcısına WebRTC bağlantısı için STUN/TURN sunucu adresleri ve geçici TURN kimlik bilgileri döndürür.</summary>
     [HttpGet]
     public async Task<IActionResult> GetIceServers([FromQuery] Guid consultationId, CancellationToken ct)
     {

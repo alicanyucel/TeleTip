@@ -11,6 +11,12 @@ namespace MyProject.Domain.Entities
         public DateOnly DateOfBirth { get; private set; }
         public string? PhoneNumber { get; private set; }
         public string? Email { get; private set; }
+        public string? EmergencyAllergies { get; private set; }
+        public string? EmergencyMedications { get; private set; }
+        public string? EmergencyConditions { get; private set; }
+        public string? EmergencyContactName { get; private set; }
+        public string? EmergencyContactPhone { get; private set; }
+        public bool EmergencyProfileSharingEnabled { get; private set; }
 
         public static Result<Patient> Create(
             string firstName,
@@ -37,6 +43,31 @@ namespace MyProject.Domain.Entities
                 Email = email
             });
         }
+
+        public Result UpdateEmergencyProfile(
+            string? allergies,
+            string? medications,
+            string? conditions,
+            string? contactName,
+            string? contactPhone,
+            bool sharingEnabled)
+        {
+            if (allergies?.Length > 2000 || medications?.Length > 2000 || conditions?.Length > 2000 ||
+                contactName?.Length > 200 || contactPhone?.Length > 30)
+                return Result.Failure(Error.Validation("EmergencyProfile", "Emergency profile fields exceed their allowed lengths."));
+
+            EmergencyAllergies = NormalizeOptional(allergies);
+            EmergencyMedications = NormalizeOptional(medications);
+            EmergencyConditions = NormalizeOptional(conditions);
+            EmergencyContactName = NormalizeOptional(contactName);
+            EmergencyContactPhone = NormalizeOptional(contactPhone);
+            EmergencyProfileSharingEnabled = sharingEnabled;
+            MarkUpdated();
+            return Result.Success();
+        }
+
+        private static string? NormalizeOptional(string? value)
+            => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         public Result UpdateProfile(string firstName, string lastName, DateOnly dateOfBirth, string? phoneNumber, string? email)
         {
