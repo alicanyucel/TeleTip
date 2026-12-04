@@ -26,6 +26,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [KVKK ve GDPR](#kvkk-ve-gdpr)
 - [Proje Yapısı](#proje-yapısı)
 - [Test ve Codecov Coverage](#test-ve-codecov-coverage)
+- [Lisans](#lisans)
 
 ## Teknolojiler
 
@@ -952,6 +953,12 @@ Bakım toplantısı ve dashboard API'leri uygulama koduna ve migration'a eklidir
 TeleTip; uzaktan sağlık hizmetleri, giyilebilir cihazlar, IoT veri toplama, görüntülü görüşme, gerçek zamanlı iletişim, yapay zekâ ve blockchain doğrulama teknolojilerini bir araya getiren genişletilebilir bir dijital sağlık platformudur.
 
 Proje, doktor kararının yerine geçmeyi değil; sağlık profesyonellerinin hastaya ait güncel ve anlamlı verilere daha hızlı ulaşmasını sağlayan bir karar destek ve uzaktan takip altyapısı oluşturmayı amaçlar. Gerçek sensör verilerinin kullanıma alınması; ilgili SDK erişimi, cihaz izinleri, medikal cihaz uyumluluğu, güvenlik kontrolleri ve gerekli mevzuat süreçlerinin tamamlanmasına bağlıdır.
+
+## Lisans
+
+Bu proje, [`LICENSE`](LICENSE) dosyasındaki özel lisans koşullarına tabidir. Hak sahibi Aspark Innovations, hak sahibi adına belirtilen kişi Ali Can Yücel’dir. Önceden açık ve yazılı izin alınmadıkça projeyi kullanmak, kopyalamak, değiştirmek, dağıtmak veya başka bir ürüne dahil etmek yasaktır. Depoya erişim ya da kodu görüntüleyebilmek kullanım lisansı vermez. Üçüncü taraf bileşenler kendi lisanslarına tabidir.
+
+Lisans metni bilgilendirme amaçlı bir taslaktır ve tek başına hak sahipliğini veya hukuki korumayı tesis etmez. Yayınlamadan önce şirketin kayıtlı tam unvanının, hak sahipliğinin ve Ali Can Yücel’in şirket adına izin verme yetkisinin sözleşmelerle doğrulanması; metnin Türkiye’de fikri mülkiyet alanında çalışan bir hukukçu tarafından incelenmesi önerilir.
 
 ## Durum
 
