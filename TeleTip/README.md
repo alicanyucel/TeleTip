@@ -251,6 +251,31 @@ Ana API adresi:
 
 Aşağıdaki envanter, WebAPI controller’larında tanımlı HTTP uçlarının tamamını ve çalışma zamanı altyapı uçlarını listeler. `{id}` ve `{recordType}` yol parametrelerini gerçek değerlerle değiştirin. JWT ile korunan uçlarda Swagger’daki **Authorize** alanını kullanın; kaynak erişimi ayrıca kullanıcı rolü ve hasta/doktor/görüşme ilişkisine göre denetlenir. `Doctor` ve `DoctorOrPatient` ifadeleri ilgili JWT rol politikasını belirtir.
 
+#### IoT cihazları — `/api/iot/devices` (DoctorOrPatient)
+
+Cihaz kayıtları `/api/telecare/devices` üzerinden oluşturulur. IoT uçları yetkili cihazları ve bu cihazlara ait ölçüm akışını sunar; ölçümde hasta kimliği istek gövdesinden değil, kayıtlı cihazdan alınır. Her istekte kullanıcı JWT’si ve hastaya erişim yetkisi gerekir.
+
+| Method | Path | Özet |
+|---|---|---|
+| GET | `/api/iot/devices` | Kullanıcının erişebildiği IoT cihazlarını listeler. |
+| GET | `/api/iot/devices/{id}` | Yetkili kullanıcının cihaz ayrıntılarını döndürür. |
+| GET | `/api/iot/devices/{deviceId}/measurements?page=1&pageSize=50` | Cihaza ait ölçümleri yeniden eskiye sayfalı listeler (`pageSize` en çok 100). |
+| GET | `/api/iot/devices/{deviceId}/measurements/{measurementId}` | Cihazın tek ölçümünü döndürür. |
+| POST | `/api/iot/devices/{deviceId}/measurements` | Aktif ve yetkili cihaza ait ölçümü kaydeder. |
+
+Ölçüm isteği örneği:
+
+```json
+{
+  "type": "HeartRate",
+  "value": 72,
+  "unit": "bpm",
+  "measuredAt": "2026-12-05T10:25:00Z"
+}
+```
+
+Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `OxygenSaturation`, `BodyTemperature`, `Steps`.
+
 #### Tele-tıp ve sağlık kayıtları — `/api/telecare`
 
 | Method | Path | Özet / erişim |
