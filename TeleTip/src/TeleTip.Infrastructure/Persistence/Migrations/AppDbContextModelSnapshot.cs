@@ -1003,6 +1003,15 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("SignatureHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("SignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("SignedByDoctorId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("TenantId")
                         .HasColumnType("nvarchar(max)");
 
@@ -1190,6 +1199,15 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SignatureHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("SignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("SignedByDoctorId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("TenantId")

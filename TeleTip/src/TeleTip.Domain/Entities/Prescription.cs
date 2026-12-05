@@ -14,6 +14,9 @@ namespace MyProject.Domain.Entities
         public string Instructions { get; private set; } = default!;
         public DateTime IssuedAt { get; private set; }
         public DateTime? ExpiresAt { get; private set; }
+        public Guid? SignedByDoctorId { get; private set; }
+        public DateTime? SignedAtUtc { get; private set; }
+        public string? SignatureHash { get; private set; }
 
         public static Result<Prescription> Create(
             Guid patientId,
@@ -62,8 +65,24 @@ namespace MyProject.Domain.Entities
             Dosage = dosage.Trim();
             Instructions = instructions.Trim();
             ExpiresAt = expiresAt;
+            RevokeSignature();
             MarkUpdated();
             return Result.Success();
+        }
+
+        public void Sign(Guid doctorId, string signatureHash)
+        {
+            SignedByDoctorId = doctorId;
+            SignedAtUtc = DateTime.UtcNow;
+            SignatureHash = signatureHash;
+            MarkUpdated();
+        }
+
+        private void RevokeSignature()
+        {
+            SignedByDoctorId = null;
+            SignedAtUtc = null;
+            SignatureHash = null;
         }
     }
 }

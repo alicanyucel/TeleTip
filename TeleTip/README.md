@@ -298,9 +298,13 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | GET | `/api/telecare/prescriptions` | Kullanıcının erişebildiği reçeteleri listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/prescriptions/{id}` | Reçete ayrıntılarını döndürür. (DoctorOrPatient) |
 | POST | `/api/telecare/prescriptions` | Yetkili hasta için reçete oluşturur. (Doctor) |
+| POST | `/api/telecare/prescriptions/{id}/sign` | Reçeteyi atanmış doktorun sunucu bütünlük imzasıyla imzalamasını sağlar. (Doctor) |
+| GET | `/api/telecare/prescriptions/{id}/signature` | Reçetenin imzasını ve kayıt içeriğine göre bütünlük durumunu doğrular. (DoctorOrPatient) |
 | GET | `/api/telecare/reports` | Erişilebilir tıbbi raporları listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/reports/{id}` | Tıbbi rapor içeriğini döndürür. (DoctorOrPatient) |
 | POST | `/api/telecare/reports` | Yetkili hasta için tıbbi rapor oluşturur. (Doctor) |
+| POST | `/api/telecare/reports/{id}/sign` | Tıbbi raporu atanmış doktorun sunucu bütünlük imzasıyla imzalamasını sağlar. (Doctor) |
+| GET | `/api/telecare/reports/{id}/signature` | Raporun imzasını ve kayıt içeriğine göre bütünlük durumunu doğrular. (DoctorOrPatient) |
 | GET | `/api/telecare/analyses` | Erişilebilir yapay zekâ analizlerini listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/analyses/{id}` | Yapay zekâ analiz sonucunu döndürür. (DoctorOrPatient) |
 | POST | `/api/telecare/analyses` | Hasta için analiz kaydı oluşturur. (Doctor) |

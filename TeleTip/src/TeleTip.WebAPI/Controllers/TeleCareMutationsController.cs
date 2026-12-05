@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +14,7 @@ namespace MyProject.WebAPI.Controllers;
 [ApiController]
 [Authorize(Policy = "DoctorOrPatient")]
 [Route("api/telecare")]
-public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBase
+public sealed class TeleCareMutationsController(AppDbContext db, IConfiguration configuration) : ControllerBase
 {
     /// <summary>Hastanın yalnızca kendi profil bilgilerini güncellemesini sağlar.</summary>
     [HttpPut("patients/{id:guid}")]
@@ -201,6 +203,87 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
                 await ConsultationAccess.CanAccessPatientAsync(db, report.PatientId, identity, ct), ct);
     }
 
+    /// <summary>Yetkili doktorun e-reçete kaydını sunucu bütünlük imzasıyla imzalamasını sağlar.</summary>
+    [HttpPost("prescriptions/{id:guid}/sign")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> SignPrescription(Guid id, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+            return Forbid();
+
+        var prescription = await db.Prescriptions.FirstOrDefaultAsync(item => item.Id == id && item.DoctorId == identity.UserId, ct);
+        if (prescription is null || !await ConsultationAccess.CanAccessPatientAsync(db, prescription.PatientId, identity, ct))
+            return NotFound();
+
+        var signature = CreateDocumentSignature("prescription", prescription.Id, prescription.PatientId,
+            prescription.DoctorId, prescription.IssuedAt, prescription.MedicationName, prescription.Dosage,
+            prescription.Instructions, prescription.ExpiresAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        prescription.Sign(identity.UserId, signature);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(CreateSignatureResponse(prescription.Id, "Prescription", prescription.SignedByDoctorId,
+            prescription.SignedAtUtc, prescription.SignatureHash));
+    }
+
+    /// <summary>E-reçete imzasının kayıt içeriğine karşı bütünlüğünü doğrular.</summary>
+    [HttpGet("prescriptions/{id:guid}/signature")]
+    public async Task<IActionResult> VerifyPrescriptionSignature(Guid id, CancellationToken ct)
+    {
+        var prescription = await db.Prescriptions.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
+        if (prescription is null || !ConsultationAccess.TryGetIdentity(User, out var identity) ||
+            !await ConsultationAccess.CanAccessPatientAsync(db, prescription.PatientId, identity, ct))
+            return NotFound();
+
+        var expected = prescription.SignatureHash is null ? null : CreateDocumentSignature("prescription", prescription.Id,
+            prescription.PatientId, prescription.DoctorId, prescription.IssuedAt, prescription.MedicationName,
+            prescription.Dosage, prescription.Instructions,
+            prescription.ExpiresAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        var valid = prescription.SignatureHash is not null && expected is not null &&
+            FixedEquals(prescription.SignatureHash, expected);
+
+        return Ok(new DocumentSignatureVerification(valid, valid ? "Imza gecerli ve kayit icerigiyle eslesiyor." : "Imza bulunmuyor veya kayit icerigi imzalamadan sonra degistirilmis.",
+            prescription.SignedByDoctorId, prescription.SignedAtUtc));
+    }
+
+    /// <summary>Yetkili doktorun tıbbi rapor kaydını sunucu bütünlük imzasıyla imzalamasını sağlar.</summary>
+    [HttpPost("reports/{id:guid}/sign")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> SignReport(Guid id, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+            return Forbid();
+
+        var report = await db.MedicalReports.FirstOrDefaultAsync(item => item.Id == id && item.DoctorId == identity.UserId, ct);
+        if (report is null || !await ConsultationAccess.CanAccessPatientAsync(db, report.PatientId, identity, ct))
+            return NotFound();
+
+        var signature = CreateDocumentSignature("report", report.Id, report.PatientId, report.DoctorId,
+            report.IssuedAt, report.Title, report.Content);
+        report.Sign(identity.UserId, signature);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(CreateSignatureResponse(report.Id, "MedicalReport", report.SignedByDoctorId,
+            report.SignedAtUtc, report.SignatureHash));
+    }
+
+    /// <summary>Tıbbi rapor imzasının kayıt içeriğine karşı bütünlüğünü doğrular.</summary>
+    [HttpGet("reports/{id:guid}/signature")]
+    public async Task<IActionResult> VerifyReportSignature(Guid id, CancellationToken ct)
+    {
+        var report = await db.MedicalReports.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
+        if (report is null || !ConsultationAccess.TryGetIdentity(User, out var identity) ||
+            !await ConsultationAccess.CanAccessPatientAsync(db, report.PatientId, identity, ct))
+            return NotFound();
+
+        var expected = report.SignatureHash is null ? null : CreateDocumentSignature("report", report.Id,
+            report.PatientId, report.DoctorId, report.IssuedAt, report.Title, report.Content);
+        var valid = report.SignatureHash is not null && expected is not null &&
+            FixedEquals(report.SignatureHash, expected);
+
+        return Ok(new DocumentSignatureVerification(valid, valid ? "Imza gecerli ve kayit icerigiyle eslesiyor." : "Imza bulunmuyor veya kayit icerigi imzalamadan sonra degistirilmis.",
+            report.SignedByDoctorId, report.SignedAtUtc));
+    }
+
     /// <summary>Doktorun kendi tıbbi raporunu geri alınabilir biçimde pasife alır.</summary>
     [HttpDelete("reports/{id:guid}")]
     [Authorize(Policy = "Doctor")]
@@ -331,6 +414,49 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
            message.SenderRole == (identity.Role == ApiParticipantRole.Doctor
                ? ConsultationParticipantRole.Doctor
                : ConsultationParticipantRole.Patient);
+
+    private string CreateDocumentSignature(string documentType, Guid documentId, Guid patientId, Guid doctorId,
+        DateTime issuedAt, params string?[] fields)
+    {
+        var canonical = string.Join("\n", new[]
+        {
+            documentType,
+            documentId.ToString("D"),
+            patientId.ToString("D"),
+            doctorId.ToString("D"),
+            issuedAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+        }.Concat(fields.Select(field => field ?? string.Empty)));
+
+        var signingSecret = configuration["Jwt:SecretKey"] ?? throw new InvalidOperationException("Document signing secret is not configured.");
+        var purposeSeparatedKey = SHA256.HashData(Encoding.UTF8.GetBytes($"TeleTip.DocumentSignature\0{signingSecret}"));
+        var hash = HMACSHA256.HashData(purposeSeparatedKey, Encoding.UTF8.GetBytes(canonical));
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    private static DocumentSignatureResponse CreateSignatureResponse(Guid documentId, string documentType,
+        Guid? signedByDoctorId, DateTime? signedAtUtc, string? signatureHash)
+        => new(documentId, documentType, signedByDoctorId, signedAtUtc, signatureHash,
+            "Bütünlük imzasıdır; gerçek ulusal e-reçete/e-imza/elektronik belge kapsamını taşımaz.");
+
+    private static bool FixedEquals(string first, string second)
+    {
+        try
+        {
+            var firstBytes = Convert.FromHexString(first);
+            var secondBytes = Convert.FromHexString(second);
+            return firstBytes.Length == secondBytes.Length &&
+                CryptographicOperations.FixedTimeEquals(firstBytes, secondBytes);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    public sealed record DocumentSignatureResponse(Guid DocumentId, string DocumentType, Guid? SignedByDoctorId,
+        DateTime? SignedAtUtc, string? SignatureHash, string ScopeWarning);
+    public sealed record DocumentSignatureVerification(bool IsValid, string Message,
+        Guid? SignedByDoctorId, DateTime? SignedAtUtc);
 
     public sealed record UpdatePatientRequest(string FirstName, string LastName, DateOnly DateOfBirth, string? PhoneNumber, string? Email);
     public sealed record UpdateDoctorRequest(string FirstName, string LastName, string Specialization, string LicenseNumber, string? PhoneNumber, string? Email);

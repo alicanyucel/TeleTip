@@ -12,6 +12,9 @@ namespace MyProject.Domain.Entities
         public string Title { get; private set; } = default!;
         public string Content { get; private set; } = default!;
         public DateTime IssuedAt { get; private set; }
+        public Guid? SignedByDoctorId { get; private set; }
+        public DateTime? SignedAtUtc { get; private set; }
+        public string? SignatureHash { get; private set; }
 
         public static Result<MedicalReport> Create(
             Guid patientId,
@@ -52,8 +55,24 @@ namespace MyProject.Domain.Entities
 
             Title = title.Trim();
             Content = content.Trim();
+            RevokeSignature();
             MarkUpdated();
             return Result.Success();
+        }
+
+        public void Sign(Guid doctorId, string signatureHash)
+        {
+            SignedByDoctorId = doctorId;
+            SignedAtUtc = DateTime.UtcNow;
+            SignatureHash = signatureHash;
+            MarkUpdated();
+        }
+
+        private void RevokeSignature()
+        {
+            SignedByDoctorId = null;
+            SignedAtUtc = null;
+            SignatureHash = null;
         }
     }
 }

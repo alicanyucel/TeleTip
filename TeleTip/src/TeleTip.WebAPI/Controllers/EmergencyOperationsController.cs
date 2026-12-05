@@ -334,7 +334,7 @@ public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<E
             .FirstOrDefaultAsync(ct);
         var now = DateTime.UtcNow;
         var freshPatientLocation = latestPatientLocation is not null &&
-            now - latestPatientLocation.CreatedAt <= LocationFreshness
+            now - latestPatientLocation.CapturedAtUtc <= LocationFreshness
                 ? latestPatientLocation
                 : null;
 
