@@ -247,36 +247,162 @@ Ana API adresi:
 /api/telecare
 ```
 
-Örnek endpoint’ler:
+### Tüm API uçları
 
-```text
-GET    /api/telecare/{resource}
-GET    /api/telecare/{resource}/{id}
-POST   /api/telecare/{resource}
-PUT    /api/telecare/{resource}/{id}
-DELETE /api/telecare/{resource}/{id}
+Aşağıdaki envanter, WebAPI controller’larında tanımlı HTTP uçlarının tamamını ve çalışma zamanı altyapı uçlarını listeler. `{id}` ve `{recordType}` yol parametrelerini gerçek değerlerle değiştirin. JWT ile korunan uçlarda Swagger’daki **Authorize** alanını kullanın; kaynak erişimi ayrıca kullanıcı rolü ve hasta/doktor/görüşme ilişkisine göre denetlenir. `Doctor` ve `DoctorOrPatient` ifadeleri ilgili JWT rol politikasını belirtir.
 
-Kaynaklar: patients, doctors, consultations, devices, measurements,
-prescriptions, reports, analyses, notifications ve chat-messages.
+#### Tele-tıp ve sağlık kayıtları — `/api/telecare`
 
-GET    /api/telecare/chat-messages?consultationId={guid}&page=1&pageSize=50
-GET    /api/telecare/chat-messages/{messageId}
-POST   /api/telecare/chat-messages
-PUT    /api/telecare/chat-messages/{messageId}
-DELETE /api/telecare/chat-messages/{messageId}
-GET    /api/telecare/ice-servers?consultationId={guid}
+| Method | Path | Özet / erişim |
+|---|---|---|
+| GET | `/api/telecare/patients` | Doktorun atanmış hastalarını listeler. (Doctor) |
+| GET | `/api/telecare/patients/{id}` | Yetkili doktorun veya hastanın hasta profilini döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/patients` | Yeni hasta profili oluşturur. (Doctor) |
+| GET | `/api/telecare/doctors` | Doktor listesini döndürür. (DoctorOrPatient) |
+| GET | `/api/telecare/doctors/{id}` | Belirtilen doktorun profilini döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/doctors` | Yeni doktor profili oluşturur. (Doctor) |
+| GET | `/api/telecare/consultations` | Kullanıcının katılımcısı olduğu görüşmeleri listeler. (DoctorOrPatient) |
+| GET | `/api/telecare/consultations/{id}` | Görüşme katılımcısına görüşme ayrıntılarını döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/consultations` | Yeni tele-tıp görüşmesi planlar. (DoctorOrPatient) |
+| GET | `/api/telecare/devices` | Erişilebilir hastalara bağlı sağlık cihazlarını listeler. (DoctorOrPatient) |
+| GET | `/api/telecare/devices/{id}` | Sağlık cihazı ayrıntılarını döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/devices` | Hasta için sağlık cihazı kaydeder. (DoctorOrPatient) |
+| GET | `/api/telecare/measurements` | Erişilebilir hastaların ölçümlerini listeler. (DoctorOrPatient) |
+| GET | `/api/telecare/measurements/{id}` | Sağlık ölçümü ayrıntılarını döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/measurements` | Hasta için sağlık ölçümü kaydeder. (DoctorOrPatient) |
+| GET | `/api/telecare/prescriptions` | Kullanıcının erişebildiği reçeteleri listeler. (DoctorOrPatient) |
+| GET | `/api/telecare/prescriptions/{id}` | Reçete ayrıntılarını döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/prescriptions` | Yetkili hasta için reçete oluşturur. (Doctor) |
+| GET | `/api/telecare/reports` | Erişilebilir tıbbi raporları listeler. (DoctorOrPatient) |
+| GET | `/api/telecare/reports/{id}` | Tıbbi rapor içeriğini döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/reports` | Yetkili hasta için tıbbi rapor oluşturur. (Doctor) |
+| GET | `/api/telecare/analyses` | Erişilebilir yapay zekâ analizlerini listeler. (DoctorOrPatient) |
+| GET | `/api/telecare/analyses/{id}` | Yapay zekâ analiz sonucunu döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/analyses` | Hasta için analiz kaydı oluşturur. (Doctor) |
+| POST | `/api/telecare/analyses/early-warning` | Hastanın önceki ölçümlerine göre tanı koymayan dikkat analizi üretir. (DoctorOrPatient) |
+| POST | `/api/telecare/analyses/clinical-handover` | Ölçüm ve izinli kayıtlardan klinik devir özeti oluşturur. (DoctorOrPatient) |
+| POST | `/api/telecare/analyses/plain-language` | Ölçüm kayıtlarını sade dille açıklar. (DoctorOrPatient) |
+| POST | `/api/telecare/analyses/symptom-timeline` | Kayıtlarda belirtilen semptomları zaman sırasıyla özetler. (DoctorOrPatient) |
+| POST | `/api/telecare/analyses/visit-questions` | Sağlık profesyoneline sorulabilecek görüşme soruları hazırlar. (DoctorOrPatient) |
+| POST | `/api/telecare/analyses/generate` | Seçilen türde yapay zekâ analizi üretip kaydeder. (Doctor) |
+| GET | `/api/telecare/notifications` | Kullanıcının erişebildiği bildirimleri listeler. (DoctorOrPatient) |
+| GET | `/api/telecare/notifications/{id}` | Bildirim ayrıntılarını döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/notifications` | Yetkili hasta için bildirim oluşturur. (Doctor) |
+| GET | `/api/telecare/chat-messages?consultationId={guid}` | Görüşmenin mesaj geçmişini filtre ve sayfalama ile listeler. (DoctorOrPatient; `senderRole`, `sentAfter`, `sentBefore`, `page`, `pageSize` filtreleri desteklenir.) |
+| GET | `/api/telecare/chat-messages/{id}` | Görüşme katılımcısına tek mesajı döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/chat-messages` | Görüşme katılımcısının adına sohbet mesajı gönderir. (DoctorOrPatient) |
+| GET | `/api/telecare/ice-servers?consultationId={guid}` | Görüşme için STUN/TURN adresleri ve geçici TURN kimlik bilgileri döndürür. (DoctorOrPatient) |
 
-GET    /api/products
-GET    /api/products/{id}
-POST   /api/products
-PUT    /api/products/{id}
-DELETE /api/products/{id}
+#### Tele-tıp güncelleme ve silme işlemleri — `/api/telecare`
 
-GET    /api/subscriptions/plans
-GET    /api/subscriptions/current
-POST   /api/subscriptions/checkout
-POST   /api/subscriptions/{id}/cancel
-```
+Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızca kullanıcının yetkili olduğu kendi kaydına/hastasına uygulanır.
+
+| Method | Path | Özet / erişim |
+|---|---|---|
+| PUT / DELETE | `/api/telecare/patients/{id}` | Hasta kendi profil bilgilerini günceller veya profilini pasife alır. (DoctorOrPatient; kendi kaydı) |
+| PUT / DELETE | `/api/telecare/doctors/{id}` | Doktor kendi profilini günceller veya hesabını pasife alır. (Doctor) |
+| PUT / DELETE | `/api/telecare/consultations/{id}` | Doktor görüşmeyi yeniden planlar veya iptal eder. (Doctor) |
+| PUT / DELETE | `/api/telecare/devices/{id}` | Yetkili kullanıcı cihaz bilgilerini günceller veya cihazı pasife alır. (DoctorOrPatient) |
+| PUT / DELETE | `/api/telecare/measurements/{id}` | Doktor ölçümü düzeltir veya pasife alır. (Doctor) |
+| PUT / DELETE | `/api/telecare/prescriptions/{id}` | Reçeteyi yazan doktor reçeteyi günceller veya pasife alır. (Doctor) |
+| PUT / DELETE | `/api/telecare/reports/{id}` | Raporu oluşturan doktor raporu günceller veya pasife alır. (Doctor) |
+| PUT / DELETE | `/api/telecare/analyses/{id}` | Doktor analiz kaydını günceller veya pasife alır. (Doctor) |
+| PUT / DELETE | `/api/telecare/notifications/{id}` | Doktor bildirimi günceller; yetkili kullanıcı bildirimi pasife alabilir. (DoctorOrPatient; güncelleme Doctor) |
+| PUT / DELETE | `/api/telecare/chat-messages/{id}` | Görüşme katılımcısı kendi mesajını düzenler veya pasife alır. (DoctorOrPatient) |
+
+#### Acil durum — `/api/emergency`
+
+| Method | Path | Özet / erişim |
+|---|---|---|
+| POST | `/api/emergency/incidents` | Hastanın acil çağrısını ve başlangıç konumunu kaydeder, operatör kuyruğuna bildirir. |
+| GET | `/api/emergency/incidents/open` | Operatörlerin üstlenebileceği atanmamış çağrıları listeler. |
+| GET | `/api/emergency/tracking/live` | Canlı harita için filo, açık çağrı ve operatör görev özetini döndürür. |
+| GET | `/api/emergency/incidents/mine` | Giriş yapan operatörün tamamlanmamış çağrılarını listeler. |
+| POST | `/api/emergency/incidents/{id}/claim` | Operatörün bekleyen çağrıyı üstlenmesini ve atamayı kaydeder. |
+| POST | `/api/emergency/incidents/{id}/dispatch` | Çağrıya uygun en yakın müsait ambulansı atar. |
+| GET | `/api/emergency/incidents/{id}` | Çağrı sahibine veya görevlendirilmiş operatöre çağrı ayrıntılarını döndürür. |
+| PUT | `/api/emergency/incidents/{id}/patient-location` | Hastanın aktif çağrı konumunu günceller ve takip ekranına iletir. |
+| PUT | `/api/emergency/incidents/{id}/status` | Yetkili hasta veya operatör çağrı durumunu değiştirir. |
+| GET | `/api/emergency/incidents/{id}/locations` | Çağrının hasta ve ambulans konum geçmişini döndürür. |
+| GET | `/api/emergency/incidents/{id}/events` | Çağrının zaman damgalı işlem günlüğünü döndürür. |
+| GET | `/api/emergency/ambulances` | Operatöre ambulansları, yeteneklerini ve GPS güncelliğini listeler. |
+| POST | `/api/emergency/ambulances` | Operatör yetkisiyle ambulans kaydı oluşturur. |
+| POST | `/api/emergency/ambulances/{id}/device-token` | Ambulans cihazı için tek kullanımlık GPS erişim anahtarı üretir. |
+| PUT | `/api/emergency/ambulances/{id}/device-location` | Cihaz anahtarıyla ambulans GPS konumunu kaydeder ve canlı yayınlar. |
+| PUT | `/api/emergency/ambulances/{id}/location` | Operatör ambulans konumunu elle günceller. |
+| PUT | `/api/emergency/ambulances/{id}/status` | Ambulansın müsait veya çevrimdışı durumunu değiştirir. |
+| PUT | `/api/emergency/ambulances/{id}/availability` | Ambulans müsaitliğini ve oksijen/AED yeteneklerini günceller. |
+| GET | `/api/emergency/incidents/{id}/response-recommendation` | Konum, müsaitlik ve ekipmana göre ambulans önerileri sunar. |
+| POST | `/api/emergency/incidents/{id}/acknowledgements` | Operatör veya atanmış ambulans için görevi kabul kaydı oluşturur. |
+| PUT | `/api/emergency/patient-profile` | Hastanın acil durumda paylaşılacak kritik sağlık bilgilerini kaydeder. |
+| GET | `/api/emergency/incidents/{id}/patient-emergency-profile` | Yetkili operatöre hastanın paylaşım izni verdiği kritik bilgileri gösterir ve erişimi kaydeder. |
+| POST | `/api/emergency/incidents/{id}/escalations` | Açık çağrı için gerekçeli eskalasyon oluşturur ve operatör kuyruğuna bildirir. |
+| GET | `/api/emergency/incidents/{id}/handoff-report` | Hastane devri için çağrı, ambulans, konum ve işlem zaman çizelgesini hazırlar. |
+| GET | `/api/emergency/operations/metrics` | Son 1–90 günün çağrı, eskalasyon ve yanıt/sevk/varış sürelerini raporlar. |
+| POST | `/api/emergency/ambulances/{id}/heartbeat` | Ambulans cihaz anahtarıyla çevrimiçi sinyalini doğrular ve zamanını günceller. |
+
+Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta ve operatör uçlarının rol kısıtları işleme göre değişir. `PUT /api/emergency/ambulances/{id}/device-location` anonim erişime açıktır ancak `X-Ambulance-Token` gerektirir. Ambulans cihaz anahtarı üreten, konum/heartbeat gönderen veya görev onayı veren uçlarda ilgili cihaz anahtarını kullanın.
+
+#### Bakım toplantıları — `/api/care-conferences`
+
+| Method | Path | Özet / erişim |
+|---|---|---|
+| GET | `/api/care-conferences` | Kullanıcının erişebildiği bakım toplantılarını listeler. |
+| POST | `/api/care-conferences` | Doktorun yetkili olduğu hasta için bakım toplantısı oluşturur. |
+| GET | `/api/care-conferences/{id}` | Toplantıyı; not, karar ve görevleriyle döndürür. |
+| PUT | `/api/care-conferences/{id}/status` | Toplantıyı başlatır, tamamlar veya iptal eder. |
+| POST | `/api/care-conferences/{id}/notes` | Toplantıya katılımcının yazdığı notu ekler. |
+| POST | `/api/care-conferences/{id}/decisions` | Toplantı kararını kaydeder. |
+| POST | `/api/care-conferences/{id}/action-items` | Sorumlu ve son tarih içeren takip görevi oluşturur. |
+| PUT | `/api/care-conferences/action-items/{id}/status` | Yetkili doktor takip görevinin durumunu günceller. |
+| POST | `/api/care-conferences/{id}/ai-summary` | Not, karar ve ölçümlerden AI karar/takip özeti taslağı üretip kaydeder. |
+
+#### DICOM — `/api/dicom`
+
+| Method | Path | Özet / erişim |
+|---|---|---|
+| POST | `/api/dicom/upload` | DICOM dosyası yükler, başlık bilgilerini çıkarır ve kaydeder. |
+| GET | `/api/dicom` | Kullanıcının erişebildiği DICOM çalışmalarını listeler. |
+| GET | `/api/dicom/{id}` | DICOM metadata ve yetkili dosya bilgilerini döndürür. |
+| GET | `/api/dicom/{id}/download` | Yetkili kullanıcının DICOM dosyasını indirir. |
+| POST | `/api/dicom/{id}/analyze` | DICOM metadata bilgisini tanı koymayan AI analizine gönderir. |
+
+#### Gizlilik / KVKK — `/api/privacy` (DoctorOrPatient)
+
+| Method | Path | Özet |
+|---|---|---|
+| GET | `/api/privacy/export` | Kullanıcının kendi profil ve ilişkili kişisel verilerini JSON olarak dışa aktarır. |
+| POST | `/api/privacy/requests` | Erişim, düzeltme veya silme türünde kişisel veri başvurusu oluşturur. |
+| POST | `/api/privacy/deletion-requests` | Kişisel verilerin silinmesi için başvuru oluşturur. |
+| GET | `/api/privacy/requests` | Kullanıcının kendi KVKK başvurularını ve durumlarını listeler. |
+
+#### Abonelik, ürün ve gösterge paneli
+
+| Method | Path | Özet / erişim |
+|---|---|---|
+| GET | `/api/subscriptions/plans` | Aktif abonelik planlarını döndürür. (Anonim erişim) |
+| GET | `/api/subscriptions/current` | Giriş yapan kullanıcının abonelik durumunu döndürür. (JWT) |
+| POST | `/api/subscriptions/checkout` | Seçilen plan için Iyzico 3D Secure ödeme sayfasını başlatır. (JWT) |
+| POST | `/api/subscriptions/iyzico/callback` | Iyzico ödeme sonucunu doğrular ve aboneliği aktifleştirir. (Ödeme sağlayıcısı callback’i) |
+| POST | `/api/subscriptions/{id}/cancel` | Kullanıcının kendi aboneliğini iptal eder. (JWT) |
+| GET | `/api/products` | Ürünleri listeler. (JWT) |
+| GET | `/api/products/{id}` | Ürün ayrıntılarını döndürür. (JWT) |
+| POST | `/api/products` | Yeni ürün oluşturur. (JWT) |
+| PUT | `/api/products/{id}` | Ürün adı, açıklaması, fiyatı ve stok miktarını günceller. (JWT) |
+| DELETE | `/api/products/{id}` | Ürünü geri alınabilir biçimde pasife alır. (JWT) |
+| GET | `/api/dashboard/summary` | Yetkili kullanıcının toplantı, takip görevi, randevu ve acil durum özetini döndürür. (DoctorOrPatient) |
+| POST | `/api/blockchain/health-records/{recordType}/{id}/notarize` | Sağlık kaydının SHA-256 hash’ini blockchain’e kaydeder. (Doctor) |
+
+#### Sistem ve gerçek zamanlı bağlantılar
+
+| Tür | Path | Özet |
+|---|---|---|
+| GET | `/health` | Uygulama ve yapılandırılmış bağımlılıkların sağlık durumunu döndürür. |
+| GET | `/metrics` | Prometheus metriklerini sunar. |
+| SignalR | `/hubs/consultation` | Görüşme sohbeti ve gerçek zamanlı iletişim hub’ı; yetkilendirme gerekir. |
+| SignalR | `/hubs/emergency` | Acil çağrı ve canlı takip hub’ı; yetkilendirme gerekir. |
+| Swagger UI | `/swagger` | API açıklamalarını ve etkileşimli istek arayüzünü açar. |
+
 
 Abonelik planları aylık (`MONTHLY`, 299 TRY), 3 aylık (`QUARTERLY`, 799 TRY), 6 aylık (`SEMI_ANNUAL`, 1499 TRY) ve yıllık (`YEARLY`, 4999 TRY) sürelerdir. Planlar API'nin ilk plan sorgusunda veya checkout isteğinde veritabanına oluşturulur. `/api/subscriptions/checkout` şu gövdeyle çağrılır:
 
