@@ -34,6 +34,9 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<CareConferenceDecision> CareConferenceDecisions => Set<CareConferenceDecision>();
         public DbSet<CareActionItem> CareActionItems => Set<CareActionItem>();
         public DbSet<DicomStudy> DicomStudies => Set<DicomStudy>();
+        public DbSet<RadiologyOrder> RadiologyOrders => Set<RadiologyOrder>();
+        public DbSet<RadiologyReport> RadiologyReports => Set<RadiologyReport>();
+        public DbSet<CriticalRadiologyResult> CriticalRadiologyResults => Set<CriticalRadiologyResult>();
         public DbSet<PrivacyRequest> PrivacyRequests => Set<PrivacyRequest>();
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
@@ -67,6 +70,9 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<CareConferenceDecision>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareActionItem>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<DicomStudy>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<RadiologyOrder>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<RadiologyReport>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<CriticalRadiologyResult>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<PrivacyRequest>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<SubscriptionPlan>().HasQueryFilter(entity => !entity.IsDeleted);
             modelBuilder.Entity<Subscription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
@@ -319,6 +325,38 @@ namespace MyProject.Infrastructure.Persistence
                 entity.HasIndex(item => new { item.AssignedDoctorId, item.Status, item.DueAt });
                 entity.HasIndex(item => new { item.PatientId, item.Status, item.DueAt });
                 entity.HasOne<CareConference>().WithMany().HasForeignKey(item => item.ConferenceId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<RadiologyOrder>(entity =>
+            {
+                entity.ToTable("RadiologyOrders");
+                entity.Property(item => item.RequestedExam).HasMaxLength(300).IsRequired();
+                entity.Property(item => item.ClinicalIndication).HasMaxLength(4000).IsRequired();
+                entity.Property(item => item.Priority).HasConversion<string>().HasMaxLength(20);
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+                entity.HasIndex(item => new { item.Priority, item.Status, item.CreatedAt });
+                entity.HasIndex(item => new { item.AssignedRadiologistId, item.Status });
+                entity.HasIndex(item => new { item.PatientId, item.CreatedAt });
+            });
+
+            modelBuilder.Entity<RadiologyReport>(entity =>
+            {
+                entity.ToTable("RadiologyReports");
+                entity.Property(item => item.Findings).HasMaxLength(10000).IsRequired();
+                entity.Property(item => item.Impression).HasMaxLength(4000).IsRequired();
+                entity.Property(item => item.Recommendation).HasMaxLength(4000);
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+                entity.Property(item => item.SignatureHash).HasMaxLength(64);
+                entity.HasIndex(item => new { item.RadiologyOrderId, item.Status, item.CreatedAt });
+                entity.HasIndex(item => new { item.PatientId, item.CreatedAt });
+                entity.HasIndex(item => item.RadiologistId);
+            });
+
+            modelBuilder.Entity<CriticalRadiologyResult>(entity =>
+            {
+                entity.ToTable("CriticalRadiologyResults");
+                entity.Property(item => item.NotificationChannel).HasMaxLength(100).IsRequired();
+                entity.HasIndex(item => new { item.RadiologyReportId, item.AcknowledgedAtUtc });
             });
 
             modelBuilder.Entity<PrivacyRequest>(entity =>

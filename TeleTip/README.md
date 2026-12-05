@@ -410,6 +410,30 @@ Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta
 | GET | `/api/dicom/{id}/download` | Yetkili kullanıcının DICOM dosyasını indirir. |
 | POST | `/api/dicom/{id}/analyze` | DICOM metadata bilgisini tanı koymayan AI analizine gönderir. |
 
+#### Teleradyoloji — `/api/radiology` (DoctorOrPatient)
+
+Teleradyoloji akışı DICOM çalışmasını radyoloji siparişi, radyolog ataması, rapor taslağı/final/amend durumu ve kritik sonuç kabulünü birleştirir.
+
+| Method | Path | Özet / erişim |
+|---|---|---|
+| GET | `/api/radiology/orders` | Hastanın veya doktorun/radyologun erişebildiği siparişleri listeler. |
+| GET | `/api/radiology/worklist` | Radyolog iş listesini bekleyen/atanan kritik öncelik sırasıyla döndürür. (Doctor) |
+| POST | `/api/radiology/orders` | Yetkili doktorun DICOM çalışmasıyla radyoloji siparişi oluşturmasını sağlar. (Doctor) |
+| GET | `/api/radiology/orders/{id}` | Yetkili kullanıcıya sipariş ayrıntısını döndürür. |
+| POST | `/api/radiology/orders/{id}/assign` | İstenen doktorun siparişi radyoloğa atamasını sağlar. (Doctor) |
+| POST | `/api/radiology/orders/{id}/start` | Atanan radyologun değerlendirmeyi başlatmasını sağlar. (Doctor) |
+| POST | `/api/radiology/orders/{id}/complete` | Final veya ön raporu bulunan siparişi tamamlar. (Doctor) |
+| GET | `/api/radiology/reports` | Hasta veya ilgili doktor/radyolog için raporları listeler. |
+| POST | `/api/radiology/reports` | Atanan radyologun DICOM rapor taslağı oluşturmasını sağlar. (Doctor) |
+| GET | `/api/radiology/reports/{id}` | Yetkili kullanıcıya radyoloji raporunu döndürür. |
+| POST | `/api/radiology/reports/{id}/preliminary` | Taslağı ön rapor durumuna geçirir. (Doctor) |
+| POST | `/api/radiology/reports/{id}/sign` | Radyoloji raporunu final imzalı rapora dönüştürür; kritik raporda bildirim kaydı açar. (Doctor) |
+| GET | `/api/radiology/reports/{id}/verify` | Final raporun bütünlük hashini ve imzalama bilgisini doğrular. |
+| POST | `/api/radiology/reports/{id}/amend` | Final rapora düzeltme/amendman kaydı ekler. (Doctor) |
+| POST | `/api/radiology/critical-results/{reportId}/acknowledge` | İsteyen doktorun kritik sonucu kabul etmesini kaydeder. (Doctor) |
+
+Kritik sonuç raporu finalleştiğinde kritik bildirim kaydı oluşturulur. Bu raporların imzası kayıt bütünlüğü hashidir; gerçek hükmi e-imza veya PACS/RIS entegrasyonu değildir.
+
 #### Gizlilik / KVKK — `/api/privacy` (DoctorOrPatient)
 
 | Method | Path | Özet |
@@ -996,7 +1020,7 @@ $env:MEASUREMENT_ID = "<GUID>"
 k6 run --insecure-skip-tls-verify .\k6\load-test.js
 ```
 
-İsteğe bağlı kaynak kimlikleri: `PRESCRIPTION_ID`, `REPORT_ID`, `ANALYSIS_ID`, `NOTIFICATION_ID`, `CHAT_MESSAGE_ID`, `CARE_CONFERENCE_ID`, `DICOM_STUDY_ID`, `PRODUCT_ID`, `INCIDENT_ID`. DICOM indirme testi için `INCLUDE_DICOM_DOWNLOAD=true`; acil durum profili/handoff raporlarının erişim audit kaydı üretmesini de test etmek için `INCLUDE_EMERGENCY_AUDIT_READS=true` verin. Health-only çalıştırmak için rol token’larını tanımlamayın. Yerel dışı testte `ALLOW_REMOTE_TARGET="I_HAVE_AUTHORIZATION"` gereklidir; geçerli test token’larını ve fixture GUID’lerini de aynı şekilde ayarlayın.
+İsteğe bağlı kaynak kimlikleri: `PRESCRIPTION_ID`, `REPORT_ID`, `ANALYSIS_ID`, `NOTIFICATION_ID`, `CHAT_MESSAGE_ID`, `CARE_CONFERENCE_ID`, `DICOM_STUDY_ID`, `RADIOLOGY_ORDER_ID`, `RADIOLOGY_REPORT_ID`, `PRODUCT_ID`, `INCIDENT_ID`. DICOM indirme testi için `INCLUDE_DICOM_DOWNLOAD=true`; acil durum profili/handoff raporlarının erişim audit kaydı üretmesini de test etmek için `INCLUDE_EMERGENCY_AUDIT_READS=true` verin. Health-only çalıştırmak için rol token’larını tanımlamayın. Yerel dışı testte `ALLOW_REMOTE_TARGET="I_HAVE_AUTHORIZATION"` gereklidir; geçerli test token’larını ve fixture GUID’lerini de aynı şekilde ayarlayın.
 
 Yük profili en fazla 3 sanal kullanıcıya çıkar, istekler arasında bekler ve API’nin dakikadaki 100 istek limitinin altında kalacak şekilde tasarlanmıştır. `p(95)` yanıt süresi 1 saniyenin, istek/check hata oranları %1’in altında olmalıdır. Ölçüm yazma, acil çağrı oluşturma, ödeme, AI üretimi ve blockchain kayıt gibi yan etkili işlemler bilinçli olarak kapsam dışıdır; bunları yük testine dahil etmeden önce ayrı test verisi ve cleanup planı hazırlayın. k6 kurulum yönergeleri için [k6 dokümantasyonuna](https://grafana.com/docs/k6/latest/set-up/install-k6/) bakın.
 
