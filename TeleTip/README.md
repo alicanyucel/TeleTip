@@ -960,6 +960,28 @@ GitHub Actions workflow dosyası:
 .github/workflows/ci-cd.yml
 ```
 
+### k6 HTTP yük testi
+
+`k6/load-test.js` önce `/health` smoke kontrolü yapar; rol token’ları ve kaynak kimlikleri verildiğinde telecare, IoT, dashboard, bakım toplantısı, DICOM, gizlilik, abonelik, ürün ve acil durum API’lerinin salt-okunur uçlarını döngüsel olarak test eder. Kayıt kimliği isteyen uçlar için uygun GUID ortam değişkeni tanımlanmalıdır; tanımlanmayan fixture/rol nedeniyle atlanan uçlar k6 çıktısında bildirilir. Yanıt gövdeleri atılır; böylece kişisel/sağlık verileri test çıktısına dahil edilmez. Test veri oluşturmaz/değiştirmez, tenant için sahte header göndermez. Varsayılan hedef `https://localhost:7139` olup dış hedefler açıkça yetkilendirme onayı verilmeden reddedilir. Yalnızca kontrolünüzdeki yerel veya yetkili test ortamında çalıştırın; production üzerinde çalıştırmayın.
+
+Windows PowerShell örneği (JWT’leri repoya koymayın):
+
+```powershell
+$env:BASE_URL = "https://localhost:7139"
+$env:DOCTOR_TOKEN = "<atanmış hasta için Doctor JWT>"
+$env:PATIENT_TOKEN = "<Patient JWT>"
+$env:PATIENT_ID = "<GUID>"
+$env:DOCTOR_ID = "<GUID>"
+$env:CONSULTATION_ID = "<GUID>"
+$env:DEVICE_ID = "<GUID>"
+$env:MEASUREMENT_ID = "<GUID>"
+k6 run --insecure-skip-tls-verify .\k6\load-test.js
+```
+
+İsteğe bağlı kaynak kimlikleri: `PRESCRIPTION_ID`, `REPORT_ID`, `ANALYSIS_ID`, `NOTIFICATION_ID`, `CHAT_MESSAGE_ID`, `CARE_CONFERENCE_ID`, `DICOM_STUDY_ID`, `PRODUCT_ID`, `INCIDENT_ID`. DICOM indirme testi için `INCLUDE_DICOM_DOWNLOAD=true`; acil durum profili/handoff raporlarının erişim audit kaydı üretmesini de test etmek için `INCLUDE_EMERGENCY_AUDIT_READS=true` verin. Health-only çalıştırmak için rol token’larını tanımlamayın. Yerel dışı testte `ALLOW_REMOTE_TARGET="I_HAVE_AUTHORIZATION"` gereklidir; geçerli test token’larını ve fixture GUID’lerini de aynı şekilde ayarlayın.
+
+Yük profili en fazla 3 sanal kullanıcıya çıkar, istekler arasında bekler ve API’nin dakikadaki 100 istek limitinin altında kalacak şekilde tasarlanmıştır. `p(95)` yanıt süresi 1 saniyenin, istek/check hata oranları %1’in altında olmalıdır. Ölçüm yazma, acil çağrı oluşturma, ödeme, AI üretimi ve blockchain kayıt gibi yan etkili işlemler bilinçli olarak kapsam dışıdır; bunları yük testine dahil etmeden önce ayrı test verisi ve cleanup planı hazırlayın. k6 kurulum yönergeleri için [k6 dokümantasyonuna](https://grafana.com/docs/k6/latest/set-up/install-k6/) bakın.
+
 Codecov upload işlemi için GitHub repository secrets bölümüne aşağıdaki secret eklenmelidir:
 
 ```text
