@@ -61,7 +61,7 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
         return await SoftDeleteEntity<Doctor>(id, doctor => Task.FromResult(identity.UserId == doctor.Id), ct);
     }
 
-    /// <summary>Görüşmeyi yalnızca ilgili doktor için yeniden planlar.</summary>
+    /// <summary>Görüşmeyi yeniden planlar ve eski saate ait hatırlatmaları pasife alır.</summary>
     [HttpPut("consultations/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> UpdateConsultation(Guid id, UpdateConsultationRequest request, CancellationToken ct)
@@ -69,12 +69,26 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
         if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
             return Forbid();
 
-        return await UpdateEntity<TelemedicineConsultation>(id,
-            consultation => consultation.Reschedule(request.ScheduledAt),
-            consultation => Task.FromResult(consultation.DoctorId == identity.UserId), ct);
+        var consultation = await db.TelemedicineConsultations
+            .FirstOrDefaultAsync(item => item.Id == id && item.DoctorId == identity.UserId, ct);
+        if (consultation is null)
+            return NotFound();
+
+        var result = consultation.Reschedule(request.ScheduledAt);
+        if (result.IsFailure)
+            return BadRequest(result.Error);
+
+        var oldReminders = await db.Notifications
+            .Where(item => item.ConsultationId == id && item.Type == NotificationType.ConsultationReminder)
+            .ToListAsync(ct);
+        foreach (var reminder in oldReminders)
+            reminder.SoftDelete();
+
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
-    /// <summary>Doktorun görüşme kaydını geri alınabilir biçimde iptal etmesini sağlar.</summary>
+    /// <summary>Görüşmeyi iptal eder ve görüşmeye ait hatırlatmaları pasife alır.</summary>
     [HttpDelete("consultations/{id:guid}")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> DeleteConsultation(Guid id, CancellationToken ct)
@@ -82,8 +96,20 @@ public sealed class TeleCareMutationsController(AppDbContext db) : ControllerBas
         if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
             return Forbid();
 
-        return await SoftDeleteEntity<TelemedicineConsultation>(id,
-            consultation => Task.FromResult(consultation.DoctorId == identity.UserId), ct);
+        var consultation = await db.TelemedicineConsultations
+            .FirstOrDefaultAsync(item => item.Id == id && item.DoctorId == identity.UserId, ct);
+        if (consultation is null)
+            return NotFound();
+
+        consultation.SoftDelete();
+        var reminders = await db.Notifications
+            .Where(item => item.ConsultationId == id && item.Type == NotificationType.ConsultationReminder)
+            .ToListAsync(ct);
+        foreach (var reminder in reminders)
+            reminder.SoftDelete();
+
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     /// <summary>Yetkili doktor veya hastanın bağlı sağlık cihazı bilgilerini güncellemesini sağlar.</summary>

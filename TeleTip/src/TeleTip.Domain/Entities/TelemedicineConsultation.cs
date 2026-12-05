@@ -13,6 +13,7 @@ namespace MyProject.Domain.Entities
         public DateTime? EndedAt { get; private set; }
         public ConsultationStatus Status { get; private set; }
         public string? Notes { get; private set; }
+        public DateTime? ReminderSentForScheduledAtUtc { get; private set; }
 
         public static Result<TelemedicineConsultation> Create(
             Guid patientId,
@@ -40,6 +41,7 @@ namespace MyProject.Domain.Entities
                 return Result.Failure(Error.Validation(nameof(Status), "Only scheduled consultations can be rescheduled."));
 
             ScheduledAt = scheduledAt;
+            ReminderSentForScheduledAtUtc = null;
             MarkUpdated();
             return Result.Success();
         }

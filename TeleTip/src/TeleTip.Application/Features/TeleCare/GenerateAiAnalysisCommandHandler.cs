@@ -22,7 +22,9 @@ namespace MyProject.Application.Features.TeleCare
             if (request.PatientId == Guid.Empty || !Enum.IsDefined(request.Type))
                 return Result.Failure<Guid>(Error.Validation("Analysis", "Patient and a valid analysis type are required."));
 
-            var measurements = await repository.GetRecentHealthMeasurementsAsync(request.PatientId, 100, cancellationToken);
+            var measurements = request.Type is AnalysisType.SpecialtyRoutingSuggestion or AnalysisType.CulturalSymptomInterpretation
+                ? []
+                : await repository.GetRecentHealthMeasurementsAsync(request.PatientId, 100, cancellationToken);
             if (measurements.Count == 0 && string.IsNullOrWhiteSpace(request.AdditionalContext))
                 return Result.Failure<Guid>(Error.Validation("Measurements", "The patient has no health records to analyze."));
 

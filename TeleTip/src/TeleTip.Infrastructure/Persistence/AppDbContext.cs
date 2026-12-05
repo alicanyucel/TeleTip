@@ -15,6 +15,8 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<Patient> Patients => Set<Patient>();
         public DbSet<Doctor> Doctors => Set<Doctor>();
         public DbSet<TelemedicineConsultation> TelemedicineConsultations => Set<TelemedicineConsultation>();
+        public DbSet<ConsultationWaitlistEntry> ConsultationWaitlistEntries => Set<ConsultationWaitlistEntry>();
+        public DbSet<ConsultationReadinessChecklist> ConsultationReadinessChecklists => Set<ConsultationReadinessChecklist>();
         public DbSet<IoTDevice> IoTDevices => Set<IoTDevice>();
         public DbSet<HealthMeasurement> HealthMeasurements => Set<HealthMeasurement>();
         public DbSet<Prescription> Prescriptions => Set<Prescription>();
@@ -27,6 +29,7 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<EmergencyLocationSnapshot> EmergencyLocationSnapshots => Set<EmergencyLocationSnapshot>();
         public DbSet<Ambulance> Ambulances => Set<Ambulance>();
         public DbSet<CareConference> CareConferences => Set<CareConference>();
+        public DbSet<CareConferenceParticipant> CareConferenceParticipants => Set<CareConferenceParticipant>();
         public DbSet<CareConferenceNote> CareConferenceNotes => Set<CareConferenceNote>();
         public DbSet<CareConferenceDecision> CareConferenceDecisions => Set<CareConferenceDecision>();
         public DbSet<CareActionItem> CareActionItems => Set<CareActionItem>();
@@ -45,6 +48,8 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<Patient>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<Doctor>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<TelemedicineConsultation>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<ConsultationWaitlistEntry>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<ConsultationReadinessChecklist>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<IoTDevice>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<HealthMeasurement>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<Prescription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
@@ -57,6 +62,7 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<EmergencyLocationSnapshot>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<Ambulance>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareConference>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<CareConferenceParticipant>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareConferenceNote>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareConferenceDecision>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<CareActionItem>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
@@ -102,6 +108,22 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(p => p.Status).HasConversion<string>().HasMaxLength(30);
                 entity.Property(p => p.Notes).HasMaxLength(4000);
                 entity.HasIndex(p => new { p.PatientId, p.ScheduledAt });
+                entity.HasIndex(p => new { p.DoctorId, p.ScheduledAt, p.Status });
+            });
+
+            modelBuilder.Entity<ConsultationWaitlistEntry>(entity =>
+            {
+                entity.ToTable("ConsultationWaitlistEntries");
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+                entity.HasIndex(item => new { item.DoctorId, item.Status, item.AvailableFromUtc, item.AvailableUntilUtc });
+                entity.HasIndex(item => new { item.PatientId, item.Status });
+            });
+
+            modelBuilder.Entity<ConsultationReadinessChecklist>(entity =>
+            {
+                entity.ToTable("ConsultationReadinessChecklists");
+                entity.HasIndex(item => new { item.ConsultationId, item.ReviewedAtUtc });
+                entity.HasIndex(item => new { item.DoctorId, item.ConsultationId });
             });
 
             modelBuilder.Entity<IoTDevice>(entity =>
@@ -151,6 +173,7 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(p => p.Type).HasConversion<string>().HasMaxLength(40);
                 entity.Property(p => p.Title).HasMaxLength(200).IsRequired();
                 entity.Property(p => p.Message).HasMaxLength(2000).IsRequired();
+                entity.HasIndex(p => new { p.ConsultationId, p.Type });
             });
 
             modelBuilder.Entity<ChatMessage>(entity =>
@@ -222,6 +245,14 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(item => item.AiSummary).HasMaxLength(10000);
                 entity.HasIndex(item => new { item.PatientId, item.ScheduledAt });
                 entity.HasIndex(item => new { item.CreatedByDoctorId, item.Status });
+            });
+
+            modelBuilder.Entity<CareConferenceParticipant>(entity =>
+            {
+                entity.ToTable("CareConferenceParticipants");
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+                entity.HasIndex(item => new { item.ConferenceId, item.DoctorId }).IsUnique();
+                entity.HasIndex(item => new { item.DoctorId, item.Status });
             });
 
             modelBuilder.Entity<CareConferenceNote>(entity =>

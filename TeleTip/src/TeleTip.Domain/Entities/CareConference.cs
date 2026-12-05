@@ -14,6 +14,8 @@ public sealed class CareConference : Entity
     public DateTime? StartedAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
     public string? AiSummary { get; private set; }
+    public DateTime? PatientSharingConsentAtUtc { get; private set; }
+    public DateTime? PatientSharingRevokedAtUtc { get; private set; }
 
     public static Result<CareConference> Create(Guid patientId, Guid doctorId, string title, DateTime scheduledAt)
     {
@@ -52,6 +54,15 @@ public sealed class CareConference : Entity
             CompletedAt = DateTime.UtcNow;
         MarkUpdated();
         return Result.Success();
+    }
+
+    public void SetPatientSharingConsent(bool consent, DateTime changedAtUtc)
+    {
+        if (consent)
+            PatientSharingConsentAtUtc = changedAtUtc;
+        else
+            PatientSharingRevokedAtUtc = changedAtUtc;
+        MarkUpdated();
     }
 
     public Result SetAiSummary(string summary)

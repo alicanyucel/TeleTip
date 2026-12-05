@@ -356,10 +356,71 @@ namespace MyProject.WebAPI.Controllers
         public Task<IActionResult> PrepareVisitQuestions(ContextualAiAnalysisRequest request, CancellationToken ct) =>
             GenerateContextualAnalysisAsync(request, AnalysisType.VisitQuestionPreparation, ct);
 
+        /// <summary>Hastanın orijinal deyimsel ifadesini korur ve yalnızca belirsiz olası anlamlarla netleştirme soruları sunar.</summary>
+        [HttpPost("analyses/cultural-symptom-interpretation")]
+        public Task<IActionResult> InterpretCulturalSymptom(CulturalSymptomInterpretationRequest request, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(request.OriginalPhrase) || request.OriginalPhrase.Length > 1000)
+                return Task.FromResult<IActionResult>(BadRequest("İfade boş olmamalı ve 1000 karakteri aşmamalıdır."));
+
+            return GenerateContextualAnalysisAsync(
+                new ContextualAiAnalysisRequest(request.PatientId, request.ConsultationId),
+                AnalysisType.CulturalSymptomInterpretation,
+                ct,
+                LimitContextText(request.OriginalPhrase, 1000));
+        }
+
+        /// <summary>Hastanın belirttiği şikâyetlerden olası branşları tanı veya aciliyet kararı vermeden listeler.</summary>
+        [HttpPost("analyses/specialty-suggestions")]
+        public Task<IActionResult> SuggestSpecialties(SpecialtySuggestionRequest request, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(request.Symptoms) || request.Symptoms.Length > 3000)
+                return Task.FromResult<IActionResult>(BadRequest("Belirtiler boş olmamalı ve 3000 karakteri aşmamalıdır."));
+
+            return GenerateContextualAnalysisAsync(
+                new ContextualAiAnalysisRequest(request.PatientId, request.ConsultationId),
+                AnalysisType.SpecialtyRoutingSuggestion,
+                ct,
+                LimitContextText(request.Symptoms, 3000));
+        }
+
+        /// <summary>Yaklaşan görüşme öncesinde hastanın kayıtlarından doktor incelemesine sunulacak SOAP taslağı oluşturur.</summary>
+        /// <remarks>Taslak yalnızca doktora gösterilir; tanı veya tedavi önerisi değildir ve doktor onayı olmadan tıbbi kayda dönüşmez.</remarks>
+        [HttpPost("analyses/pre-consultation-summary")]
+        [Authorize(Policy = "Doctor")]
+        public async Task<IActionResult> GeneratePreConsultationSummary(ContextualAiAnalysisRequest request, CancellationToken ct)
+        {
+            if (request.ConsultationId is not Guid consultationId ||
+                !ConsultationAccess.TryGetIdentity(User, out var identity) ||
+                identity.Role != MyProject.WebAPI.Contracts.ConsultationParticipantRole.Doctor)
+                return BadRequest(new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Görüşme bilgisi gerekli",
+                    Detail = "SOAP özeti için yaklaşan görüşmenin kimliği gereklidir."
+                });
+
+            var consultation = await db.TelemedicineConsultations.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == consultationId && item.PatientId == request.PatientId &&
+                    item.DoctorId == identity.UserId, ct);
+            if (consultation is null)
+                return NotFound();
+            if (consultation.Status != ConsultationStatus.Scheduled || consultation.ScheduledAt < DateTime.UtcNow)
+                return Conflict(new ProblemDetails
+                {
+                    Status = StatusCodes.Status409Conflict,
+                    Title = "Görüşme özeti oluşturulamadı",
+                    Detail = "Ön görüşme özeti yalnızca zamanı gelmemiş, planlanmış görüşmeler için oluşturulabilir."
+                });
+
+            return await GenerateContextualAnalysisAsync(request, AnalysisType.SoapPreConsultationSummary, ct);
+        }
+
         private async Task<IActionResult> GenerateContextualAnalysisAsync(
             ContextualAiAnalysisRequest request,
             AnalysisType analysisType,
-            CancellationToken ct)
+            CancellationToken ct,
+            string? reportedSymptoms = null)
         {
             if (!ConsultationAccess.TryGetIdentity(User, out var identity) ||
                 !await ConsultationAccess.CanAccessPatientAsync(db, request.PatientId, identity, ct))
@@ -371,16 +432,18 @@ namespace MyProject.WebAPI.Controllers
                     (identity.Role == MyProject.WebAPI.Contracts.ConsultationParticipantRole.Patient || consultation.DoctorId == identity.UserId), ct))
                 return NotFound();
 
-            var patient = await db.Patients.AsNoTracking()
-                .Where(item => item.Id == request.PatientId)
-                .Select(item => new
-                {
-                    item.EmergencyProfileSharingEnabled,
-                    item.EmergencyAllergies,
-                    item.EmergencyMedications,
-                    item.EmergencyConditions
-                })
-                .FirstOrDefaultAsync(ct);
+            var patient = analysisType is not (AnalysisType.SpecialtyRoutingSuggestion or AnalysisType.CulturalSymptomInterpretation)
+                ? await db.Patients.AsNoTracking()
+                    .Where(item => item.Id == request.PatientId)
+                    .Select(item => new
+                    {
+                        item.EmergencyProfileSharingEnabled,
+                        item.EmergencyAllergies,
+                        item.EmergencyMedications,
+                        item.EmergencyConditions
+                    })
+                    .FirstOrDefaultAsync(ct)
+                : null;
 
             var mayReadEmergencyProfile = patient is not null &&
                 (identity.Role == MyProject.WebAPI.Contracts.ConsultationParticipantRole.Patient || patient.EmergencyProfileSharingEnabled);
@@ -398,7 +461,7 @@ namespace MyProject.WebAPI.Controllers
             if (request.ConsultationId is Guid selectedConsultationId)
                 consultationsQuery = consultationsQuery.Where(item => item.Id == selectedConsultationId);
 
-            var consultationRecords = analysisType is AnalysisType.ClinicalHandover or AnalysisType.SymptomTimeline or AnalysisType.VisitQuestionPreparation
+            var consultationRecords = analysisType is AnalysisType.ClinicalHandover or AnalysisType.SymptomTimeline or AnalysisType.VisitQuestionPreparation or AnalysisType.SoapPreConsultationSummary
                 ? await consultationsQuery.OrderByDescending(item => item.ScheduledAt).Take(6)
                     .Select(item => new
                     {
@@ -422,7 +485,7 @@ namespace MyProject.WebAPI.Controllers
                 notes = LimitContextText(item.Notes, 1000)
             }).ToArray();
 
-            var emergencyEvents = analysisType is AnalysisType.ClinicalHandover or AnalysisType.SymptomTimeline or AnalysisType.VisitQuestionPreparation
+            var emergencyEvents = analysisType is AnalysisType.ClinicalHandover or AnalysisType.SymptomTimeline or AnalysisType.VisitQuestionPreparation or AnalysisType.SoapPreConsultationSummary
                 ? await db.EmergencyIncidentEvents.AsNoTracking()
                     .Where(item => db.EmergencyIncidents.Any(incident =>
                         incident.Id == item.IncidentId && incident.PatientId == request.PatientId))
@@ -438,7 +501,7 @@ namespace MyProject.WebAPI.Controllers
                     }).ToListAsync(ct)
                 : [];
 
-            var messages = consultationIds.Length > 0 && analysisType is AnalysisType.ClinicalHandover or AnalysisType.SymptomTimeline or AnalysisType.VisitQuestionPreparation
+            var messages = consultationIds.Length > 0 && analysisType is AnalysisType.ClinicalHandover or AnalysisType.SymptomTimeline or AnalysisType.VisitQuestionPreparation or AnalysisType.SoapPreConsultationSummary
                 ? await db.ChatMessages.AsNoTracking()
                     .Where(item => consultationIds.Contains(item.ConsultationId))
                     .OrderByDescending(item => item.SentAt)
@@ -452,17 +515,50 @@ namespace MyProject.WebAPI.Controllers
                     }).ToListAsync(ct)
                 : [];
 
-            var hasMeasurements = await db.HealthMeasurements.AsNoTracking()
-                .AnyAsync(item => item.PatientId == request.PatientId, ct);
+            var medicalReports = analysisType == AnalysisType.SoapPreConsultationSummary
+                ? await db.MedicalReports.AsNoTracking()
+                    .Where(item => item.PatientId == request.PatientId)
+                    .OrderByDescending(item => item.IssuedAt)
+                    .Take(10)
+                    .Select(item => new
+                    {
+                        item.Id,
+                        item.Title,
+                        item.IssuedAt,
+                        content = LimitContextText(item.Content, 1200)
+                    }).ToListAsync(ct)
+                : [];
+
+            var prescriptions = analysisType == AnalysisType.SoapPreConsultationSummary
+                ? await db.Prescriptions.AsNoTracking()
+                    .Where(item => item.PatientId == request.PatientId)
+                    .OrderByDescending(item => item.IssuedAt)
+                    .Take(10)
+                    .Select(item => new
+                    {
+                        item.Id,
+                        item.MedicationName,
+                        item.Dosage,
+                        instructions = LimitContextText(item.Instructions, 500),
+                        item.IssuedAt,
+                        item.ExpiresAt
+                    }).ToListAsync(ct)
+                : [];
+
+            var hasMeasurements = analysisType is not (AnalysisType.SpecialtyRoutingSuggestion or AnalysisType.CulturalSymptomInterpretation) &&
+                await db.HealthMeasurements.AsNoTracking().AnyAsync(item => item.PatientId == request.PatientId, ct);
             var hasEmergencyProfile = profileContext is not null &&
                 (profileContext.allergies is not null || profileContext.medications is not null || profileContext.conditions is not null);
-            if (!hasMeasurements && !hasEmergencyProfile && consultationNotes.All(item => item.notes is null) && emergencyEvents.Count == 0 && messages.Count == 0)
+            if (!hasMeasurements && !hasEmergencyProfile && consultationNotes.All(item => item.notes is null) && emergencyEvents.Count == 0 && messages.Count == 0 && medicalReports.Count == 0 && prescriptions.Count == 0 && string.IsNullOrWhiteSpace(reportedSymptoms))
                 return BadRequest("AI analizi için hastaya ait kayıtlı sağlık verisi bulunamadı.");
 
             var additionalContext = JsonSerializer.Serialize(new
             {
+                patientReportedSymptoms = LimitContextText(reportedSymptoms, 3000),
                 emergencyProfile = profileContext,
                 consultationNotes,
+                medicalReports,
+                prescriptions,
                 emergencyEvents = emergencyEvents.Select(item => new
                 {
                     source = $"emergency-event:{item.IncidentId}",
@@ -661,6 +757,8 @@ namespace MyProject.WebAPI.Controllers
         public sealed record CreateChatMessageRequest(Guid ConsultationId, string Message);
         public sealed record EarlyWarningAnalysisRequest(Guid PatientId, Guid? ConsultationId);
         public sealed record ContextualAiAnalysisRequest(Guid PatientId, Guid? ConsultationId);
+        public sealed record SpecialtySuggestionRequest(Guid PatientId, Guid? ConsultationId, string Symptoms);
+        public sealed record CulturalSymptomInterpretationRequest(Guid PatientId, Guid? ConsultationId, string OriginalPhrase);
         public sealed record GenerateAiAnalysisRequest(Guid PatientId, Guid? ConsultationId, string Type);
         public sealed record ChatMessageHistoryPage(
             IReadOnlyList<ChatMessage> Items,

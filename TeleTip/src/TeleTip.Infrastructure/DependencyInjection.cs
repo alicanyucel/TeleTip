@@ -18,6 +18,7 @@ using MyProject.Infrastructure.Messaging.Consumers;
 using MyProject.Infrastructure.Messaging.Mqtt;
 using MyProject.Infrastructure.Messaging.Sagas;
 using MyProject.Infrastructure.MultiTenancy;
+using MyProject.Infrastructure.Notifications;
 using MyProject.Infrastructure.Payments;
 using MyProject.Application.Abstractions.Payments;
 using MyProject.Infrastructure.Persistence;
@@ -104,6 +105,7 @@ namespace MyProject.Infrastructure
                     "Production MQTT requires TLS, RequireTls=true, a username, and a password; MQTT connection settings must be valid.")
                 .ValidateOnStart();
             services.AddHostedService<GalaxyWatchMqttConsumer>();
+            services.AddHostedService<ConsultationReminderWorker>();
 
             return services;
         }

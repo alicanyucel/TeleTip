@@ -224,6 +224,12 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("PatientSharingConsentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PatientSharingRevokedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("ScheduledAt")
                         .HasColumnType("datetime2");
 
@@ -338,6 +344,60 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.ToTable("CareConferenceNotes", (string)null);
                 });
 
+            modelBuilder.Entity("MyProject.Domain.Entities.CareConferenceParticipant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AcceptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ConferenceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("InvitedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("InvitedByDoctorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TenantId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConferenceId", "DoctorId")
+                        .IsUnique();
+
+                    b.HasIndex("DoctorId", "Status");
+
+                    b.ToTable("CareConferenceParticipants", (string)null);
+                });
+
             modelBuilder.Entity("MyProject.Domain.Entities.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -385,6 +445,122 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.HasIndex("ConsultationId", "SentAt");
 
                     b.ToTable("ChatMessages", (string)null);
+                });
+
+            modelBuilder.Entity("MyProject.Domain.Entities.ConsultationReadinessChecklist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AudioVideoConnectionChecked")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ChecklistVersion")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ConsultationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("EmergencyPlanReviewed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("PatientIdentityConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PatientLocationConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PrivacyAndAbilityToSpeakConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RelevantRecordsReviewed")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("ReviewedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TenantId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultationId", "ReviewedAtUtc");
+
+                    b.HasIndex("DoctorId", "ConsultationId");
+
+                    b.ToTable("ConsultationReadinessChecklists", (string)null);
+                });
+
+            modelBuilder.Entity("MyProject.Domain.Entities.ConsultationWaitlistEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AvailableFromUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("AvailableUntilUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("OfferExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("OfferedScheduledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TenantId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PatientId", "Status");
+
+                    b.HasIndex("DoctorId", "Status", "AvailableFromUtc", "AvailableUntilUtc");
+
+                    b.ToTable("ConsultationWaitlistEntries", (string)null);
                 });
 
             modelBuilder.Entity("MyProject.Domain.Entities.DicomStudy", b =>
@@ -849,6 +1025,9 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("ConsultationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -892,6 +1071,8 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConsultationId", "Type");
 
                     b.ToTable("Notifications", (string)null);
                 });
@@ -1277,6 +1458,9 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ReminderSentForScheduledAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("ScheduledAt")
                         .HasColumnType("datetime2");
 
@@ -1297,6 +1481,8 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("PatientId", "ScheduledAt");
+
+                    b.HasIndex("DoctorId", "ScheduledAt", "Status");
 
                     b.ToTable("TelemedicineConsultations", (string)null);
                 });

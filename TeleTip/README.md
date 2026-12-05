@@ -309,6 +309,11 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | POST | `/api/telecare/analyses/plain-language` | Ölçüm kayıtlarını sade dille açıklar. (DoctorOrPatient) |
 | POST | `/api/telecare/analyses/symptom-timeline` | Kayıtlarda belirtilen semptomları zaman sırasıyla özetler. (DoctorOrPatient) |
 | POST | `/api/telecare/analyses/visit-questions` | Sağlık profesyoneline sorulabilecek görüşme soruları hazırlar. (DoctorOrPatient) |
+| POST | `/api/telecare/analyses/specialty-suggestions` | Hastanın açıkça belirttiği şikâyetlerden en fazla üç olası branş önerir; tanı/aciliyet belirlemez. (DoctorOrPatient; `Symptoms` en fazla 3000 karakter) |
+| POST | `/api/telecare/analyses/cultural-symptom-interpretation` | Hastanın özgün ifadesini koruyup belirsiz olası anlamlar ve doktor için netleştirme soruları sunar. (DoctorOrPatient; `OriginalPhrase` en fazla 1000 karakter) |
+| POST | `/api/telecare/analyses/pre-consultation-summary` | Yaklaşan görüşme ve hastanın kayıtlarından doktor incelemesine sunulan SOAP taslağı oluşturur. (Doctor; planlanmış görüşme gerekir) |
+| GET | `/api/telecare/consultations/{consultationId}/readiness-checklist` | Atanmış doktorun görüşme hazırlık kontrol kayıtlarını listeler. (Doctor) |
+| POST | `/api/telecare/consultations/{consultationId}/readiness-checklist` | Doktor kimlik, konum, mahremiyet, acil plan, kayıt ve bağlantı kontrollerini denetlenebilir kayıt olarak ekler. (Doctor) |
 | POST | `/api/telecare/analyses/generate` | Seçilen türde yapay zekâ analizi üretip kaydeder. (Doctor) |
 | GET | `/api/telecare/notifications` | Kullanıcının erişebildiği bildirimleri listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/notifications/{id}` | Bildirim ayrıntılarını döndürür. (DoctorOrPatient) |
@@ -316,6 +321,11 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | GET | `/api/telecare/chat-messages?consultationId={guid}` | Görüşmenin mesaj geçmişini filtre ve sayfalama ile listeler. (DoctorOrPatient; `senderRole`, `sentAfter`, `sentBefore`, `page`, `pageSize` filtreleri desteklenir.) |
 | GET | `/api/telecare/chat-messages/{id}` | Görüşme katılımcısına tek mesajı döndürür. (DoctorOrPatient) |
 | POST | `/api/telecare/chat-messages` | Görüşme katılımcısının adına sohbet mesajı gönderir. (DoctorOrPatient) |
+| GET | `/api/telecare/waitlist` | Hastanın kendi bekleme listesi kayıtlarını veya doktorun kendisine ait kayıtları listeler. (DoctorOrPatient) |
+| POST | `/api/telecare/waitlist` | Hastanın seçtiği doktor ve uygunluk aralığı için bekleme listesine katılır. (Patient) |
+| POST | `/api/telecare/waitlist/{id}/offer` | Doktor uygun saat teklifini hastaya uygulama içi bildirimle iletir; randevu otomatik oluşturulmaz. (Doctor) |
+| POST | `/api/telecare/waitlist/{id}/accept` | Hasta süresi geçmemiş teklifi kabul eder ve randevu oluşturur. (Patient) |
+| DELETE | `/api/telecare/waitlist/{id}` | Hasta kendi bekleme listesi kaydını iptal eder. (Patient) |
 | GET | `/api/telecare/ice-servers?consultationId={guid}` | Görüşme için STUN/TURN adresleri ve geçici TURN kimlik bilgileri döndürür. (DoctorOrPatient) |
 
 #### Tele-tıp güncelleme ve silme işlemleri — `/api/telecare`
@@ -363,6 +373,7 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 | GET | `/api/emergency/incidents/{id}/patient-emergency-profile` | Yetkili operatöre hastanın paylaşım izni verdiği kritik bilgileri gösterir ve erişimi kaydeder. |
 | POST | `/api/emergency/incidents/{id}/escalations` | Açık çağrı için gerekçeli eskalasyon oluşturur ve operatör kuyruğuna bildirir. |
 | GET | `/api/emergency/incidents/{id}/handoff-report` | Hastane devri için çağrı, ambulans, konum ve işlem zaman çizelgesini hazırlar. |
+| POST | `/api/emergency/incidents/{id}/share-handoff` | Atanmış operatörün açık onayıyla acil profil paylaşım izni etkin hastanın sınırlı özetini olayın kimliği doğrulanmış uygulama içi katılımcılarına SignalR ile iletir; dış 112/acil servis entegrasyonu değildir. |
 | GET | `/api/emergency/operations/metrics` | Son 1–90 günün çağrı, eskalasyon ve yanıt/sevk/varış sürelerini raporlar. |
 | POST | `/api/emergency/ambulances/{id}/heartbeat` | Ambulans cihaz anahtarıyla çevrimiçi sinyalini doğrular ve zamanını günceller. |
 
@@ -374,7 +385,10 @@ Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta
 |---|---|---|
 | GET | `/api/care-conferences` | Kullanıcının erişebildiği bakım toplantılarını listeler. |
 | POST | `/api/care-conferences` | Doktorun yetkili olduğu hasta için bakım toplantısı oluşturur. |
-| GET | `/api/care-conferences/{id}` | Toplantıyı; not, karar ve görevleriyle döndürür. |
+| GET | `/api/care-conferences/{id}` | Toplantıyı; not, karar, görev ve katılımcılarıyla döndürür. |
+| PUT | `/api/care-conferences/{id}/sharing-consent` | Hasta bu toplantı için çoklu doktor paylaşım iznini verir veya geri çeker. (Patient) |
+| POST | `/api/care-conferences/{id}/participants` | Kurucu doktor hastaya erişimi olan başka bir doktoru davet eder; hasta izni gerekir. (Doctor) |
+| POST | `/api/care-conferences/{id}/participants/accept` | Davet edilen doktor konsey katılımını kabul eder. (Doctor) |
 | PUT | `/api/care-conferences/{id}/status` | Toplantıyı başlatır, tamamlar veya iptal eder. |
 | POST | `/api/care-conferences/{id}/notes` | Toplantıya katılımcının yazdığı notu ekler. |
 | POST | `/api/care-conferences/{id}/decisions` | Toplantı kararını kaydeder. |
@@ -1139,11 +1153,34 @@ Production ortamında MQTT için TLS, kullanıcı doğrulama, cihaz bazlı kimli
 
 ### Geliştirme Yol Haritası
 
-Wear OS tarafında uzun süreli foreground sağlık oturumu, desteklenen adım verilerinin MQTT aktarımı, hasta/tenant yapılandırması ve Health Connect üzerinden harici tansiyon/glikoz kayıtlarını içe aktarma akışları uygulanmıştır. Sonraki adım, bu özellikleri gerçek Galaxy Watch 8 ve desteklenen harici cihazlarla uçtan uca doğrulamaktır.
+#### Aşama 1 — Doktor kontrollü görüşme hazırlığı
 
-Orta vadede resmi cihaz/üretici entegrasyonları, yapay zekâ sağlayıcısı, anomali tespiti ve doktor bildirimleri hedeflenmektedir.
+- **Görüşme öncesi SOAP özeti:** Yaklaşan, planlanmış görüşme için kayıtlı ölçümler, izinli hasta profili, geçmiş görüşme notları/mesajları, raporlar, reçeteler ve acil durum kayıtlarından Türkçe SOAP taslağı üretir. Yalnızca atanan doktor çağırabilir; taslak imzalanmaz, tanı/tedavi kararı değildir ve doktor incelemesi olmadan tıbbi kayda dönüşmez.
+- **Branş önerisi (ilk sürüm):** `POST /api/telecare/analyses/specialty-suggestions` hastanın belirttiği şikâyetlerden en fazla üç olası branş ve kısa gerekçe üretir. Tanı, aciliyet, tetkik veya tedavi önermez; randevu kararını hasta/doktor verir. Yalnızca yardımcı yönlendirmedir; klinik olarak doğrulanmış triyaj değildir.
+- **Görüşme hazırlık kontrol listesi (ilk sürüm):** Atanmış doktor, kimlik doğrulama, hastanın güncel konumu, mahremiyet/konuşabilme, acil durum planını gözden geçirme, mevcut kayıtları inceleme ve ses/video bağlantısını kontrol etme maddelerini kaydedebilir. Kayıtlar sürümlüdür ve her gönderim geçmişte tutulur. Bu özellik hukuki onamın alındığını veya klinik kılavuz uygunluğunu kanıtlamaz.
+- DICOM dosyası yükleme ve metadata incelemesi vardır; piksel seviyesinde radyoloji yorumu ayrı, doğrulanmış görüntüleme modeli ve klinik doğrulama gerektirir.
 
-Uzun vadede bulut tabanlı deployment, yüksek erişilebilirlik, kurumsal kimlik yönetimi, resmi medikal cihaz entegrasyonları, mevzuat ve sertifikasyon süreçleri planlanmaktadır.
+#### Aşama 2 — Erişilebilirlik ve bakım koordinasyonu
+
+- SMS ile tek kullanımlık, süreli görüşme bağlantısı; yaşlı ve hareket kısıtlı kullanıcılar için adım adım sesli arayüz.
+- Sesli randevu, kayıt yükleme ve sık sorulan sorular; kritik işlemlerde kullanıcıdan tekrar onay alma ve her zaman alternatif erişim sunma.
+- **Çoklu branş sanal konsey (ilk sürüm):** Hasta her bakım toplantısı için paylaşım iznini verir/geri çeker; kurucu doktor yalnızca hastaya zaten erişimi bulunan başka doktorları davet edebilir. Davetli doktor kabul ettikten sonra not ekleyebilir. İzin geri çekilince ek doktorların erişimi kapanır. AI özeti mevcut toplantı notlarını taslak olarak birleştirir; klinik kararı, ilaç uzlaştırmasını veya reçete değişikliğini otomatik yapmaz.
+- **Kültürel/tıbbi ifade desteği (ilk sürüm):** `POST /api/telecare/analyses/cultural-symptom-interpretation` hastanın özgün ifadesini saklayıp olası anlamları belirsiz olarak sunar ve doktor için netleştirme soruları üretir. Bu çağrıda diğer klinik kayıtlar modele gönderilmez; yorum klinik semptom/teşhis yerine geçmez.
+
+#### Aşama 3 — Harici sağlık ve operasyon entegrasyonları
+
+- Tetkik hazırlık desteği: yalnız doktorun onayladığı protokollerle olası tetkikleri listelemek; hastaya kendi başına test yaptırma talimatı veya tanı vermemek.
+- Sigorta/provizyon bilgisi: yalnız sigorta şirketinin doğrulanmış API yanıtını ve kapsam koşullarını göstermek; API olmadan ödeme/karşılama garantisi vermemek.
+- **Randevu hatırlatması ve manuel bekleme listesi (ilk sürüm):** Arka plan görevi her 5 dakikada bir çalışır ve 24 saat içindeki planlı görüşmeler için tek bir uygulama içi bildirim üretir; yeniden planlama/eski randevuyu iptal etme eski hatırlatmayı pasife alır. Hasta kendi uygunluk aralığı için bekleme listesine katılır, doktor adayı seçip saat teklif eder, hasta onaylayınca randevu oluşturulur. SMS gönderimi veya otomatik hasta seçimi yapılmaz.
+- Eczane stok/geri ödeme entegrasyonu: canlı ve yetkili kaynak kullanmak; muadil değişikliğini yalnız reçete yazan doktorun onayına bırakmak.
+- **Acil durum uygulama içi devir köprüsü (ilk sürüm):** Atanmış operatör `POST /api/emergency/incidents/{id}/share-handoff` çağrısında açıkça onay verirse ve hastanın acil profil paylaşım izni etkinse, en son hasta konumu ile izinli temel profili aktif olayın kimliği doğrulanmış katılımcılarına iletilir. İşlem olay günlüğüne yazılır. Dış 112/acil servis/ambulans merkezi entegrasyonu değildir; dış servise veri göndermez ve AI çağrı/sevk başlatmaz.
+
+#### Aşama 4 — Araştırma ve kurumsal öğrenme
+
+- Ses biyobelirteçleri: yalnız açık rıza, temsil gücü olan klinik doğrulama, yanlılık/yanlış pozitif ölçümü ve mevzuat incelemesi sonrasında araştırma/prototip; depresyon, anksiyete veya solunum hastalığı tanısı olarak sunulmaz.
+- Kurumsal klinik hafıza: açık yönetişim, amaçla sınırlı anonimleştirme, küçük grupları ifşa etmeyen istatistikler ve kurum/etik onayı; tedavi başarısı iddiaları doğrulanmış veri olmadan gösterilmez.
+
+Tüm AI çıktıları yardımcı taslak niteliğindedir; tanı, reçete, sigorta garantisi, otomatik sevk veya doktor kararının yerine geçmez. Üretim öncesinde KVKK/sağlık verisi mevzuatı, aydınlatma ve açık rıza, saklama-silme politikaları, erişim denetimi, klinik güvenlik değerlendirmesi ve bağımsız güvenlik testi tamamlanmalıdır. Wear OS tarafındaki foreground sağlık oturumu, desteklenen MQTT telemetrisi ve Health Connect aktarımının gerçek Galaxy Watch 8/harici cihazlarla uçtan uca doğrulaması da ayrıca gereklidir.
 
 ### Mevcut Durum
 

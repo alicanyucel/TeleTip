@@ -8,6 +8,7 @@ namespace MyProject.Domain.Entities
 
         public Guid PatientId { get; private set; }
         public Guid? DoctorId { get; private set; }
+        public Guid? ConsultationId { get; private set; }
         public NotificationType Type { get; private set; }
         public string Title { get; private set; } = default!;
         public string Message { get; private set; } = default!;
@@ -19,7 +20,8 @@ namespace MyProject.Domain.Entities
             NotificationType type,
             string title,
             string message,
-            Guid? doctorId = null)
+            Guid? doctorId = null,
+            Guid? consultationId = null)
         {
             if (patientId == Guid.Empty)
                 return Result.Failure<Notification>(Error.Validation(nameof(PatientId), "Patient is required."));
@@ -34,6 +36,7 @@ namespace MyProject.Domain.Entities
             {
                 PatientId = patientId,
                 DoctorId = doctorId,
+                ConsultationId = consultationId,
                 Type = type,
                 Title = title.Trim(),
                 Message = message.Trim()
@@ -70,6 +73,8 @@ namespace MyProject.Domain.Entities
         ConsultationReminder,
         PrescriptionIssued,
         ReportIssued,
+        WaitlistOffer,
+        CareConferenceInvitation,
         General
     }
 }

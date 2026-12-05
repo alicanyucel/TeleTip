@@ -26,8 +26,12 @@ public sealed class CareConferencesController(AppDbContext db, ISender sender) :
         var query = db.CareConferences.AsNoTracking();
         query = identity.Role == ConsultationParticipantRole.Patient
             ? query.Where(item => item.PatientId == identity.UserId)
-            : query.Where(item => db.TelemedicineConsultations.Any(consultation =>
-                consultation.PatientId == item.PatientId && consultation.DoctorId == identity.UserId));
+            : query.Where(item => item.CreatedByDoctorId == identity.UserId ||
+                (item.PatientSharingConsentAtUtc != null &&
+                    (item.PatientSharingRevokedAtUtc == null || item.PatientSharingConsentAtUtc > item.PatientSharingRevokedAtUtc) &&
+                    db.CareConferenceParticipants.Any(participant =>
+                        participant.ConferenceId == item.Id && participant.DoctorId == identity.UserId &&
+                        participant.Status == CareConferenceParticipantStatus.Accepted)));
 
         return Ok(await query.OrderByDescending(item => item.ScheduledAt).Take(100).ToListAsync(ct));
     }
@@ -50,7 +54,7 @@ public sealed class CareConferencesController(AppDbContext db, ISender sender) :
         return CreatedAtAction(nameof(GetConference), new { id = result.Value.Id }, result.Value);
     }
 
-    /// <summary>Yetkili doktor veya hastaya bakım toplantısı ve ona ait not, karar ve görevleri döndürür.</summary>
+    /// <summary>Yetkili doktor veya hastaya bakım toplantısı ve ona ait not, karar, görev ve katılımcıları döndürür.</summary>
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetConference(Guid id, CancellationToken ct)
     {
@@ -66,7 +70,97 @@ public sealed class CareConferencesController(AppDbContext db, ISender sender) :
             .OrderBy(item => item.CreatedAt).ToListAsync(ct);
         var actionItems = await db.CareActionItems.AsNoTracking().Where(item => item.ConferenceId == id)
             .OrderBy(item => item.DueAt).ToListAsync(ct);
-        return Ok(new { Conference = conference, Notes = notes, Decisions = decisions, ActionItems = actionItems });
+        var participants = await db.CareConferenceParticipants.AsNoTracking().Where(item => item.ConferenceId == id)
+            .OrderBy(item => item.InvitedAtUtc).ToListAsync(ct);
+        return Ok(new { Conference = conference, Notes = notes, Decisions = decisions, ActionItems = actionItems, Participants = participants });
+    }
+
+    /// <summary>Hastanın konsey paylaşım iznini verir veya geri çeker; geri çekme ek doktorların erişimini kapatır.</summary>
+    [HttpPut("{id:guid}/sharing-consent")]
+    [Authorize(Policy = "Patient")]
+    public async Task<IActionResult> SetSharingConsent(Guid id, SetCareConferenceSharingConsentRequest request, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ConsultationParticipantRole.Patient)
+            return Forbid();
+        var conference = await db.CareConferences.FirstOrDefaultAsync(item => item.Id == id && item.PatientId == identity.UserId, ct);
+        if (conference is null)
+            return NotFound();
+
+        conference.SetPatientSharingConsent(request.Consented, DateTime.UtcNow);
+        if (!request.Consented)
+        {
+            var participants = await db.CareConferenceParticipants.Where(item => item.ConferenceId == id).ToListAsync(ct);
+            foreach (var participant in participants)
+                participant.Revoke();
+        }
+        await db.SaveChangesAsync(ct);
+        return Ok(new { conference.Id, conference.PatientSharingConsentAtUtc });
+    }
+
+    /// <summary>Hastanın açık paylaşım izni bulunan toplantıya yetkili meslektaş davet eder.</summary>
+    [HttpPost("{id:guid}/participants")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> InviteParticipant(Guid id, InviteCareConferenceParticipantRequest request, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ConsultationParticipantRole.Doctor)
+            return Forbid();
+        var conference = await db.CareConferences.FirstOrDefaultAsync(item => item.Id == id && item.CreatedByDoctorId == identity.UserId, ct);
+        if (conference is null)
+            return NotFound();
+        if (conference.PatientSharingConsentAtUtc is null ||
+            (conference.PatientSharingRevokedAtUtc is DateTime revokedAt && conference.PatientSharingConsentAtUtc <= revokedAt))
+            return Conflict("Hastanın bu konsey için açık paylaşım izni olmadan doktor davet edilemez.");
+        if (request.DoctorId == identity.UserId ||
+            !await ConsultationAccess.CanAccessPatientAsync(db, conference.PatientId,
+                new ConsultationIdentity(request.DoctorId, ConsultationParticipantRole.Doctor), ct))
+            return BadRequest("Davet edilen doktorun bu hastaya erişim yetkisi bulunmuyor.");
+        var existingParticipant = await db.CareConferenceParticipants.FirstOrDefaultAsync(
+            item => item.ConferenceId == id && item.DoctorId == request.DoctorId, ct);
+        CareConferenceParticipant participant;
+        if (existingParticipant is not null)
+        {
+            var reinvited = existingParticipant.Reinvite(identity.UserId, DateTime.UtcNow);
+            if (reinvited.IsFailure)
+                return Conflict(reinvited.Error);
+            participant = existingParticipant;
+        }
+        else
+        {
+            var invite = CareConferenceParticipant.Invite(id, conference.PatientId, request.DoctorId, identity.UserId, DateTime.UtcNow);
+            if (invite.IsFailure)
+                return BadRequest(invite.Error);
+            participant = invite.Value;
+            participant.SetTenant(conference.TenantId!);
+            db.CareConferenceParticipants.Add(participant);
+        }
+        var notification = Notification.Create(conference.PatientId, NotificationType.CareConferenceInvitation,
+            "Bakım konseyi daveti", "Bir doktor sizi bakım konseyi görüşüne davet etti.", request.DoctorId);
+        if (notification.IsFailure)
+            return BadRequest(notification.Error);
+        notification.Value.SetTenant(conference.TenantId!);
+        db.Notifications.Add(notification.Value);
+        await db.SaveChangesAsync(ct);
+        return CreatedAtAction(nameof(GetConference), new { id }, participant);
+    }
+
+    /// <summary>Davet edilen doktorun bakım konseyi davetini kabul etmesini sağlar.</summary>
+    [HttpPost("{id:guid}/participants/accept")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> AcceptParticipantInvitation(Guid id, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ConsultationParticipantRole.Doctor)
+            return Forbid();
+        var participant = await db.CareConferenceParticipants.FirstOrDefaultAsync(item =>
+            item.ConferenceId == id && item.DoctorId == identity.UserId, ct);
+        if (participant is null || !await db.CareConferences.AnyAsync(item =>
+            item.Id == id && item.PatientSharingConsentAtUtc != null &&
+                (item.PatientSharingRevokedAtUtc == null || item.PatientSharingConsentAtUtc > item.PatientSharingRevokedAtUtc), ct))
+            return NotFound();
+        var accepted = participant.Accept(identity.UserId, DateTime.UtcNow);
+        if (accepted.IsFailure)
+            return Conflict(accepted.Error);
+        await db.SaveChangesAsync(ct);
+        return Ok(participant);
     }
 
     /// <summary>Bakım toplantısının durumunu başlatır, tamamlar veya iptal eder.</summary>
@@ -238,11 +332,17 @@ public sealed class CareConferencesController(AppDbContext db, ISender sender) :
         return query.FirstOrDefaultAsync(item => item.Id == id &&
             (identity.Role == ConsultationParticipantRole.Patient
                 ? item.PatientId == identity.UserId
-                : db.TelemedicineConsultations.Any(consultation =>
-                    consultation.PatientId == item.PatientId && consultation.DoctorId == identity.UserId)), ct);
+                : item.CreatedByDoctorId == identity.UserId ||
+                    (item.PatientSharingConsentAtUtc != null &&
+                        (item.PatientSharingRevokedAtUtc == null || item.PatientSharingConsentAtUtc > item.PatientSharingRevokedAtUtc) &&
+                        db.CareConferenceParticipants.Any(participant =>
+                            participant.ConferenceId == item.Id && participant.DoctorId == identity.UserId &&
+                            participant.Status == CareConferenceParticipantStatus.Accepted))), ct);
     }
 
     public sealed record CreateCareConferenceRequest(Guid PatientId, string Title, DateTimeOffset ScheduledAt);
+    public sealed record SetCareConferenceSharingConsentRequest(bool Consented);
+    public sealed record InviteCareConferenceParticipantRequest(Guid DoctorId);
     public sealed record UpdateCareConferenceStatusRequest(CareConferenceStatus Status);
     public sealed record AddCareConferenceNoteRequest(string Content);
     public sealed record AddCareConferenceDecisionRequest(string Decision);

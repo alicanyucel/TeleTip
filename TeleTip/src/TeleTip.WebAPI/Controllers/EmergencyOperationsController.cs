@@ -298,6 +298,79 @@ public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<E
         return Ok(new HandoffReportResponse(MapIncident(incident), ambulance, patientProfile, events, locations, DateTime.UtcNow));
     }
 
+    /// <summary>Operatörün açık onayla sınırlı acil devir özetini olayın uygulama içi katılımcılarıyla paylaşır.</summary>
+    /// <remarks>Dış 112/acil servis entegrasyonu değildir; AI çağrı veya sevk başlatmaz. Hasta acil profil paylaşım izni etkin olmalıdır.</remarks>
+    [HttpPost("incidents/{id:guid}/share-handoff")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> ShareInAppEmergencyHandoff(
+        Guid id,
+        ShareEmergencyHandoffRequest request,
+        CancellationToken ct)
+    {
+        if (!TryGetDoctor(out var operatorId))
+            return Forbid();
+        if (!request.Confirmed)
+            return BadRequest("Acil devir paylaşımını başlatmak için açık onay gereklidir.");
+
+        var incident = await db.EmergencyIncidents
+            .FirstOrDefaultAsync(item => item.Id == id && item.OperatorId == operatorId, ct);
+        if (incident is null)
+            return NotFound();
+        if (incident.Status is EmergencyIncidentStatus.Completed or EmergencyIncidentStatus.Cancelled)
+            return Conflict("Tamamlanmış veya iptal edilmiş olay için acil devir paylaşılamaz.");
+
+        var patient = await db.Patients.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == incident.PatientId, ct);
+        if (patient is null)
+            return NotFound();
+        if (!patient.EmergencyProfileSharingEnabled)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                "Hasta acil profil paylaşımını etkinleştirmediği için sağlık özeti paylaşılamaz.");
+
+        var latestPatientLocation = await db.EmergencyLocationSnapshots.AsNoTracking()
+            .Where(item => item.IncidentId == id && item.Source == EmergencyLocationSource.Patient)
+            .OrderByDescending(item => item.CreatedAt)
+            .Select(item => new EmergencyHandoffLocationResponse(item.Latitude, item.Longitude, item.AccuracyMeters, item.CreatedAt))
+            .FirstOrDefaultAsync(ct);
+        var now = DateTime.UtcNow;
+        var freshPatientLocation = latestPatientLocation is not null &&
+            now - latestPatientLocation.CreatedAt <= LocationFreshness
+                ? latestPatientLocation
+                : null;
+
+        var handoff = new InAppEmergencyHandoffResponse(
+            id,
+            incident.PatientId,
+            patient.FirstName,
+            patient.LastName,
+            incident.Status,
+            freshPatientLocation,
+            freshPatientLocation is null ? "No patient GPS fix from the last two minutes is available." : null,
+            new EmergencyPatientProfileResponse(
+                patient.FirstName,
+                patient.LastName,
+                patient.EmergencyAllergies,
+                patient.EmergencyMedications,
+                patient.EmergencyConditions,
+                patient.EmergencyContactName,
+                patient.EmergencyContactPhone),
+            now,
+            "Uygulama içi devir özeti; 112/acil servis sistemine gönderilmemiştir.");
+
+        var auditEvent = EmergencyIncidentEvent.Create(
+            id,
+            EmergencyIncidentEventType.InAppEmergencyHandoffShared,
+            operatorId,
+            EmergencyActorRole.Operator,
+            "Assigned operator explicitly confirmed sharing a minimal emergency handoff with authenticated in-app incident participants.");
+        db.EmergencyIncidentEvents.Add(auditEvent);
+        await db.SaveChangesAsync(ct);
+
+        await emergencyHub.Clients.Group(EmergencyGroupName(id))
+            .SendAsync("InAppEmergencyHandoffShared", handoff, ct);
+        return Accepted(handoff);
+    }
+
     /// <summary>Son 1-90 gün için çağrı sayısı, eskalasyon ve ortalama yanıt, sevk, varış sürelerini toplu raporlar.</summary>
     [HttpGet("operations/metrics")]
     [Authorize(Policy = "Doctor")]
@@ -422,6 +495,23 @@ public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<E
     public sealed record ResponseRecommendationResponse(Guid IncidentId, DateTime GeneratedAt, string EstimateDisclaimer, ResponseCandidate? Recommended, List<ResponseCandidate> Candidates);
     public sealed record IncidentAcknowledgementResponse(Guid IncidentId, EmergencyIncidentEventType Type, DateTime AcknowledgedAt);
     public sealed record UpdatePatientEmergencyProfileRequest(string? Allergies, string? Medications, string? Conditions, string? EmergencyContactName, string? EmergencyContactPhone, bool SharingEnabled);
+    public sealed record ShareEmergencyHandoffRequest(bool Confirmed);
+    public sealed record EmergencyHandoffLocationResponse(
+        double Latitude,
+        double Longitude,
+        double? AccuracyMeters,
+        DateTime CapturedAtUtc);
+    public sealed record InAppEmergencyHandoffResponse(
+        Guid IncidentId,
+        Guid PatientId,
+        string PatientFirstName,
+        string PatientLastName,
+        EmergencyIncidentStatus Status,
+        EmergencyHandoffLocationResponse? LatestPatientLocation,
+        string? LocationFreshnessNotice,
+        EmergencyPatientProfileResponse PatientProfile,
+        DateTime SharedAtUtc,
+        string DeliveryScope);
     public sealed record EmergencyPatientProfileResponse(string FirstName, string LastName, string? Allergies, string? Medications, string? Conditions, string? EmergencyContactName, string? EmergencyContactPhone);
     public sealed record EscalateIncidentRequest(string Reason);
     public sealed record IncidentEscalationResponse(Guid IncidentId, string Reason, DateTime EscalatedAt);

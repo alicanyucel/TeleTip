@@ -54,6 +54,25 @@ public sealed class GenerateAiAnalysisCommandHandlerTests
             analysis.Type == AnalysisType.SymptomTimeline && analysis.RiskScore == null), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(AnalysisType.SpecialtyRoutingSuggestion)]
+    [InlineData(AnalysisType.CulturalSymptomInterpretation)]
+    public async Task Handle_PatientPhraseAnalysis_DoesNotLoadHealthMeasurements(AnalysisType type)
+    {
+        var patientId = Guid.NewGuid();
+        _engine.AnalyzeAsync(type, Arg.Is<IReadOnlyCollection<HealthMeasurement>>(items => items.Count == 0), "{}", Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new AiAnalysisDraft("Cautious navigation aid.", null)));
+        var handler = new GenerateAiAnalysisCommandHandler(_repository, _engine);
+
+        var result = await handler.Handle(
+            new GenerateAiAnalysisCommand(patientId, null, type, "{}"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _repository.DidNotReceive().GetRecentHealthMeasurementsAsync(
+            patientId, 100, Arg.Any<CancellationToken>());
+        await _repository.Received(1).AddAsync(Arg.Is<AiAnalysis>(analysis => analysis.Type == type), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Handle_RiskDetection_PersistsAsDoctorReviewAnalysis()
     {

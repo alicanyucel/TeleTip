@@ -70,6 +70,9 @@ namespace MyProject.Domain.Entities
         SymptomTimeline,
         VisitQuestionPreparation,
         TeamMeetingSummary,
-        DicomMetadataReview
+        DicomMetadataReview,
+        SoapPreConsultationSummary,
+        SpecialtyRoutingSuggestion,
+        CulturalSymptomInterpretation
     }
 }
