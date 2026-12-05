@@ -259,6 +259,8 @@ Cihaz kayıtları `/api/telecare/devices` üzerinden oluşturulur. IoT uçları 
 |---|---|---|
 | GET | `/api/iot/devices` | Kullanıcının erişebildiği IoT cihazlarını listeler. |
 | GET | `/api/iot/devices/{id}` | Yetkili kullanıcının cihaz ayrıntılarını döndürür. |
+| PUT | `/api/iot/devices/{id}` | Yetkili doktor/hasta cihaz adını, seri numarasını veya türünü günceller. |
+| DELETE | `/api/iot/devices/{id}` | Cihazı devre dışı bırakır ve geri alınabilir biçimde siler. |
 | GET | `/api/iot/devices/{deviceId}/measurements?page=1&pageSize=50` | Cihaza ait ölçümleri yeniden eskiye sayfalı listeler (`pageSize` en çok 100). |
 | GET | `/api/iot/devices/{deviceId}/measurements/{measurementId}` | Cihazın tek ölçümünü döndürür. |
 | POST | `/api/iot/devices/{deviceId}/measurements` | Aktif ve yetkili cihaza ait ölçümü kaydeder. |
@@ -407,6 +409,8 @@ Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta
 | POST | `/api/dicom/upload` | DICOM dosyası yükler, başlık bilgilerini çıkarır ve kaydeder. |
 | GET | `/api/dicom` | Kullanıcının erişebildiği DICOM çalışmalarını listeler. |
 | GET | `/api/dicom/{id}` | DICOM metadata ve yetkili dosya bilgilerini döndürür. |
+| PUT | `/api/dicom/{id}` | `ClinicalNotes` alanını günceller; kaynak DICOM dosyası ve metadata değişmez. |
+| DELETE | `/api/dicom/{id}` | Çalışma kaydını geri alınabilir biçimde siler; radyoloji siparişine bağlı çalışma silinemez, dosya saklama alanında korunur. |
 | GET | `/api/dicom/{id}/download` | Yetkili kullanıcının DICOM dosyasını indirir. |
 | POST | `/api/dicom/{id}/analyze` | DICOM metadata bilgisini tanı koymayan AI analizine gönderir. |
 
@@ -419,12 +423,16 @@ Teleradyoloji akışı DICOM çalışmasını radyoloji siparişi, radyolog atam
 | GET | `/api/radiology/orders` | Hastanın veya doktorun/radyologun erişebildiği siparişleri listeler. |
 | GET | `/api/radiology/worklist` | Radyolog iş listesini bekleyen/atanan kritik öncelik sırasıyla döndürür. (Doctor) |
 | POST | `/api/radiology/orders` | Yetkili doktorun DICOM çalışmasıyla radyoloji siparişi oluşturmasını sağlar. (Doctor) |
+| PUT | `/api/radiology/orders/{id}` | Siparişi yalnızca oluşturan doktor günceller; yalnızca istenen/atanmış durumdayken. (Doctor) |
+| DELETE | `/api/radiology/orders/{id}` | Siparişi iptal eder, denetim izi için silmez; raporu olan sipariş iptal edilemez. (Doctor) |
 | GET | `/api/radiology/orders/{id}` | Yetkili kullanıcıya sipariş ayrıntısını döndürür. |
 | POST | `/api/radiology/orders/{id}/assign` | İstenen doktorun siparişi radyoloğa atamasını sağlar. (Doctor) |
 | POST | `/api/radiology/orders/{id}/start` | Atanan radyologun değerlendirmeyi başlatmasını sağlar. (Doctor) |
 | POST | `/api/radiology/orders/{id}/complete` | Final veya ön raporu bulunan siparişi tamamlar. (Doctor) |
 | GET | `/api/radiology/reports` | Hasta veya ilgili doktor/radyolog için raporları listeler. |
 | POST | `/api/radiology/reports` | Atanan radyologun DICOM rapor taslağı oluşturmasını sağlar. (Doctor) |
+| PUT | `/api/radiology/reports/{id}` | Radyolog taslak/ön raporu günceller; final rapor için amend endpoint'i kullanılır. (Doctor) |
+| DELETE | `/api/radiology/reports/{id}` | Yalnızca imzalanmamış taslağı geri alınabilir biçimde siler. (Doctor) |
 | GET | `/api/radiology/reports/{id}` | Yetkili kullanıcıya radyoloji raporunu döndürür. |
 | POST | `/api/radiology/reports/{id}/preliminary` | Taslağı ön rapor durumuna geçirir. (Doctor) |
 | POST | `/api/radiology/reports/{id}/sign` | Radyoloji raporunu final imzalı rapora dönüştürür; kritik raporda bildirim kaydı açar. (Doctor) |

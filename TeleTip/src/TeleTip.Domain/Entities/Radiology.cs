@@ -41,6 +41,25 @@ public sealed class RadiologyOrder : Entity
         });
     }
 
+    public Result UpdateDetails(Guid? dicomStudyId, string requestedExam, string clinicalIndication, RadiologyPriority priority)
+    {
+        if (Status is not (RadiologyOrderStatus.Requested or RadiologyOrderStatus.Assigned))
+            return Result.Failure(Error.Validation(nameof(Status), "Only a requested or assigned order can be edited."));
+        if (string.IsNullOrWhiteSpace(requestedExam) || requestedExam.Trim().Length > 300)
+            return Result.Failure(Error.Validation(nameof(RequestedExam), "Requested exam is required and cannot exceed 300 characters."));
+        if (string.IsNullOrWhiteSpace(clinicalIndication) || clinicalIndication.Trim().Length > 4000)
+            return Result.Failure(Error.Validation(nameof(ClinicalIndication), "Clinical indication is required and cannot exceed 4,000 characters."));
+        if (!Enum.IsDefined(priority))
+            return Result.Failure(Error.Validation(nameof(Priority), "Radiology priority is invalid."));
+
+        DicomStudyId = dicomStudyId;
+        RequestedExam = requestedExam.Trim();
+        ClinicalIndication = clinicalIndication.Trim();
+        Priority = priority;
+        MarkUpdated();
+        return Result.Success();
+    }
+
     public Result Assign(Guid radiologistId)
     {
         if (radiologistId == Guid.Empty)
@@ -54,11 +73,32 @@ public sealed class RadiologyOrder : Entity
         return Result.Success();
     }
 
-    public void Start() { Status = RadiologyOrderStatus.InProgress; MarkUpdated(); }
+    public Result Start()
+    {
+        if (Status != RadiologyOrderStatus.Assigned)
+            return Result.Failure(Error.Validation(nameof(Status), "Only an assigned order can be started."));
+        Status = RadiologyOrderStatus.InProgress;
+        MarkUpdated();
+        return Result.Success();
+    }
 
-    public void Complete() { Status = RadiologyOrderStatus.Completed; MarkUpdated(); }
+    public Result Complete()
+    {
+        if (Status != RadiologyOrderStatus.InProgress)
+            return Result.Failure(Error.Validation(nameof(Status), "Only an in-progress order can be completed."));
+        Status = RadiologyOrderStatus.Completed;
+        MarkUpdated();
+        return Result.Success();
+    }
 
-    public void Cancel() { Status = RadiologyOrderStatus.Cancelled; MarkUpdated(); }
+    public Result Cancel()
+    {
+        if (Status is RadiologyOrderStatus.Completed or RadiologyOrderStatus.Cancelled)
+            return Result.Failure(Error.Validation(nameof(Status), "A completed or cancelled order cannot be cancelled."));
+        Status = RadiologyOrderStatus.Cancelled;
+        MarkUpdated();
+        return Result.Success();
+    }
 }
 
 public sealed class RadiologyReport : Entity
@@ -100,6 +140,23 @@ public sealed class RadiologyReport : Entity
             IsCriticalResult = isCriticalResult,
             Status = RadiologyReportStatus.Draft
         });
+    }
+
+    public Result UpdateDraft(string findings, string impression, string? recommendation, bool isCriticalResult)
+    {
+        if (Status is not (RadiologyReportStatus.Draft or RadiologyReportStatus.Preliminary))
+            return Result.Failure(Error.Validation(nameof(Status), "Only a draft or preliminary report can be edited. Use the amend endpoint for a final report."));
+        if (string.IsNullOrWhiteSpace(findings) || findings.Trim().Length > 10000)
+            return Result.Failure(Error.Validation(nameof(Findings), "Findings are required and cannot exceed 10,000 characters."));
+        if (string.IsNullOrWhiteSpace(impression) || impression.Trim().Length > 4000)
+            return Result.Failure(Error.Validation(nameof(Impression), "Impression is required and cannot exceed 4,000 characters."));
+
+        Findings = findings.Trim();
+        Impression = impression.Trim();
+        Recommendation = string.IsNullOrWhiteSpace(recommendation) ? null : recommendation.Trim();
+        IsCriticalResult = isCriticalResult;
+        MarkUpdated();
+        return Result.Success();
     }
 
     public Result Submit()

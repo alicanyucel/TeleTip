@@ -49,6 +49,32 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
         return Ok(device);
     }
 
+    /// <summary>Yetkili doktor veya hastanın cihaz bilgilerini günceller.</summary>
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateDevice(Guid id, [FromBody] UpdateIoTDeviceRequest request, CancellationToken ct)
+    {
+        var device = await GetTrackedAuthorizedDeviceAsync(id, ct);
+        if (device is null) return NotFound();
+        if (!device.IsActive) return Conflict("Inactive devices cannot be updated.");
+
+        var result = device.UpdateDetails(request.Name, request.SerialNumber, request.Type);
+        if (result.IsFailure) return BadRequest(result.Error);
+        await db.SaveChangesAsync(ct);
+        return Ok(device);
+    }
+
+    /// <summary>Cihazı devre dışı bırakıp geri alınabilir biçimde siler.</summary>
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteDevice(Guid id, CancellationToken ct)
+    {
+        var device = await GetTrackedAuthorizedDeviceAsync(id, ct);
+        if (device is null) return NotFound();
+        device.Deactivate();
+        device.SoftDelete();
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     /// <summary>Yetkili hastanın cihazına ait ölçümleri, en yeniden eskiye sayfalı olarak listeler.</summary>
     [HttpGet("{deviceId:guid}/measurements")]
     public async Task<IActionResult> GetMeasurements(
@@ -135,6 +161,23 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
 
         return device;
     }
+
+    private async Task<IoTDevice?> GetTrackedAuthorizedDeviceAsync(Guid deviceId, CancellationToken ct)
+    {
+        var device = await db.IoTDevices.FirstOrDefaultAsync(item => item.Id == deviceId, ct);
+        if (device is null || !ConsultationAccess.TryGetIdentity(User, out var identity) ||
+            !await ConsultationAccess.CanAccessPatientAsync(db, device.PatientId, identity, ct))
+        {
+            return null;
+        }
+
+        return device;
+    }
+
+    public sealed record UpdateIoTDeviceRequest(
+        [property: Required, StringLength(150, MinimumLength = 1)] string Name,
+        [property: Required, StringLength(150, MinimumLength = 1)] string SerialNumber,
+        MyProject.Domain.Entities.DeviceType Type);
 
     public sealed record IoTMeasurementRequest(
         MeasurementType Type,

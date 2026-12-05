@@ -313,6 +313,7 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(item => item.Modality).HasMaxLength(30);
                 entity.Property(item => item.Status).HasMaxLength(20).IsRequired();
                 entity.Property(item => item.MetadataJson).HasMaxLength(10000);
+                entity.Property(item => item.ClinicalNotes).HasMaxLength(4000);
                 entity.HasIndex(item => new { item.PatientId, item.CreatedAt });
                 entity.HasIndex(item => item.SopInstanceUid).IsUnique().HasFilter("[SopInstanceUid] IS NOT NULL");
             });

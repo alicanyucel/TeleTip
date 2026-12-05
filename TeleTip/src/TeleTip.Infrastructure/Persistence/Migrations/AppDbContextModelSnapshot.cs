@@ -617,6 +617,10 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AiAnalysisId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ClinicalNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 

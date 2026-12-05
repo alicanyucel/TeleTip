@@ -72,6 +72,45 @@ public sealed class RadiologyController(AppDbContext db) : ControllerBase
         return CreatedAtAction(nameof(GetOrder), new { id = result.Value.Id }, result.Value);
     }
 
+    /// <summary>Sipariş bilgilerini yalnızca siparişi oluşturan doktor günceller.</summary>
+    [HttpPut("orders/{id:guid}")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> UpdateOrder(Guid id, UpdateRadiologyOrderRequest request, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+            return Forbid();
+        var order = await db.RadiologyOrders.FirstOrDefaultAsync(item => item.Id == id && item.OrderingDoctorId == identity.UserId, ct);
+        if (order is null) return NotFound();
+
+        if (request.DicomStudyId.HasValue && !await db.DicomStudies.AsNoTracking()
+                .AnyAsync(item => item.Id == request.DicomStudyId && item.PatientId == order.PatientId, ct))
+            return BadRequest("The DICOM study does not belong to the order's patient.");
+
+        var result = order.UpdateDetails(request.DicomStudyId, request.RequestedExam,
+            request.ClinicalIndication, request.Priority);
+        if (result.IsFailure) return Conflict(result.Error.Description);
+        await db.SaveChangesAsync(ct);
+        return Ok(order);
+    }
+
+    /// <summary>Siparişi iptal eder; klinik denetim izi için kayıt fiziksel olarak silinmez.</summary>
+    [HttpDelete("orders/{id:guid}")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> CancelOrder(Guid id, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+            return Forbid();
+        var order = await db.RadiologyOrders.FirstOrDefaultAsync(item => item.Id == id && item.OrderingDoctorId == identity.UserId, ct);
+        if (order is null) return NotFound();
+        if (await db.RadiologyReports.AnyAsync(item => item.RadiologyOrderId == id, ct))
+            return Conflict("An order with an existing report cannot be cancelled or deleted.");
+
+        var result = order.Cancel();
+        if (result.IsFailure) return Conflict(result.Error.Description);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     /// <summary>Yetkili hasta, isteyen doktor veya atanmış radyologun sipariş ayrıntısını döndürür.</summary>
     [HttpGet("orders/{id:guid}")]
     public async Task<IActionResult> GetOrder(Guid id, CancellationToken ct)
@@ -105,7 +144,8 @@ public sealed class RadiologyController(AppDbContext db) : ControllerBase
         if (!ConsultationAccess.TryGetIdentity(User, out var identity)) return Forbid();
         var order = await db.RadiologyOrders.FirstOrDefaultAsync(item => item.Id == id && item.AssignedRadiologistId == identity.UserId, ct);
         if (order is null) return NotFound();
-        order.Start();
+        var result = order.Start();
+        if (result.IsFailure) return Conflict(result.Error.Description);
         await db.SaveChangesAsync(ct);
         return Ok(order);
     }
@@ -120,7 +160,8 @@ public sealed class RadiologyController(AppDbContext db) : ControllerBase
         if (order is null) return NotFound();
         if (!await db.RadiologyReports.AnyAsync(item => item.RadiologyOrderId == id && item.Status != RadiologyReportStatus.Draft, ct))
             return Conflict("Final veya preliminary radyoloji raporu olmadan sipariş tamamlanamaz.");
-        order.Complete();
+        var result = order.Complete();
+        if (result.IsFailure) return Conflict(result.Error.Description);
         await db.SaveChangesAsync(ct);
         return Ok(order);
     }
@@ -154,6 +195,34 @@ public sealed class RadiologyController(AppDbContext db) : ControllerBase
         db.RadiologyReports.Add(result.Value);
         await db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(GetReport), new { id = result.Value.Id }, result.Value);
+    }
+
+    /// <summary>Radyolog kendi taslak veya ön raporunu günceller; final rapor için amend endpoint'i kullanılır.</summary>
+    [HttpPut("reports/{id:guid}")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> UpdateReport(Guid id, UpdateRadiologyReportRequest request, CancellationToken ct)
+    {
+        var report = await GetOwnedReportAsync(id, ct);
+        if (report is null) return NotFound();
+        var result = report.UpdateDraft(request.Findings, request.Impression, request.Recommendation, request.IsCriticalResult);
+        if (result.IsFailure) return Conflict(result.Error.Description);
+        await db.SaveChangesAsync(ct);
+        return Ok(report);
+    }
+
+    /// <summary>Yalnızca imzalanmamış taslak raporu siler; imzalı ve ön raporlar klinik kayıt olarak korunur.</summary>
+    [HttpDelete("reports/{id:guid}")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> DeleteReport(Guid id, CancellationToken ct)
+    {
+        var report = await GetOwnedReportAsync(id, ct);
+        if (report is null) return NotFound();
+        if (report.Status != RadiologyReportStatus.Draft)
+            return Conflict("Only an unsigned draft report can be deleted. Use the amend workflow for a final report.");
+
+        report.SoftDelete();
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     /// <summary>Yetkili kullanıcıya radyoloji raporunun ayrıntısını döndürür.</summary>
@@ -279,7 +348,11 @@ public sealed class RadiologyController(AppDbContext db) : ControllerBase
     public sealed record CreateRadiologyOrderRequest(Guid PatientId, Guid? DicomStudyId,
         string RequestedExam, string ClinicalIndication, RadiologyPriority Priority);
     public sealed record AssignRadiologyOrderRequest(Guid RadiologistId);
+    public sealed record UpdateRadiologyOrderRequest(Guid? DicomStudyId, string RequestedExam,
+        string ClinicalIndication, RadiologyPriority Priority);
     public sealed record CreateRadiologyReportRequest(Guid RadiologyOrderId, string Findings,
         string Impression, string? Recommendation, bool IsCriticalResult);
+    public sealed record UpdateRadiologyReportRequest(string Findings, string Impression,
+        string? Recommendation, bool IsCriticalResult);
     public sealed record AmendRadiologyReportRequest(string Findings, string Impression, string? Recommendation);
 }

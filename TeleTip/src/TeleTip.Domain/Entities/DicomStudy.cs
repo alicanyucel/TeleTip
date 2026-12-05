@@ -18,6 +18,7 @@ namespace MyProject.Domain.Entities
         public string? SeriesDescription { get; private set; }
         public string? StudyDescription { get; private set; }
         public string? MetadataJson { get; private set; }
+        public string? ClinicalNotes { get; private set; }
         public string Status { get; private set; } = "Uploaded";
         public Guid? AiAnalysisId { get; private set; }
 
@@ -71,6 +72,16 @@ namespace MyProject.Domain.Entities
             StudyDescription = Normalize(studyDescription);
             MetadataJson = metadataJson;
             MarkUpdated();
+        }
+
+        public Result UpdateClinicalNotes(string? clinicalNotes)
+        {
+            if (clinicalNotes?.Length > 4000)
+                return Result.Failure(Error.Validation(nameof(ClinicalNotes), "Clinical notes cannot exceed 4,000 characters."));
+
+            ClinicalNotes = string.IsNullOrWhiteSpace(clinicalNotes) ? null : clinicalNotes.Trim();
+            MarkUpdated();
+            return Result.Success();
         }
 
         public void MarkAiAnalyzed(Guid aiAnalysisId)

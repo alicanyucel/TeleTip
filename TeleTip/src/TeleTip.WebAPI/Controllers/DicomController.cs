@@ -115,6 +115,34 @@ public sealed class DicomController(
         return Ok(Map(access.Study!));
     }
 
+    /// <summary>DICOM kaydına doktor notu ekler veya günceller; kaynak DICOM metadata ve dosyası değişmez.</summary>
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> UpdateStudy(Guid id, UpdateDicomStudyRequest request, CancellationToken cancellationToken)
+    {
+        var study = await GetTrackedAccessibleStudyAsync(id, cancellationToken);
+        if (study is null) return NotFound();
+
+        var result = study.UpdateClinicalNotes(request.ClinicalNotes);
+        if (result.IsFailure) return BadRequest(result.Error);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(Map(study));
+    }
+
+    /// <summary>DICOM çalışma kaydını geri alınabilir biçimde siler; radyoloji siparişiyle ilişkili kayıtlar korunur.</summary>
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteStudy(Guid id, CancellationToken cancellationToken)
+    {
+        var study = await GetTrackedAccessibleStudyAsync(id, cancellationToken);
+        if (study is null) return NotFound();
+        if (await db.RadiologyOrders.AnyAsync(item => item.DicomStudyId == id, cancellationToken))
+            return Conflict("A DICOM study linked to a radiology order cannot be deleted.");
+
+        study.SoftDelete();
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>DICOM dosyasını yetkili kullanıcıya indirilmek üzere döndürür.</summary>
     [HttpGet("{id:guid}/download")]
     public async Task<IActionResult> Download(Guid id, CancellationToken cancellationToken)
@@ -175,6 +203,21 @@ public sealed class DicomController(
         return Ok(analysis);
     }
 
+    private async Task<DicomStudy?> GetTrackedAccessibleStudyAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity))
+            return null;
+
+        var study = await db.DicomStudies.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (study is null)
+            return null;
+
+        var canAccess = identity.Role == MyProject.WebAPI.Contracts.ConsultationParticipantRole.Patient
+            ? study.PatientId == identity.UserId
+            : await ConsultationAccess.CanAccessPatientAsync(db, study.PatientId, identity, cancellationToken);
+        return canAccess ? study : null;
+    }
+
     private async Task<(bool Success, DicomStudy? Study, ConsultationIdentity? Identity)> TryGetAccessibleStudyAsync(
         Guid id,
         CancellationToken cancellationToken)
@@ -196,9 +239,10 @@ public sealed class DicomController(
     private static DicomStudyResponse Map(DicomStudy study)
         => new(study.Id, study.PatientId, study.OriginalFileName, study.StudyInstanceUid,
             study.SeriesInstanceUid, study.SopInstanceUid, study.Modality, study.StudyDate,
-            study.SeriesDescription, study.StudyDescription, study.Status, study.AiAnalysisId, study.CreatedAt);
+            study.SeriesDescription, study.StudyDescription, study.ClinicalNotes, study.Status, study.AiAnalysisId, study.CreatedAt);
 
     public sealed record DicomUploadRequest(Guid PatientId, IFormFile? File);
+    public sealed record UpdateDicomStudyRequest(string? ClinicalNotes);
 
     public sealed record DicomStudyResponse(
         Guid Id,
@@ -211,6 +255,7 @@ public sealed class DicomController(
         string? StudyDate,
         string? SeriesDescription,
         string? StudyDescription,
+        string? ClinicalNotes,
         string Status,
         Guid? AiAnalysisId,
         DateTime CreatedAt);
