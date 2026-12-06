@@ -6,6 +6,7 @@ global using Microsoft.EntityFrameworkCore;
 
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -86,7 +87,17 @@ builder.Services.AddCors(options =>
 var jwtSecretKey = builder.Configuration["Jwt:SecretKey"];
 if (string.IsNullOrWhiteSpace(jwtSecretKey) || Encoding.UTF8.GetByteCount(jwtSecretKey) < 32)
     throw new InvalidOperationException("Configure Jwt:SecretKey with a strong secret of at least 32 UTF-8 bytes using a secret manager or environment variable.");
+if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Issuer"]) ||
+    string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Audience"]))
+    throw new InvalidOperationException("Configure Jwt:Issuer and Jwt:Audience.");
+if (string.IsNullOrWhiteSpace(builder.Configuration["Auth:TenantId"]))
+    throw new InvalidOperationException("Configure Auth:TenantId for account registration and login.");
+if (!int.TryParse(builder.Configuration["Jwt:AccessTokenMinutes"], out var tokenLifetimeMinutes))
+    tokenLifetimeMinutes = 60;
+if (tokenLifetimeMinutes is < 5 or > 1440)
+    throw new InvalidOperationException("Jwt:AccessTokenMinutes must be between 5 and 1440.");
 
+builder.Services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>
     {
@@ -128,7 +139,10 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("Doctor", policy => policy.RequireRole("Doctor"));
     options.AddPolicy("Patient", policy => policy.RequireRole("Patient"));
+    options.AddPolicy("Operator", policy => policy.RequireRole("Operator"));
+    options.AddPolicy("DoctorOrOperator", policy => policy.RequireRole("Doctor", "Operator"));
     options.AddPolicy("DoctorOrPatient", policy => policy.RequireRole("Doctor", "Patient"));
+    options.AddPolicy("EmergencyUser", policy => policy.RequireRole("Doctor", "Patient", "Operator"));
 });
 
 builder.Services.AddOptions<TurnServerOptions>()

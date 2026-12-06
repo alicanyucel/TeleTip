@@ -23,7 +23,8 @@ namespace MyProject.Domain.Entities
             string lastName,
             DateOnly dateOfBirth,
             string? phoneNumber = null,
-            string? email = null)
+            string? email = null,
+            Guid? id = null)
         {
             if (string.IsNullOrWhiteSpace(firstName))
                 return Result.Failure<Patient>(Error.Validation(nameof(FirstName), "First name cannot be empty."));
@@ -36,6 +37,7 @@ namespace MyProject.Domain.Entities
 
             return Result.Success(new Patient
             {
+                Id = id ?? Guid.NewGuid(),
                 FirstName = firstName.Trim(),
                 LastName = lastName.Trim(),
                 DateOfBirth = dateOfBirth,

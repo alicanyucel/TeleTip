@@ -214,9 +214,38 @@ Authorization: Bearer <JWT_TOKEN>
 
 Token olmadan korumalı endpoint’ler `401 Unauthorized` döndürür.
 
+### Kayıt ve giriş
+
+- `POST /api/auth/register`: `Patient`, `Doctor` veya `Operator` hesabı oluşturur ve JWT döndürür. Hasta kaydında `dateOfBirth`; doktor kaydında `specialization` ve `licenseNumber` gerekir. Parola en az 12 karakter olmalıdır.
+- `POST /api/auth/login`: E-posta/parolayı doğrular ve JWT döndürür.
+- `Doctor` ve `Operator` kayıtları sırasıyla `Auth:DoctorRegistrationKey` ve `Auth:OperatorRegistrationKey` ile doğrulanır. Bu davet anahtarlarını yalnızca yetkili kişilere güvenli kanaldan verin; hasta rolü açık kayda uygundur.
+- JWT’deki `sub`, oluşturulan kullanıcı ve hasta/doktor profilinin ortak GUID kimliğidir. Token ayrıca `role` ve tek `tenant_id` claim’i içerir.
+
+Örnek hasta kaydı:
+
+```json
+{
+  "firstName": "Ada",
+  "lastName": "Yilmaz",
+  "email": "ada@example.test",
+  "password": "en-az-12-karakterli-parola",
+  "role": "Patient",
+  "dateOfBirth": "1990-01-15"
+}
+```
+
+Örnek giriş:
+
+```json
+{
+  "email": "ada@example.test",
+  "password": "en-az-12-karakterli-parola"
+}
+```
+
 ### Postman koleksiyonu
 
-`TeleTip.postman_collection.json` dosyasını Postman’a import edin. Koleksiyon değişkenlerinde `baseUrl` değerini yerel API adresinizle, `token` değerini JWT’nizle güncelleyin. İsteklerdeki örnek GUID’leri, API’den aldığınız gerçek kayıt kimlikleriyle değiştirin. JWT, `sub`, `role` ve yetkili tenant’ı belirten tek bir `tenant_id` claim’i içermelidir. Hasta ve doktor endpoint’leri için uygun rol token’ını kullanın.
+`TeleTip.postman_collection.json` dosyasını Postman’a import edin. Önce Authentication klasöründen kayıt/giriş yapın; yanıttaki `accessToken` değerini `token` değişkenine kopyalayın. İsteklerdeki örnek GUID’leri, API’den aldığınız gerçek kayıt kimlikleriyle değiştirin. JWT, `sub`, `role` ve yetkili tenant’ı belirten tek bir `tenant_id` claim’i içerir. Hasta, doktor ve operatör işlemlerinde uygun rol token’ını kullanın.
 
 Doctor/Patient yetkilendirmesinde JWT aşağıdaki claim’leri içermelidir:
 
@@ -227,7 +256,7 @@ Doctor/Patient yetkilendirmesinde JWT aşağıdaki claim’leri içermelidir:
 }
 ```
 
-`role` değeri `Doctor` veya `Patient` olmalı; `sub` ilgili doktor/hasta kaydının GUID kimliğiyle eşleşmelidir. JWT üretimi uygulama dışında yapılıyorsa bu claim’leri token’a ekleyin. Görüşme ve chat erişimi ayrıca kullanıcının ilgili danışmadaki doktor veya hasta olarak atanmış olmasını gerektirir; istemciden gönderilen rol bilgisi kullanılmaz.
+`role` değeri `Doctor`, `Patient` veya acil sevk işlemleri için `Operator` olabilir; `sub` ilgili hesabın GUID kimliğiyle eşleşmelidir. Görüşme ve chat erişimi yalnızca `Doctor`/`Patient` rollerine açıktır ve kullanıcının ilgili danışmada katılımcı olmasını gerektirir; istemciden gönderilen rol bilgisi kullanılmaz.
 
 | İşlem | Doktor | Hasta |
 |---|---|---|
@@ -860,6 +889,9 @@ API artık varsayılan bir JWT anahtarı içermez. Yerel çalıştırmada proje 
 ```powershell
 dotnet user-secrets init --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
 dotnet user-secrets set "Jwt:SecretKey" "<en-az-32-byte-rastgele-gelistirme-anahtari>" --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
+dotnet user-secrets set "Auth:TenantId" "tenant-1" --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
+dotnet user-secrets set "Auth:DoctorRegistrationKey" "<guclu-doktor-davet-anahtari>" --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
+dotnet user-secrets set "Auth:OperatorRegistrationKey" "<guclu-operator-davet-anahtari>" --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
 ```
 
 Repository düzeyinde ele alınan yüksek riskli bulgular:

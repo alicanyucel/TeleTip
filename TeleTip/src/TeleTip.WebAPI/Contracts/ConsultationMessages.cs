@@ -3,7 +3,8 @@ namespace MyProject.WebAPI.Contracts
     public enum ConsultationParticipantRole
     {
         Doctor,
-        Patient
+        Patient,
+        Operator
     }
 
     public sealed record JoinConsultationRequest(Guid ConsultationId);

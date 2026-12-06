@@ -21,7 +21,7 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
             .FirstOrDefaultAsync(item => item.Id == incidentId, Context.ConnectionAborted);
         if (incident is null ||
             (identity.Role == ApiParticipantRole.Patient && incident.PatientId != identity.UserId) ||
-            (identity.Role == ApiParticipantRole.Doctor && incident.OperatorId != identity.UserId))
+            (identity.Role is ApiParticipantRole.Doctor or ApiParticipantRole.Operator && incident.OperatorId != identity.UserId))
             throw new HubException("Emergency incident was not found or access is denied.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, EmergencyGroupName(incidentId), Context.ConnectionAborted);
@@ -38,7 +38,8 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
 
     public async Task JoinOperatorQueue()
     {
-        if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+        if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||
+            identity.Role is not (ApiParticipantRole.Doctor or ApiParticipantRole.Operator))
             throw new HubException("Only authorized operators can join the emergency queue.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, "emergency-operators", Context.ConnectionAborted);
@@ -46,7 +47,8 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
 
     public async Task JoinAssignedAmbulance(Guid incidentId)
     {
-        if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+        if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||
+            identity.Role is not (ApiParticipantRole.Doctor or ApiParticipantRole.Operator))
             throw new HubException("Only authorized operators can join ambulance updates.");
 
         var incident = await db.EmergencyIncidents.AsNoTracking()
@@ -94,7 +96,8 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
 
     public async Task UpdateAmbulanceLocation(Guid incidentId, Guid ambulanceId, double latitude, double longitude)
     {
-        if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+        if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||
+            identity.Role is not (ApiParticipantRole.Doctor or ApiParticipantRole.Operator))
             throw new HubException("Only an authorized operator can update ambulance location.");
 
         var incident = await db.EmergencyIncidents.FirstOrDefaultAsync(item => item.Id == incidentId, Context.ConnectionAborted);
@@ -135,7 +138,8 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
 
     public async Task JoinAmbulanceTracking()
     {
-        if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+        if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||
+            identity.Role is not (ApiParticipantRole.Doctor or ApiParticipantRole.Operator))
             throw new HubException("Only authorized operators can track all ambulances.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, "emergency-ambulances", Context.ConnectionAborted);

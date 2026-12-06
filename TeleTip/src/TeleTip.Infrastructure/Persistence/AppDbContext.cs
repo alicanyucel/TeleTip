@@ -12,6 +12,7 @@ namespace MyProject.Infrastructure.Persistence
         ITenantService tenantService) : DbContext(options), IUnitOfWork
     {
         public DbSet<Product> Products => Set<Product>();
+        public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
         public DbSet<Patient> Patients => Set<Patient>();
         public DbSet<Doctor> Doctors => Set<Doctor>();
         public DbSet<TelemedicineConsultation> TelemedicineConsultations => Set<TelemedicineConsultation>();
@@ -48,6 +49,7 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
             modelBuilder.Entity<Product>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<UserAccount>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<Patient>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<Doctor>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<TelemedicineConsultation>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
@@ -84,6 +86,21 @@ namespace MyProject.Infrastructure.Persistence
 
         private static void ConfigureTeleCareEntities(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<UserAccount>(entity =>
+            {
+                entity.ToTable("UserAccounts");
+                entity.Property(item => item.Email).HasMaxLength(320).IsRequired();
+                entity.Property(item => item.NormalizedEmail).HasMaxLength(320).IsRequired();
+                entity.Property(item => item.FirstName).HasMaxLength(100).IsRequired();
+                entity.Property(item => item.LastName).HasMaxLength(100).IsRequired();
+                entity.Property(item => item.Role).HasMaxLength(20).IsRequired();
+                entity.Property(item => item.PasswordHash).HasMaxLength(512).IsRequired();
+                entity.Property(item => item.TenantId).HasMaxLength(100).IsRequired();
+                entity.HasIndex(item => new { item.TenantId, item.NormalizedEmail })
+                    .IsUnique()
+                    .HasFilter("[IsDeleted] = 0");
+            });
+
             modelBuilder.Entity<Patient>(entity =>
             {
                 entity.ToTable("Patients");

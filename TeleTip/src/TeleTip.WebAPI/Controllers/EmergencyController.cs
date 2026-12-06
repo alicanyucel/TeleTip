@@ -14,7 +14,7 @@ using ApiParticipantRole = MyProject.WebAPI.Contracts.ConsultationParticipantRol
 namespace MyProject.WebAPI.Controllers;
 
 [ApiController]
-[Authorize(Policy = "DoctorOrPatient")]
+[Authorize(Policy = "EmergencyUser")]
 [Route("api/emergency")]
 public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHub> emergencyHub) : ControllerBase
 {
@@ -46,7 +46,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Operatörlerin üstlenebileceği henüz atanmamış acil çağrıları listeler.</summary>
     [HttpGet("incidents/open")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> GetOpenIncidents(CancellationToken ct)
     {
         var incidents = await db.EmergencyIncidents.AsNoTracking()
@@ -58,7 +58,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Canlı haritayı başlatmak için filo, açık çağrılar ve operatöre atanmış görevlerin anlık özetini döndürür.</summary>
     [HttpGet("tracking/live")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> GetLiveTrackingSnapshot(CancellationToken ct)
     {
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
@@ -86,7 +86,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Giriş yapan operatörün tamamlanmamış acil çağrılarını listeler.</summary>
     [HttpGet("incidents/mine")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> GetMyIncidents(CancellationToken ct)
     {
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
@@ -102,7 +102,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Operatörün bekleyen acil çağrıyı üstlenmesini sağlar ve atamayı olay geçmişine yazar.</summary>
     [HttpPost("incidents/{id:guid}/claim")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> ClaimIncident(Guid id, CancellationToken ct)
     {
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
@@ -143,7 +143,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Çağrıya güncel GPS konumu olan en yakın müsait ambulansı atar ve görev bilgilerini canlı iletir.</summary>
     [HttpPost("incidents/{id:guid}/dispatch")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> DispatchNearestAmbulance(Guid id, CancellationToken ct)
     {
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
@@ -213,7 +213,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         var incident = await db.EmergencyIncidents.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
         if (incident is null ||
             (identity.Role == ApiParticipantRole.Patient && incident.PatientId != identity.UserId) ||
-            (identity.Role == ApiParticipantRole.Doctor && incident.OperatorId != identity.UserId))
+            (identity.Role is ApiParticipantRole.Doctor or ApiParticipantRole.Operator && incident.OperatorId != identity.UserId))
             return NotFound();
 
         return Ok(MapIncident(incident));
@@ -276,7 +276,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         if (identity.Role == ApiParticipantRole.Patient &&
             (incident.PatientId != identity.UserId || request.Status != EmergencyIncidentStatus.Cancelled))
             return Forbid();
-        if (identity.Role == ApiParticipantRole.Doctor && incident.OperatorId != identity.UserId)
+        if (identity.Role is ApiParticipantRole.Doctor or ApiParticipantRole.Operator && incident.OperatorId != identity.UserId)
             return Forbid();
 
         var previousStatus = incident.Status;
@@ -333,7 +333,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         var incident = await db.EmergencyIncidents.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
         if (incident is null ||
             (identity.Role == ApiParticipantRole.Patient && incident.PatientId != identity.UserId) ||
-            (identity.Role == ApiParticipantRole.Doctor && incident.OperatorId != identity.UserId))
+            (identity.Role is ApiParticipantRole.Doctor or ApiParticipantRole.Operator && incident.OperatorId != identity.UserId))
             return NotFound();
 
         var locations = await db.EmergencyLocationSnapshots
@@ -356,7 +356,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         var incident = await db.EmergencyIncidents.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
         if (incident is null ||
             (identity.Role == ApiParticipantRole.Patient && incident.PatientId != identity.UserId) ||
-            (identity.Role == ApiParticipantRole.Doctor && incident.OperatorId != identity.UserId))
+            (identity.Role is ApiParticipantRole.Doctor or ApiParticipantRole.Operator && incident.OperatorId != identity.UserId))
             return NotFound();
 
         var events = await db.EmergencyIncidentEvents.AsNoTracking()
@@ -369,7 +369,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Operatöre çevrimdışı olmayan ambulansları, yeteneklerini ve GPS güncellik bilgisini listeler.</summary>
     [HttpGet("ambulances")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> GetAmbulances(CancellationToken ct)
     {
         var ambulances = await db.Ambulances.AsNoTracking()
@@ -381,7 +381,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Operatör yetkisiyle yeni bir ambulans kaydı oluşturur.</summary>
     [HttpPost("ambulances")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> CreateAmbulance(CreateAmbulanceRequest request, CancellationToken ct)
     {
         var result = Ambulance.Create(request.Name, request.PlateNumber, request.Latitude, request.Longitude);
@@ -396,7 +396,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Ambulans cihazı için tek sefer gösterilen yeni GPS erişim anahtarı üretir; önceki anahtar geçersiz olur.</summary>
     [HttpPost("ambulances/{id:guid}/device-token")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> RotateAmbulanceDeviceToken(Guid id, CancellationToken ct)
     {
         var ambulance = await db.Ambulances.FirstOrDefaultAsync(item => item.Id == id, ct);
@@ -483,7 +483,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Operatörün ambulans konumunu manuel olarak güncellemesini ve aktif çağrıya kaydetmesini sağlar.</summary>
     [HttpPut("ambulances/{id:guid}/location")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> UpdateAmbulanceLocation(Guid id, UpdateEmergencyLocationRequest request, CancellationToken ct)
     {
         var ambulance = await db.Ambulances.FirstOrDefaultAsync(item => item.Id == id, ct);
@@ -548,7 +548,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
     /// <summary>Ambulansın müsait veya çevrimdışı durumunu değiştirir; aktif göreve atanmış ambulans değiştirilemez.</summary>
     [HttpPut("ambulances/{id:guid}/status")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> UpdateAmbulanceStatus(Guid id, UpdateAmbulanceStatusRequest request, CancellationToken ct)
     {
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))

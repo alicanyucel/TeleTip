@@ -19,7 +19,8 @@ namespace MyProject.Domain.Entities
             string specialization,
             string licenseNumber,
             string? phoneNumber = null,
-            string? email = null)
+            string? email = null,
+            Guid? id = null)
         {
             if (string.IsNullOrWhiteSpace(firstName))
                 return Result.Failure<Doctor>(Error.Validation(nameof(FirstName), "First name cannot be empty."));
@@ -35,6 +36,7 @@ namespace MyProject.Domain.Entities
 
             return Result.Success(new Doctor
             {
+                Id = id ?? Guid.NewGuid(),
                 FirstName = firstName.Trim(),
                 LastName = lastName.Trim(),
                 Specialization = specialization.Trim(),

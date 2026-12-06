@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "52e49bc6-8ca6-45f1-a510-733cbdb4615e",
     "name": "TeleTip API",
-    "description": "TeleTip Web API local collection. Set baseUrl and token before use. The JWT must include sub, role (Doctor or Patient), and exactly one authorized tenant_id claim. Requests requiring doctor/patient roles use the matching token. IDs are collection variables; replace them with IDs returned by your API.",
+    "description": "TeleTip Web API local collection. Register or log in in Authentication first, then set the returned accessToken as token. Tokens include sub, role (Doctor, Patient, or Operator), and exactly one authorized tenant_id claim. Operator registration requires the configured invite key.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -22,9 +22,20 @@
     { "key": "ambulanceId", "value": "00000000-0000-0000-0000-000000000006", "type": "string" },
     { "key": "careConferenceId", "value": "00000000-0000-0000-0000-000000000007", "type": "string" },
     { "key": "actionItemId", "value": "00000000-0000-0000-0000-000000000008", "type": "string" },
-    { "key": "ambulanceToken", "value": "", "type": "string" }
+    { "key": "ambulanceToken", "value": "", "type": "string" },
+    { "key": "doctorRegistrationKey", "value": "", "type": "string" },
+    { "key": "operatorRegistrationKey", "value": "", "type": "string" }
   ],
   "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        { "name": "Register patient", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Ada\",\n  \"lastName\": \"Yilmaz\",\n  \"email\": \"ada@example.test\",\n  \"password\": \"change-this-12-char-password\",\n  \"role\": \"Patient\",\n  \"dateOfBirth\": \"1990-01-15\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/register" } },
+        { "name": "Register doctor (invite key required)", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Ada\",\n  \"lastName\": \"Yilmaz\",\n  \"email\": \"doctor@example.test\",\n  \"password\": \"change-this-12-char-password\",\n  \"role\": \"Doctor\",\n  \"specialization\": \"Cardiology\",\n  \"licenseNumber\": \"LICENSE-REPLACE-ME\",\n  \"doctorRegistrationKey\": \"{{doctorRegistrationKey}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/register" } },
+        { "name": "Register operator (invite key required)", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Ops\",\n  \"lastName\": \"User\",\n  \"email\": \"operator@example.test\",\n  \"password\": \"change-this-12-char-password\",\n  \"role\": \"Operator\",\n  \"operatorRegistrationKey\": \"{{operatorRegistrationKey}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/register" } },
+        { "name": "Login", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"ada@example.test\",\n  \"password\": \"change-this-12-char-password\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/login" } }
+      ]
+    },
     {
       "name": "Dashboard & Products",
       "item": [
