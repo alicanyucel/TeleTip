@@ -13,7 +13,7 @@ using MyProject.Infrastructure.Persistence;
 namespace MyProject.WebAPI.Controllers;
 
 /// <summary>
-/// Felhasználói regisztrációt és bejelentkezést kezelő végpontokat biztosít.
+/// Kullanıcı kaydı ve giriş işlemlerini sağlayan uç noktaları içerir.
 /// </summary>
 [ApiController]
 [Route("api/auth")]
@@ -26,8 +26,8 @@ public sealed class AuthController(
     private static readonly string[] SupportedRoles = ["Patient", "Doctor", "Operator"];
 
     /// <summary>
-    /// Új felhasználói fiókot hoz létre, és siker esetén JWT hozzáférési tokent ad vissza.
-    /// Az orvos- és operátorfiókok létrehozásához regisztrációs kulcs szükséges.
+    /// Yeni bir kullanıcı hesabı oluşturur ve işlem başarılı olursa JWT erişim belirteci döndürür.
+    /// Doktor ve operatör hesaplarının oluşturulması için kayıt anahtarı gerekir.
     /// </summary>
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
@@ -112,7 +112,7 @@ public sealed class AuthController(
     }
 
     /// <summary>
-    /// Ellenőrzi a felhasználó hitelesítő adatait, majd JWT hozzáférési tokent ad vissza.
+    /// Kullanıcının giriş bilgilerini doğrular ve JWT erişim belirteci döndürür.
     /// </summary>
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
@@ -180,7 +180,7 @@ public sealed class AuthController(
     }
 
     /// <summary>
-    /// A felhasználói fiók létrehozásához szükséges adatokat tartalmazza.
+    /// Kullanıcı hesabı oluşturmak için gereken bilgileri içerir.
     /// </summary>
     public sealed class RegisterRequest
     {
@@ -218,7 +218,7 @@ public sealed class AuthController(
     }
 
     /// <summary>
-    /// A bejelentkezéshez szükséges e-mail-címet és jelszót tartalmazza.
+    /// Giriş için gereken e-posta adresini ve parolayı içerir.
     /// </summary>
     public sealed class LoginRequest
     {
@@ -230,7 +230,7 @@ public sealed class AuthController(
     }
 
     /// <summary>
-    /// A sikeres hitelesítés eredményét, a JWT-t és a felhasználói adatokat tartalmazza.
+    /// Başarılı kimlik doğrulama sonucunda verilen JWT'yi ve kullanıcı bilgilerini içerir.
     /// </summary>
     public sealed record AuthResponse(
         string AccessToken,
