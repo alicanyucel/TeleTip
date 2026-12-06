@@ -495,7 +495,11 @@ Kritik sonuç raporu finalleştiğinde kritik bildirim kaydı oluşturulur. Bu r
 | PUT | `/api/products/{id}` | Ürün adı, açıklaması, fiyatı ve stok miktarını günceller. (JWT) |
 | DELETE | `/api/products/{id}` | Ürünü geri alınabilir biçimde pasife alır. (JWT) |
 | GET | `/api/dashboard/summary` | Yetkili kullanıcının toplantı, takip görevi, randevu ve acil durum özetini döndürür. (DoctorOrPatient) |
-| POST | `/api/blockchain/health-records/{recordType}/{id}/notarize` | Sağlık kaydının SHA-256 hash’ini blockchain’e kaydeder. (Doctor) |
+| POST | `/api/blockchain/health-records/{recordType}/{id}` | Sağlık kaydının güncel SHA-256 özetini blockchain’e ekler. (Doctor) |
+| POST | `/api/blockchain/health-records/{recordType}/{id}/notarize` | Sağlık kaydının SHA-256 özetini blockchain’e ekler (geriye uyumlu adres). (Doctor) |
+| PUT | `/api/blockchain/health-records/{recordType}/{id}` | Kaydın yeni özetini blockchain’de yeni sürüm olarak ekler; geçmiş sürümler korunur. (Doctor) |
+| GET | `/api/blockchain/health-records/{recordType}/{id}` | Sağlık kaydının blockchain’deki güncel doğrulama durumunu getirir. (Doctor) |
+| DELETE | `/api/blockchain/health-records/{recordType}/{id}` | Zincir kaydını silmez; değiştirilemez iptal işareti ekler. (Doctor) |
 
 #### Sistem ve gerçek zamanlı bağlantılar
 
