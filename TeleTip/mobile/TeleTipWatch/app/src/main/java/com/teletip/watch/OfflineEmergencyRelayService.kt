@@ -27,12 +27,17 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelUuid
 import androidx.core.app.NotificationCompat
 import java.nio.charset.StandardCharsets
 import java.util.UUID
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 class OfflineEmergencyRelayService : Service() {
 	private val store by lazy { OfflineEmergencyRelayStore(applicationContext) }
@@ -43,6 +48,8 @@ class OfflineEmergencyRelayService : Service() {
 	private var writeCharacteristic: BluetoothGattCharacteristic? = null
 	private var readCharacteristic: BluetoothGattCharacteristic? = null
 	private var isScanning = false
+	private var uplinkApiUrl: String? = null
+	@Volatile private var uplinkActive = false
 
 	override fun onBind(intent: Intent?): IBinder? = null
 
@@ -53,6 +60,7 @@ class OfflineEmergencyRelayService : Service() {
 		}
 		if (intent?.action != ACTION_START) return START_NOT_STICKY
 
+		uplinkApiUrl = intent.getStringExtra(EXTRA_API_URL)?.trimEnd('/')
 		startForeground(NOTIFICATION_ID, createNotification("Bluetooth aktarımı hazırlanıyor"))
 		if (!hasBluetoothPermissions()) {
 			stopRelay("Bluetooth izinleri verilmedi.")
@@ -74,6 +82,7 @@ class OfflineEmergencyRelayService : Service() {
 		startGattServer(manager)
 		startAdvertising()
 		startScanning()
+		startUplinkLoop()
 		updateNotification("Şifreli paketler yakındaki TeleTip cihazlarına aktarılıyor")
 		return START_NOT_STICKY
 	}
@@ -309,6 +318,58 @@ class OfflineEmergencyRelayService : Service() {
 			checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 	}
 
+	private fun startUplinkLoop() {
+		if (uplinkActive) return
+		uplinkActive = true
+		Thread {
+			while (uplinkActive) {
+				tryUplinkPacket()
+				try {
+					Thread.sleep(10_000)
+				} catch (_: InterruptedException) {
+					break
+				}
+			}
+		}.start()
+	}
+
+	private fun tryUplinkPacket() {
+		val apiUrl = uplinkApiUrl ?: return
+		val connectivity = getSystemService(ConnectivityManager::class.java)
+		val network = connectivity.activeNetwork ?: return
+		val capabilities = connectivity.getNetworkCapabilities(network) ?: return
+		if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return
+
+		val json = store.nextForPeer() ?: return
+		val packet = try {
+			OfflineEmergencyRelayPacket.fromJson(json)
+		} catch (_: Exception) { return }
+		val ciphertextBase64 = packet.ciphertextBase64
+		val connection = (URL("$apiUrl/api/emergency/offline-relay/redeem").openConnection() as HttpURLConnection).apply {
+			requestMethod = "POST"
+			connectTimeout = 8_000
+			readTimeout = 8_000
+			doOutput = true
+			setRequestProperty("Content-Type", "application/json")
+			setRequestProperty("Cache-Control", "no-store")
+		}
+		try {
+			connection.outputStream.use { it.write(JSONObject().put("ciphertextBase64", ciphertextBase64).toString().toByteArray(StandardCharsets.UTF_8)) }
+			val status = connection.responseCode
+			if (status in 200..299) {
+				store.removePacket(packet.id)
+				updateNotification("Acil paket internet üzerinden güvenli API'ye ulaştırıldı")
+			} else if (status == HttpURLConnection.HTTP_NOT_FOUND || status == HttpURLConnection.HTTP_GONE) {
+				store.removePacket(packet.id)
+				updateNotification("Acil paket süresi dolmuş veya daha önce tüketilmiş")
+			}
+		} catch (_: Exception) {
+			updateNotification("İnternet bağlantısı bekleniyor; paket Bluetooth üzerinden taşınıyor")
+		} finally {
+			connection.disconnect()
+		}
+	}
+
 	private fun closeConnection(gatt: BluetoothGatt) {
 		if (connectedGatt === gatt) connectedGatt = null
 		try {
@@ -328,6 +389,7 @@ class OfflineEmergencyRelayService : Service() {
 		} catch (_: SecurityException) {
 			updateNotification("Bluetooth bağlantısını durdurmak için izin gerekli.")
 		}
+		uplinkActive = false
 		isScanning = false
 		connectedGatt?.let(::closeConnection)
 		connectedGatt = null
@@ -377,6 +439,7 @@ class OfflineEmergencyRelayService : Service() {
 		private val SERVICE_UUID: UUID = UUID.fromString("a9b3176e-2b89-4c6c-9b82-d87780ab77aa")
 		private val READ_CHARACTERISTIC_UUID: UUID = UUID.fromString("a9b3176f-2b89-4c6c-9b82-d87780ab77aa")
 		private val WRITE_CHARACTERISTIC_UUID: UUID = UUID.fromString("a9b31770-2b89-4c6c-9b82-d87780ab77aa")
+		const val EXTRA_API_URL = "apiUrl"
 		private const val CHANNEL_ID = "teletip-offline-emergency-relay"
 		private const val NOTIFICATION_ID = 1004
 		private const val STOP_REQUEST_CODE = 1005

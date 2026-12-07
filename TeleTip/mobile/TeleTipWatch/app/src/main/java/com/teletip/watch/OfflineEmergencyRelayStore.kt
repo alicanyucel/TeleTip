@@ -47,6 +47,19 @@ internal class OfflineEmergencyRelayStore(context: Context) {
 	}
 
 	@Synchronized
+	fun enqueueToken(token: String): Boolean {
+		if (token.length != 43 || token.any { it !in 'A'..'Z' && it !in 'a'..'z' && it !in '0'..'9' && it != '-' && it != '_' }) return false
+		val now = System.currentTimeMillis()
+		val packet = OfflineEmergencyRelayPacket(
+			UUID.randomUUID().toString(),
+			now + PACKET_TTL_MS,
+			MAX_HOPS,
+			android.util.Base64.encodeToString(token.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP),
+		)
+		return addIfNew(packet)
+	}
+
+	@Synchronized
 	fun enqueueCiphertext(ciphertextBase64: String): Boolean {
 		val decoded = try {
 			Base64.decode(ciphertextBase64, Base64.NO_WRAP)
@@ -80,6 +93,20 @@ internal class OfflineEmergencyRelayStore(context: Context) {
 	fun nextForPeer(): String? = readPackets()
 		.firstOrNull { isValid(it) && it.remainingHops > 0 }
 		?.toJson()
+
+	@Synchronized
+	fun removePacket(packetId: String) {
+		writePackets(readPackets().filterNot { it.id == packetId })
+	}
+
+	@Synchronized
+	fun firstPacketId(): String? = readPackets().firstOrNull { isValid(it) }?.id
+
+	@Synchronized
+	fun decodeToken(packet: OfflineEmergencyRelayPacket): String? = try {
+		val token = String(android.util.Base64.decode(packet.ciphertextBase64, android.util.Base64.NO_WRAP), Charsets.UTF_8)
+		if (token.length == 43 && token.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_' }) token else null
+	} catch (_: Exception) { null }
 
 	@Synchronized
 	private fun addIfNew(packet: OfflineEmergencyRelayPacket): Boolean {

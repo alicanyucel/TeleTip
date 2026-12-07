@@ -397,6 +397,8 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 | POST | `/api/emergency/incidents/{id}/claim` | Operatörün bekleyen çağrıyı üstlenmesini ve atamayı kaydeder. |
 | POST | `/api/emergency/incidents/{id}/handoff-capsules` | Hasta açık onayla 1–10 dakika geçerli tek kullanımlık paylaşım belirteci üretir. (Patient) |
 | POST | `/api/emergency/handoff-capsules/redeem` | Belirteci atomik olarak bir kez tüketip sınırlı acil durum özetini döndürür. (Belirteç sahibi; JWT gerekmez) |
+| GET | `/api/emergency/offline-relay/public-key` | Bluetooth paketini RSA-OAEP ile şifrelemek için public key döndürür. (Anonim) |
+| POST | `/api/emergency/offline-relay/redeem` | Encrypted relay gövdesini çözüp tek kullanımlık kapsülü atomik olarak tüketir. (Anonim) |
 | POST | `/api/emergency/incidents/{id}/dispatch` | Çağrıya uygun en yakın müsait ambulansı atar. |
 | GET | `/api/emergency/incidents/{id}` | Çağrı sahibine veya görevlendirilmiş operatöre çağrı ayrıntılarını döndürür. |
 | PUT | `/api/emergency/incidents/{id}/patient-location` | Hastanın aktif çağrı konumunu günceller ve takip ekranına iletir. |
@@ -424,7 +426,11 @@ Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta
 
 Hasta kendi açık çağrısına `POST /api/emergency/incidents/{id}/handoff-capsules` üzerinden `{"confirmed":true,"lifetimeMinutes":5}` göndererek 1–10 dakika geçerli, 256 bit rastgele bir belirteç oluşturabilir. Acil profil paylaşım izni etkin olmalıdır. Belirteç yalnızca oluşturma yanıtında gösterilir; sunucuda Redis anahtarı olarak belirtecin SHA-256 özeti tutulur. İstemci belirteçten QR veya bağlantı oluşturup görevliyle paylaşabilir.
 
-Görevli, kimlik doğrulaması olmadan `POST /api/emergency/handoff-capsules/redeem` gövdesinde `{"token":"..."}` gönderir. Redis atomik tüketimi sayesinde belirteç yalnızca bir defa kullanılabilir. Kapsül hasta profili ve mevcut acil çağrı/konum bilgileriyle sınırlıdır; çağrı kapanırsa veya hasta paylaşım iznini geri çekerse kullanılamaz. Yanıt `no-store` ile işaretlenir; belirteç ve profil değerleri audit kaydına yazılmaz. Bu uç noktalar mevcut Redis bağlantısını gerektirir; Redis kapalıysa 503 döner. Uygulama QR görselini kendisi üretmez.
+Görevli, kimlik doğrulaması olmadan `POST /api/emergency/handoff-capsules/redeem` gövdesinde `{"token":"..."}` gönderir. Redis atomik tüketimi sayesinde belirteç yalnızca bir defa kullanılabilir. Kapsül hasta profili ve mevcut acil çağrı/konum bilgileriyle sınırlıdır; çağrı kapanırsa veya hasta paylaşım iznini geri çekerse kullanılamaz. Yanıt `no-store` ile işaretlenir; belirteç ve profil değerleri audit kaydına yazılmaz. Bu uç noktalar mevcut Redis bağlantısını gerektirir; Redis kapalıysa 503 döner.
+
+#### Sinyalsiz acil paket aktarma — TeleTip Watch
+
+TeleTip Watch, “Sinyalsiz Acil Çağrı Başlat” düğmesiyle hasta JWT'si ve aktif çağrı UUID'sini kullanarak yukarıdaki tek kullanımlık kapsülü 5 dakika geçerli olarak çıkarır. Paket EncryptedSharedPreferences içinde tutulur; Android saati yakındaki BLE destekli TeleTip Watch cihazlarına GATT üzerinden yayınlar. Her atlama hop sayısını düşürür ve paket en fazla 5 dakika ile 4 hop içinde geçerli olur. İnternet erişimi olan bir TeleTip cihazı paketi `POST /api/emergency/handoff-capsules/redeem` uç noktasına aktarıp kapsülü tüketir. Başarılı veya süresi dolmuş/tüketilmiş paket cihaz kuyruğundan kaldırılır. Bu akış 112 çağrısı veya otomatik tanı göndermez; yalnızca hastanın açık onayını gerektiren acil devir bilgisini aktarır.
 
 #### Bakım toplantıları — `/api/care-conferences`
 

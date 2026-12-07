@@ -20,12 +20,61 @@ namespace MyProject.WebAPI.Controllers;
 [Route("api/emergency")]
 public sealed class EmergencyHandoffCapsulesController(
     AppDbContext db,
-    IConnectionMultiplexer redis) : ControllerBase
+    IConnectionMultiplexer redis,
+    OfflineRelayEncryptionService offlineRelayEncryption) : ControllerBase
 {
     private const string RedisKeyPrefix = "teletip:emergency-handoff-capsule:";
     private const string RedeemScript = "local v=redis.call('GET',KEYS[1]); if v then redis.call('DEL',KEYS[1]); end; return v";
     private const int MinimumLifetimeMinutes = 1;
     private const int MaximumLifetimeMinutes = 10;
+
+    /// <summary>Bluetooth röle paketini şifrelemek için cihazın kullandığı RSA public key'i döndürür.</summary>
+    [HttpGet("offline-relay/public-key")]
+    [AllowAnonymous]
+    [EnableRateLimiting("fixed")]
+    [ProducesResponseType(typeof(OfflineRelayPublicKeyResponse), StatusCodes.Status200OK)]
+    public IActionResult GetOfflineRelayPublicKey()
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new OfflineRelayPublicKeyResponse(
+            "RSA-OAEP",
+            "SHA-256",
+            offlineRelayEncryption.PublicKeyPem));
+    }
+
+    /// <summary>Yakındaki bir TeleTip cihazından gelen RSA-OAEP şifreli kapsülü çözüp atomik olarak tek kez tüketir.</summary>
+    [HttpPost("offline-relay/redeem")]
+    [AllowAnonymous]
+    [EnableRateLimiting("fixed")]
+    [ProducesResponseType(typeof(EmergencyHandoffCapsuleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> RedeemOfflineRelay(
+        RedeemOfflineRelayRequest request,
+        CancellationToken ct)
+    {
+        string token;
+        try
+        {
+            token = Encoding.UTF8.GetString(offlineRelayEncryption.DecryptBase64(request.CiphertextBase64));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Şifreli acil paket geçersiz.",
+                Detail = ex.Message
+            });
+        }
+        catch (CryptographicException)
+        {
+            return BadRequest(new ProblemDetails { Title = "Şifreli acil paket çözülemedi." });
+        }
+
+        return await RedeemCapsule(new RedeemEmergencyHandoffCapsuleRequest(token), ct);
+    }
 
     /// <summary>Hastanın kendi aktif acil çağrısı için kısa ömürlü ve bir defa kullanılabilir paylaşım belirteci üretir.</summary>
     /// <remarks>Hasta açıkça onay vermeli ve acil profil paylaşımını etkinleştirmiş olmalıdır. Belirteç yanıt dışında saklanmaz.</remarks>
@@ -268,6 +317,14 @@ public sealed record IssueEmergencyHandoffCapsuleRequest(
 
 public sealed record RedeemEmergencyHandoffCapsuleRequest(
     [property: Required, StringLength(43, MinimumLength = 43)] string Token);
+
+public sealed record RedeemOfflineRelayRequest(
+    [property: Required, StringLength(800, MinimumLength = 128)] string CiphertextBase64);
+
+public sealed record OfflineRelayPublicKeyResponse(
+    string Algorithm,
+    string Hash,
+    string PublicKeyPem);
 
 public sealed record EmergencyHandoffCapsulePayload(
     Guid IncidentId,

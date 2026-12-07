@@ -17,6 +17,7 @@ using MyProject.Domain.Entities;
 using MyProject.WebAPI.Hubs;
 using MyProject.WebAPI.Middleware;
 using MyProject.WebAPI.Options;
+using MyProject.WebAPI.Security;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -97,6 +98,7 @@ if (!int.TryParse(builder.Configuration["Jwt:AccessTokenMinutes"], out var token
 if (tokenLifetimeMinutes is < 5 or > 1440)
     throw new InvalidOperationException("Jwt:AccessTokenMinutes must be between 5 and 1440.");
 
+builder.Services.AddSingleton<OfflineRelayEncryptionService>();
 builder.Services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>

@@ -25,6 +25,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.util.UUID
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
+import android.util.Base64
+import java.security.KeyFactory
+import java.security.spec.X509EncodedKeySpec
+import javax.crypto.Cipher
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -33,10 +40,14 @@ class MainActivity : ComponentActivity() {
 	private lateinit var patientInput: EditText
 	private lateinit var usernameInput: EditText
 	private lateinit var passwordInput: EditText
+	private lateinit var apiUrlInput: EditText
+	private lateinit var accessTokenInput: EditText
+	private lateinit var incidentIdInput: EditText
 	private lateinit var status: TextView
 	private lateinit var healthConnectPermissionLauncher: ActivityResultLauncher<Set<String>>
 	private lateinit var foregroundPermissionLauncher: ActivityResultLauncher<Array<String>>
 	private lateinit var backgroundPermissionLauncher: ActivityResultLauncher<String>
+	private lateinit var bluetoothPermissionLauncher: ActivityResultLauncher<Array<String>>
 	private var publisher: MqttTelemetryPublisher? = null
 	private var deviceId: UUID = UUID.randomUUID()
 	private val preferences by lazy {
@@ -69,6 +80,10 @@ class MainActivity : ComponentActivity() {
 			if (granted) startMonitoringService()
 			else showStatus("Arka plan sensör izni verilmedi; uzun oturum başlatılamadı.")
 		}
+		bluetoothPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+			if (grants.values.all { it }) issueAndStartOfflineRelay()
+			else showStatus("Sinyalsiz acil aktarım için Bluetooth izinleri gereklidir.")
+		}
 		buildScreen()
 		loadConfiguration()
 	}
@@ -76,24 +91,42 @@ class MainActivity : ComponentActivity() {
 	private fun buildScreen() {
 		val content = LinearLayout(this).apply {
 			orientation = LinearLayout.VERTICAL
-			setPadding(20, 20, 20, 20)
+			val sidePadding = if (resources.configuration.isScreenRound) 24 else 12
+			setPadding(dp(sidePadding), dp(12), dp(sidePadding), dp(12))
 		}
 		content.addView(TextView(this).apply {
-			text = "TeleTip Watch - Hasta ve Ölçüm Ayarları"
-			textSize = 18f
+			text = "TeleTip Watch"
+			textSize = 16f
+			gravity = android.view.Gravity.CENTER
 		})
-		brokerInput = addInput(content, "MQTT broker (ssl://sunucu:8883 önerilir)")
-		tenantInput = addInput(content, "Tenant ID (örn. tenant-1)")
-		patientInput = addInput(content, "Hasta UUID")
+		content.addView(TextView(this).apply {
+			text = "Ali Can Yücel tarafından yazılmıştır"
+			textSize = 10f
+			gravity = android.view.Gravity.CENTER
+		})
+		status = TextView(this).apply {
+			text = "Ayarları kaydedin."
+			textSize = 12f
+			maxLines = 1
+			gravity = android.view.Gravity.CENTER
+			setPadding(0, dp(4), 0, dp(4))
+		}
+		content.addView(status)
+		brokerInput = addInput(content, "MQTT sunucu adresi")
+		tenantInput = addInput(content, "Kurum kodu")
+		patientInput = addInput(content, "Hasta kimliği (UUID)")
 		usernameInput = addInput(content, "MQTT kullanıcı adı")
 		passwordInput = addInput(content, "MQTT şifresi", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+		apiUrlInput = addInput(content, "TeleTip sunucu adresi")
+		accessTokenInput = addInput(content, "Hasta erişim anahtarı", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+		incidentIdInput = addInput(content, "Acil çağrı kimliği (UUID)")
 
 		content.addView(Button(this).apply {
 			text = "Ayarları kaydet"
 			setOnClickListener { saveConfiguration() }
 		})
 		content.addView(Button(this).apply {
-			text = "MQTT bağlantısını test et"
+			text = "Sunucu bağlantısını dene"
 			setOnClickListener { testMqttConnection() }
 		})
 		content.addView(Button(this).apply {
@@ -101,22 +134,40 @@ class MainActivity : ComponentActivity() {
 			setOnClickListener { requestMonitoringPermissions() }
 		})
 		content.addView(Button(this).apply {
-			text = "Arka plan ölçümünü durdur"
+			text = "Ölçümü durdur"
 			setOnClickListener {
 				startService(Intent(this@MainActivity, HealthMonitoringService::class.java).setAction(HealthMonitoringService.ACTION_STOP))
 				showStatus("Ölçüm servisine durdurma isteği gönderildi.")
 			}
 		})
 		content.addView(Button(this).apply {
-			text = "Health Connect tansiyon/glikoz verilerini aktar"
+			text = "Tansiyon ve şeker ölçümlerini aktar"
 			setOnClickListener { requestHealthConnectPermissions() }
 		})
-		status = TextView(this).apply {
-			text = "Broker, tenant ve hasta UUID bilgilerini kaydedin. Arka plan oturumu sürekli bildirim gösterir."
-			setPadding(0, 12, 0, 12)
+		content.addView(Button(this).apply {
+			text = "Sinyalsiz acil çağrı başlat"
+			setOnClickListener { requestOfflineRelayPermissions() }
+		})
+		content.addView(Button(this).apply {
+			text = "Acil aktarımı durdur"
+			setOnClickListener {
+				startService(Intent(this@MainActivity, OfflineEmergencyRelayService::class.java).setAction(OfflineEmergencyRelayService.ACTION_STOP))
+				showStatus("Çevrimdışı acil aktarım durduruldu.")
+			}
+		})
+		for (index in 0 until content.childCount) {
+			(content.getChildAt(index) as? Button)?.apply {
+				backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.BLACK)
+				setTextColor(android.graphics.Color.WHITE)
+				setTypeface(typeface, android.graphics.Typeface.BOLD)
+				setAllCaps(false)
+				textSize = 12f
+				maxLines = 2
+				gravity = android.view.Gravity.CENTER
+			}
 		}
-		content.addView(status)
 		setContentView(ScrollView(this).apply {
+			isFillViewport = true
 			addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 		})
 	}
@@ -125,9 +176,12 @@ class MainActivity : ComponentActivity() {
 		EditText(this).apply {
 			hint = hintText
 			this.inputType = inputType
+			textSize = 12f
 			maxLines = 1
 			parent.addView(this, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 		}
+
+	private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
 	private fun loadConfiguration() {
 		brokerInput.setText(preferences.getString("broker", ""))
@@ -135,6 +189,9 @@ class MainActivity : ComponentActivity() {
 		patientInput.setText(preferences.getString("patient", ""))
 		usernameInput.setText(preferences.getString("username", ""))
 		passwordInput.setText(preferences.getString("password", ""))
+		apiUrlInput.setText(preferences.getString("apiUrl", ""))
+		accessTokenInput.setText(preferences.getString("accessToken", ""))
+		incidentIdInput.setText(preferences.getString("incidentId", ""))
 	}
 
 	private fun saveConfiguration(): Boolean {
@@ -142,7 +199,7 @@ class MainActivity : ComponentActivity() {
 		val tenant = tenantInput.text.toString().trim()
 		val patient = patientInput.text.toString().trim()
 		if (broker.isBlank() || !tenant.matches(Regex("[A-Za-z0-9_-]+")) || runCatching { UUID.fromString(patient) }.isFailure) {
-			showStatus("Broker adresi, geçerli tenant ID ve hasta UUID'si gerekli.")
+			showStatus("Sunucu adresi, geçerli kurum kodu ve hasta kimliği gerekli.")
 			return false
 		}
 		preferences.edit()
@@ -151,9 +208,108 @@ class MainActivity : ComponentActivity() {
 			.putString("patient", patient)
 			.putString("username", usernameInput.text.toString().trim())
 			.putString("password", passwordInput.text.toString())
+			.putString("apiUrl", apiUrlInput.text.toString().trim().trimEnd('/'))
+			.putString("accessToken", accessTokenInput.text.toString().trim())
+			.putString("incidentId", incidentIdInput.text.toString().trim())
 			.apply()
 		showStatus("Hasta ve tenant ayarları şifreli olarak kaydedildi.")
 		return true
+	}
+
+	private fun requestOfflineRelayPermissions() {
+		val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) arrayOf(
+			Manifest.permission.BLUETOOTH_SCAN,
+			Manifest.permission.BLUETOOTH_ADVERTISE,
+			Manifest.permission.BLUETOOTH_CONNECT,
+			Manifest.permission.POST_NOTIFICATIONS
+		) else arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+		if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+			issueAndStartOfflineRelay()
+		} else {
+			bluetoothPermissionLauncher.launch(permissions)
+		}
+	}
+
+	private fun getOfflineRelayPublicKey(apiUrl: String): String {
+		val connection = URL("$apiUrl/api/emergency/offline-relay/public-key").openConnection() as HttpURLConnection
+		return try {
+			connection.requestMethod = "GET"
+			connection.connectTimeout = 10_000
+			connection.readTimeout = 10_000
+			if (connection.responseCode !in 200..299) throw IllegalStateException("Açık anahtar alınamadı (HTTP ${connection.responseCode}).")
+			JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).getString("publicKeyPem")
+		} finally {
+			connection.disconnect()
+		}
+	}
+
+	private fun encryptOfflineRelayToken(publicKeyPem: String, token: String): String {
+		val pem = publicKeyPem
+			.replace("-----BEGIN PUBLIC KEY-----", "")
+			.replace("-----END PUBLIC KEY-----", "")
+			.replace(Regex("\\s"), "")
+		val publicKey = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.decode(pem, Base64.NO_WRAP)))
+		val cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
+		cipher.init(Cipher.ENCRYPT_MODE, publicKey)
+		return Base64.encodeToString(cipher.doFinal(token.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+	}
+
+	private fun issueAndStartOfflineRelay() {
+		val apiUrl = apiUrlInput.text.toString().trim().trimEnd('/')
+		val accessToken = accessTokenInput.text.toString().trim()
+		val incidentIdText = incidentIdInput.text.toString().trim()
+		val incidentId = runCatching { UUID.fromString(incidentIdText) }.getOrNull()
+		if (apiUrl.isBlank() || accessToken.isBlank() || incidentId == null) {
+			showStatus("API adresi, hasta JWT belirteci ve aktif acil çağrı UUID'si gereklidir.")
+			return
+		}
+
+		preferences.edit()
+			.putString("apiUrl", apiUrl)
+			.putString("accessToken", accessToken)
+			.putString("incidentId", incidentId.toString())
+			.apply()
+		showStatus("Acil profil paylaşımı onayıyla tek kullanımlık paket hazırlanıyor...")
+
+		Thread {
+			var connection: HttpURLConnection? = null
+			try {
+				connection = (URL("$apiUrl/api/emergency/incidents/$incidentId/handoff-capsules").openConnection() as HttpURLConnection).apply {
+					requestMethod = "POST"
+					connectTimeout = 10_000
+					readTimeout = 10_000
+					doOutput = true
+					setRequestProperty("Content-Type", "application/json")
+					setRequestProperty("Authorization", "Bearer $accessToken")
+					setRequestProperty("Cache-Control", "no-store")
+				}
+				val body = JSONObject().put("confirmed", true).put("lifetimeMinutes", 5).toString()
+				connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+				val status = connection.responseCode
+				if (status !in 200..299) {
+					runOnUiThread { showStatus("Acil paket oluşturulamadı (HTTP $status). İzin ve aktif çağrıyı kontrol edin.") }
+					return@Thread
+				}
+				val response = connection.inputStream.bufferedReader().use { it.readText() }
+				val token = JSONObject(response).getString("token")
+				val publicKeyPem = getOfflineRelayPublicKey(apiUrl)
+				val ciphertextBase64 = encryptOfflineRelayToken(publicKeyPem, token)
+				val queued = OfflineEmergencyRelayStore(applicationContext).enqueueCiphertext(ciphertextBase64)
+				if (!queued) {
+					runOnUiThread { showStatus("Acil paket kuyruğa eklenemedi.") }
+					return@Thread
+				}
+				val intent = Intent(this@MainActivity, OfflineEmergencyRelayService::class.java)
+					.setAction(OfflineEmergencyRelayService.ACTION_START)
+					.putExtra(OfflineEmergencyRelayService.EXTRA_API_URL, apiUrl)
+				ContextCompat.startForegroundService(this@MainActivity, intent)
+				runOnUiThread { showStatus("Sinyalsiz acil paket hazır; 5 dakika içinde Bluetooth üzerinden aktarılıyor.") }
+			} catch (exception: Exception) {
+				runOnUiThread { showStatus("Acil paket hazırlanamadı: ${exception.message ?: exception.javaClass.simpleName}") }
+			} finally {
+				connection?.disconnect()
+			}
+		}.start()
 	}
 
 	private fun testMqttConnection() {
@@ -298,7 +454,7 @@ class MainActivity : ComponentActivity() {
 		val broker = brokerInput.text.toString().trim()
 		val tenant = tenantInput.text.toString().trim()
 		if (patient == null || broker.isBlank() || !tenant.matches(Regex("[A-Za-z0-9_-]+"))) {
-			showStatus("Önce geçerli broker, tenant ve hasta UUID ayarlarını kaydedin.")
+			showStatus("Önce geçerli sunucu adresini, kurum kodunu ve hasta kimliğini kaydedin.")
 			return null
 		}
 		return WatchConfiguration(broker, tenant, patient, usernameInput.text.toString().trim(), passwordInput.text.toString())
