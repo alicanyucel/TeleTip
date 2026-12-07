@@ -326,6 +326,12 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | GET | `/api/telecare/measurements` | Erişilebilir hastaların ölçümlerini listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/measurements/{id}` | Sağlık ölçümü ayrıntılarını döndürür. (DoctorOrPatient) |
 | POST | `/api/telecare/measurements` | Hasta için sağlık ölçümü kaydeder. (DoctorOrPatient) |
+| GET | `/api/telecare/patients/{patientId}/personal-baseline?windowDays=30` | Ölçümleri aynı hastanın geçmişiyle karşılaştıran, klinik eşik ve tanı kullanmayan istatistiksel eğilim özeti verir. (DoctorOrPatient; 7–90 gün) |
+| GET | `/api/telecare/patients/{patientId}/measurement-continuity?windowDays=30` | Ölçüm serilerinin günlük dağılımını ve kişisel ölçüm sıklığına göre olası veri boşluklarını raporlar. (DoctorOrPatient; 7–90 gün) |
+| GET | `/api/telecare/patients/{patientId}/device-measurement-agreement?windowDays=30&matchWindowMinutes=10` | Yakın zamanlarda farklı cihazlardan gelen aynı tür ve birimdeki ölçümlerin farklarını karşılaştırır; cihaz doğruluğu veya kalibrasyonu hakkında hüküm vermez. (DoctorOrPatient; 1–90 gün, 1–60 dakika) |
+| GET | `/api/telecare/patients/{patientId}/health-timeline?fromUtc=...&toUtc=...&page=1&pageSize=100` | Ölçüm, reçete, rapor, görüşme, analiz ve acil durum kayıtlarını kaynak kimlikleriyle tek, sayfalı zaman çizelgesinde birleştirir. (DoctorOrPatient; en fazla 90 gün) |
+| GET | `/api/telecare/patients/{patientId}/measurement-integrity?fromUtc=...&toUtc=...` | Ölçümlerde olası birebir mükerrer kayıtları, eksik/etkin olmayan cihaz kaynaklarını ve zaman damgası tutarsızlıklarını denetler; veriyi değiştirmez. (DoctorOrPatient; en fazla 90 gün) |
+| GET | `/api/telecare/patients/{patientId}/fhir-r4-bundle?fromUtc=...&toUtc=...` | Erişilebilir hastanın profili, ölçümleri, görüşmeleri, reçeteleri ve raporlarını FHIR R4 Bundle olarak dışa aktarır. (DoctorOrPatient; en fazla 90 gün) |
 | GET | `/api/telecare/prescriptions` | Kullanıcının erişebildiği reçeteleri listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/prescriptions/{id}` | Reçete ayrıntılarını döndürür. (DoctorOrPatient) |
 | POST | `/api/telecare/prescriptions` | Yetkili hasta için reçete oluşturur. (Doctor) |
@@ -389,6 +395,8 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 | GET | `/api/emergency/tracking/live` | Canlı harita için filo, açık çağrı ve operatör görev özetini döndürür. |
 | GET | `/api/emergency/incidents/mine` | Giriş yapan operatörün tamamlanmamış çağrılarını listeler. |
 | POST | `/api/emergency/incidents/{id}/claim` | Operatörün bekleyen çağrıyı üstlenmesini ve atamayı kaydeder. |
+| POST | `/api/emergency/incidents/{id}/handoff-capsules` | Hasta açık onayla 1–10 dakika geçerli tek kullanımlık paylaşım belirteci üretir. (Patient) |
+| POST | `/api/emergency/handoff-capsules/redeem` | Belirteci atomik olarak bir kez tüketip sınırlı acil durum özetini döndürür. (Belirteç sahibi; JWT gerekmez) |
 | POST | `/api/emergency/incidents/{id}/dispatch` | Çağrıya uygun en yakın müsait ambulansı atar. |
 | GET | `/api/emergency/incidents/{id}` | Çağrı sahibine veya görevlendirilmiş operatöre çağrı ayrıntılarını döndürür. |
 | PUT | `/api/emergency/incidents/{id}/patient-location` | Hastanın aktif çağrı konumunu günceller ve takip ekranına iletir. |
@@ -413,6 +421,10 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 | POST | `/api/emergency/ambulances/{id}/heartbeat` | Ambulans cihaz anahtarıyla çevrimiçi sinyalini doğrular ve zamanını günceller. |
 
 Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta ve operatör uçlarının rol kısıtları işleme göre değişir. `PUT /api/emergency/ambulances/{id}/device-location` anonim erişime açıktır ancak `X-Ambulance-Token` gerektirir. Ambulans cihaz anahtarı üreten, konum/heartbeat gönderen veya görev onayı veren uçlarda ilgili cihaz anahtarını kullanın.
+
+Hasta kendi açık çağrısına `POST /api/emergency/incidents/{id}/handoff-capsules` üzerinden `{"confirmed":true,"lifetimeMinutes":5}` göndererek 1–10 dakika geçerli, 256 bit rastgele bir belirteç oluşturabilir. Acil profil paylaşım izni etkin olmalıdır. Belirteç yalnızca oluşturma yanıtında gösterilir; sunucuda Redis anahtarı olarak belirtecin SHA-256 özeti tutulur. İstemci belirteçten QR veya bağlantı oluşturup görevliyle paylaşabilir.
+
+Görevli, kimlik doğrulaması olmadan `POST /api/emergency/handoff-capsules/redeem` gövdesinde `{"token":"..."}` gönderir. Redis atomik tüketimi sayesinde belirteç yalnızca bir defa kullanılabilir. Kapsül hasta profili ve mevcut acil çağrı/konum bilgileriyle sınırlıdır; çağrı kapanırsa veya hasta paylaşım iznini geri çekerse kullanılamaz. Yanıt `no-store` ile işaretlenir; belirteç ve profil değerleri audit kaydına yazılmaz. Bu uç noktalar mevcut Redis bağlantısını gerektirir; Redis kapalıysa 503 döner. Uygulama QR görselini kendisi üretmez.
 
 #### Bakım toplantıları — `/api/care-conferences`
 
@@ -693,6 +705,26 @@ Ollama üzerinden çalışan yerel AI analiz motoru; hastanın son sağlık öl�
 ```
 
 Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `ClinicalHandover`, `PlainLanguageExplanation`, `SymptomTimeline`, `VisitQuestionPreparation`, `TeamMeetingSummary` ve `DicomMetadataReview` şeklindedir. Ek olarak `POST /api/telecare/analyses/clinical-handover`, `/plain-language`, `/symptom-timeline` ve `/visit-questions` uçları hasta ve isteğe bağlı görüşme kimliği alır; yetki kontrolünden sonra gerekli kayıtları sunucu tarafında toplar ve sonucu `AiAnalysis` tablosuna kaydeder. Hekimlerin acil durum profilini AI bağlamına ekleyebilmesi için hastanın profil paylaşım izni açık olmalıdır. Belirti zaman çizelgesi, ayrı yapılandırılmış belirti kaydı bulunmadığından yalnızca görüşme notu/mesajları ve acil durum olaylarında açıkça yazılanları listeler; ölçümden belirti çıkarmaz. Bu dört yeni analiz tanı/tedavi üretmez ve risk puanı oluşturmaz. Analiz sonucu ve diğer analiz kayıtları `GET /api/telecare/analyses/{id}` üzerinden, mevcut hasta erişim kurallarıyla alınır.
+
+### Kişisel sağlık ölçüm sürekliliği
+
+`GET /api/telecare/patients/{patientId}/measurement-continuity?windowDays=30` ölçümleri tür, birim ve cihaz kaynağına göre ayrı seriler halinde inceler. Her seri için günlük ölçüm sayısını, tipik ölçüm aralığını ve bu aralığın üç katını aşan olası boşlukları döndürür; en az dört gözlenen aralık yoksa sıklık tahmini üretmeyip geçmişin yetersiz olduğunu belirtir. Rapor en fazla 50.000 ölçümü işler ve sınıra ulaşıldığını yanıtta bildirir. Bu bir veri sürekliliği görünümüdür; cihaz arızasını kanıtlamaz ve klinik değerlendirme yapmaz.
+
+### Cihazlar arası ölçüm karşılaştırması
+
+`GET /api/telecare/patients/{patientId}/device-measurement-agreement?windowDays=30&matchWindowMinutes=10` farklı cihazların aynı hastaya ait, aynı tür ve birimdeki yakın zamanlı ölçümlerini karşılaştırır. Yanıt; karşılaştırılan cihaz çiftlerini, mutlak ve göreli farkı, medyan ve en yüksek gözlenen farkı içerir. En fazla 50.000 ölçüm sorgulanır ve en fazla 50.000 karşılaştırma değerlendirilir; sınır aşılırsa `AnalysisTruncated` belirtilir. Karşılaştırma bir cihazı doğru veya hatalı ilan etmez, klinik eşik kullanmaz ve otomatik sağlık kararı oluşturmaz.
+
+### Kaynak bağlantılı sağlık zaman çizelgesi
+
+`GET /api/telecare/patients/{patientId}/health-timeline?fromUtc=2026-12-01T00:00:00Z&toUtc=2026-12-07T00:00:00Z&page=1&pageSize=100` ölçüm, reçete, rapor, tele-tıp görüşmesi, AI analiz özeti ve acil durum olaylarını tek zaman sıralı yanıtta birleştirir. Her olay kendi kaynak türü ve kayıt kimliğini taşır; yanıt reçete talimatlarını, rapor içeriğini veya klinik notları topluca ifşa etmez. Aralık en fazla 90 gün, sayfa boyutu en fazla 200 ve her kaynak sorgusu en fazla 5.000 olayla sınırlıdır. Bu görünüm olaylar arasında neden-sonuç ilişkisi kurmaz.
+
+### Ölçüm kaynağı ve bütünlük denetimi
+
+`GET /api/telecare/patients/{patientId}/measurement-integrity?fromUtc=2026-12-01T00:00:00Z&toUtc=2026-12-07T00:00:00Z` teknik metadata üzerinden ölçüm kaynağı ve zaman tutarlılığı raporu verir. Aynı tür, birim, değer ve zaman damgasına sahip kayıtları olası birebir mükerrer olarak işaretler; cihaz kimliği olmayan, bulunamayan veya pasif cihazla ilişkilendirilmiş ölçümleri gösterir. Ayrıca ölçüm zamanının sunucu saatinden 5 dakikadan fazla ileride olması veya kaydın ölçümden 7 günden fazla sonra alınması gibi operasyonel işaretleri raporlar. Bunlar araştırma eşikleridir; geçerli saat farkı veya geriye dönük aktarım da bulgu oluşturabilir. En fazla 50.000 ölçüm ve 500 detay bulgusu işler; kayıtları değiştirmez ve klinik doğruluk iddiasında bulunmaz.
+
+### FHIR R4 dışa aktarımı
+
+`GET /api/telecare/patients/{patientId}/fhir-r4-bundle?fromUtc=2026-12-01T00:00:00Z&toUtc=2026-12-07T00:00:00Z` yetki kapsamındaki hastanın `Patient`, `Observation`, `Encounter`, `MedicationRequest` ve `DiagnosticReport` kaynaklarını FHIR R4 `Bundle` koleksiyonunda döndürür; içerik `application/fhir+json` türündedir. Tarih aralığı 90 günü aşamaz ve her kaynak türü en fazla 1.000 kayıt içerir. Kesilme olursa özel Bundle uzantısında bildirilir. Sistemde bulunmayan terminoloji kodları uydurulmaz; bilinmeyen reçete/rapor durumları `unknown` olarak dışa aktarılır. Bu endpoint bu kaynak türlerinin sınırlı eşlemesidir; tam FHIR sunucusu veya uygunluk sertifikası anlamına gelmez.
 
 ### Bakım toplantıları ve dashboard API
 
@@ -1245,7 +1277,8 @@ Production ortamında MQTT için TLS, kullanıcı doğrulama, cihaz bazlı kimli
 - Sigorta/provizyon bilgisi: yalnız sigorta şirketinin doğrulanmış API yanıtını ve kapsam koşullarını göstermek; API olmadan ödeme/karşılama garantisi vermemek.
 - **Randevu hatırlatması ve manuel bekleme listesi (ilk sürüm):** Arka plan görevi her 5 dakikada bir çalışır ve 24 saat içindeki planlı görüşmeler için tek bir uygulama içi bildirim üretir; yeniden planlama/eski randevuyu iptal etme eski hatırlatmayı pasife alır. Hasta kendi uygunluk aralığı için bekleme listesine katılır, doktor adayı seçip saat teklif eder, hasta onaylayınca randevu oluşturulur. SMS gönderimi veya otomatik hasta seçimi yapılmaz.
 - Eczane stok/geri ödeme entegrasyonu: canlı ve yetkili kaynak kullanmak; muadil değişikliğini yalnız reçete yazan doktorun onayına bırakmak.
-- **Acil durum uygulama içi devir köprüsü (ilk sürüm):** Atanmış operatör `POST /api/emergency/incidents/{id}/share-handoff` çağrısında açıkça onay verirse ve hastanın acil profil paylaşım izni etkinse, en son hasta konumu ile izinli temel profili aktif olayın kimliği doğrulanmış katılımcılarına iletilir. İşlem olay günlüğüne yazılır. Dış 112/acil servis/ambulans merkezi entegrasyonu değildir; dış servise veri göndermez ve AI çağrı/sevk başlatmaz.
+- **Acil durum uygulama içi devir köprüsü:** Atanmış operatör `POST /api/emergency/incidents/{id}/share-handoff` çağrısında açıkça onay verirse ve hastanın acil profil paylaşım izni etkinse, en son hasta konumu ile izinli temel profili aktif olayın kimliği doğrulanmış katılımcılarına iletilir.
+- **Tek kullanımlık acil durum erişim kapsülü:** Hasta, aktif acil çağrı için açık onayla 1–10 dakika geçerli belirteç üretir. Belirteç Redis'te özetiyle tutulur, atomik olarak bir kez tüketilir; hasta iznini geri çekerse veya olay kapanırsa paylaşım reddedilir. Bu, uygulama hesabı olmayan ilk müdahale görevlisine sınırlı özet vermek içindir; dış 112/acil servis entegrasyonu değildir.
 
 #### Aşama 4 — Araştırma ve kurumsal öğrenme
 

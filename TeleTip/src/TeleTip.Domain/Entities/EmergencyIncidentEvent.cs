@@ -54,7 +54,9 @@ public enum EmergencyIncidentEventType
     AmbulanceAcknowledged,
     Escalated,
     EmergencyProfileAccessed,
-    InAppEmergencyHandoffShared
+    InAppEmergencyHandoffShared,
+    EmergencyHandoffCapsuleIssued,
+    EmergencyHandoffCapsuleRedeemed
 }
 
 public enum EmergencyActorRole

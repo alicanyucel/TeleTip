@@ -1,14 +1,13 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.IdentityModel.Tokens;
+using MyProject.Domain.Entities;
+using MyProject.Infrastructure.Persistence;
 using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using MyProject.Domain.Entities;
-using MyProject.Infrastructure.Persistence;
 
 namespace MyProject.WebAPI.Controllers;
 
