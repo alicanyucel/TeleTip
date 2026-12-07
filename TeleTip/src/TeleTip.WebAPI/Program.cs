@@ -7,6 +7,7 @@ global using Microsoft.EntityFrameworkCore;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -16,6 +17,7 @@ using MyProject.Infrastructure.Persistence;
 using MyProject.Domain.Entities;
 using MyProject.WebAPI.Hubs;
 using MyProject.WebAPI.Middleware;
+using MyProject.WebAPI.Filters;
 using MyProject.WebAPI.Navigation;
 using MyProject.WebAPI.Options;
 using MyProject.WebAPI.Security;
@@ -23,6 +25,7 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Serilog;
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -51,8 +54,19 @@ builder.Services.AddHttpClient<IMapRoutingService, OsrmMapRoutingService>((servi
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
 });
 
+// ── Localization ──────────────────────────────────────────────────────────
+var supportedCultures = new[] { new CultureInfo("tr-TR"), new CultureInfo("en-US") };
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    options.DefaultRequestCulture = new RequestCulture("tr-TR");
+    options.SupportedCultures = supportedCultures;
+    options.SupportedUICultures = supportedCultures;
+    options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+});
+
 // ── Controllers + OpenAPI ─────────────────────────────────────────────────
-builder.Services.AddControllers();
+builder.Services.AddScoped<GlobalCollectionQueryFilter>();
+builder.Services.AddControllers(options => options.Filters.AddService<GlobalCollectionQueryFilter>());
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -95,6 +109,7 @@ builder.Services.AddCors(options =>
                 "http://localhost:5187")
             .AllowAnyHeader()
             .AllowAnyMethod()
+            .WithExposedHeaders("Content-Language", "X-Total-Count", "X-Page", "X-Page-Size")
             .AllowCredentials();
     });
 });
@@ -204,7 +219,11 @@ builder.Services.AddOpenTelemetry()
 
 // ── Exception Handler ─────────────────────────────────────────────────────
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+        context.ProblemDetails.Extensions["language"] = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+});
 
 // ─────────────────────────────────────────────────────────────────────────
 var app = builder.Build();
@@ -226,6 +245,8 @@ using (var scope = app.Services.CreateScope())
 }
 
 // ── Pipeline ──────────────────────────────────────────────────────────────
+app.UseRequestLocalization();
+app.UseMiddleware<ApiLanguageHeaderMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 

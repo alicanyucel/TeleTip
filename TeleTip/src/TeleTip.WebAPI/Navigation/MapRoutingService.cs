@@ -11,14 +11,16 @@ public interface IMapRoutingService
         double originLongitude,
         double destinationLatitude,
         double destinationLongitude,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        RouteInstructionLanguage language = RouteInstructionLanguage.Turkish);
 
     Task<IReadOnlyList<DrivingRoute>> GetDrivingRoutesAsync(
         double originLatitude,
         double originLongitude,
         double destinationLatitude,
         double destinationLongitude,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        RouteInstructionLanguage language = RouteInstructionLanguage.Turkish);
 }
 
 public sealed record DrivingRoute(
@@ -35,6 +37,12 @@ public sealed record DrivingRouteStep(
     double Longitude,
     double Latitude);
 
+public enum RouteInstructionLanguage
+{
+    Turkish,
+    English
+}
+
 public sealed class MapRoutingException(string message, Exception? innerException = null)
     : Exception(message, innerException);
 
@@ -45,14 +53,16 @@ public sealed class OsrmMapRoutingService(HttpClient httpClient) : IMapRoutingSe
         double originLongitude,
         double destinationLatitude,
         double destinationLongitude,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        RouteInstructionLanguage language = RouteInstructionLanguage.Turkish)
     {
         var routes = await GetDrivingRoutesAsync(
             originLatitude,
             originLongitude,
             destinationLatitude,
             destinationLongitude,
-            cancellationToken);
+            cancellationToken,
+            language);
         return routes.FirstOrDefault();
     }
 
@@ -61,8 +71,12 @@ public sealed class OsrmMapRoutingService(HttpClient httpClient) : IMapRoutingSe
         double originLongitude,
         double destinationLatitude,
         double destinationLongitude,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        RouteInstructionLanguage language = RouteInstructionLanguage.Turkish)
     {
+        if (!Enum.IsDefined(language))
+            throw new ArgumentOutOfRangeException(nameof(language));
+
         ValidateCoordinate(originLatitude, originLongitude, nameof(originLatitude));
         ValidateCoordinate(destinationLatitude, destinationLongitude, nameof(destinationLatitude));
 
@@ -130,7 +144,7 @@ public sealed class OsrmMapRoutingService(HttpClient httpClient) : IMapRoutingSe
                         points.Add([longitude, latitude]);
                     }
 
-                    routes.Add(new DrivingRoute(distanceMeters, durationSeconds, points, ParseSteps(routeElement)));
+                    routes.Add(new DrivingRoute(distanceMeters, durationSeconds, points, ParseSteps(routeElement, language)));
                 }
 
                 return routes
@@ -150,7 +164,7 @@ public sealed class OsrmMapRoutingService(HttpClient httpClient) : IMapRoutingSe
         }
     }
 
-    private static IReadOnlyList<DrivingRouteStep> ParseSteps(JsonElement route)
+    private static IReadOnlyList<DrivingRouteStep> ParseSteps(JsonElement route, RouteInstructionLanguage language)
     {
         if (!route.TryGetProperty("legs", out var legs) || legs.ValueKind != JsonValueKind.Array)
             return [];
@@ -185,7 +199,7 @@ public sealed class OsrmMapRoutingService(HttpClient httpClient) : IMapRoutingSe
                     throw new JsonException("Route guidance contains invalid distance or duration.");
 
                 steps.Add(new DrivingRouteStep(
-                    CreateInstruction(type, modifier, roadName),
+                    CreateInstruction(type, modifier, roadName, language),
                     roadName,
                     distanceMeters,
                     durationSeconds,
@@ -197,7 +211,20 @@ public sealed class OsrmMapRoutingService(HttpClient httpClient) : IMapRoutingSe
         return steps;
     }
 
-    private static string CreateInstruction(string type, string? modifier, string roadName)
+    private static string CreateInstruction(
+        string type,
+        string? modifier,
+        string roadName,
+        RouteInstructionLanguage language)
+    {
+        var instruction = language == RouteInstructionLanguage.English
+            ? CreateEnglishInstruction(type, modifier)
+            : CreateTurkishInstruction(type, modifier);
+
+        return string.IsNullOrWhiteSpace(roadName) ? instruction : $"{instruction}: {roadName}";
+    }
+
+    private static string CreateTurkishInstruction(string type, string? modifier)
     {
         var direction = modifier?.ToLowerInvariant() switch
         {
@@ -212,7 +239,7 @@ public sealed class OsrmMapRoutingService(HttpClient httpClient) : IMapRoutingSe
             _ => null
         };
 
-        var instruction = type.ToLowerInvariant() switch
+        return type.ToLowerInvariant() switch
         {
             "depart" => "Harekete başlayın",
             "arrive" => "Varış noktasına ulaştınız",
@@ -225,8 +252,36 @@ public sealed class OsrmMapRoutingService(HttpClient httpClient) : IMapRoutingSe
             "new name" or "continue" => "Yol boyunca devam edin",
             _ => "Yol boyunca devam edin"
         };
+    }
 
-        return string.IsNullOrWhiteSpace(roadName) ? instruction : $"{instruction}: {roadName}";
+    private static string CreateEnglishInstruction(string type, string? modifier)
+    {
+        var direction = modifier?.ToLowerInvariant() switch
+        {
+            "uturn" => "Make a U-turn",
+            "sharp right" => "Make a sharp right",
+            "right" => "Turn right",
+            "slight right" => "Bear right",
+            "sharp left" => "Make a sharp left",
+            "left" => "Turn left",
+            "slight left" => "Bear left",
+            "straight" => "Continue straight",
+            _ => null
+        };
+
+        return type.ToLowerInvariant() switch
+        {
+            "depart" => "Start driving",
+            "arrive" => "You have arrived at your destination",
+            "turn" or "end of road" or "fork" => direction ?? "Continue through the junction",
+            "merge" => "Merge with traffic",
+            "on ramp" => "Take the ramp",
+            "off ramp" => "Take the exit ramp",
+            "roundabout" or "rotary" => "Enter the roundabout",
+            "exit roundabout" => "Exit the roundabout",
+            "new name" or "continue" => "Continue along the road",
+            _ => "Continue along the road"
+        };
     }
 
     private static void ValidateCoordinate(double latitude, double longitude, string parameterName)

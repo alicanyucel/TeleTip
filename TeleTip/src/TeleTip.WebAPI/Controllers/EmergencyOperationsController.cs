@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
@@ -274,12 +275,28 @@ public sealed class EmergencyOperationsController(
         }
     }
 
-    /// <summary>Ambulansın olay yerine ilerlemesi için Türkçe dönüş talimatlarını, yol adlarını ve manevra konumlarını döndürür.</summary>
+    /// <summary>Ambulansın olay yerine ilerlemesi için seçilen dilde dönüş talimatlarını, yol adlarını ve manevra konumlarını döndürür.</summary>
     /// <remarks>Bu yönlendirme yardımcısıdır; canlı trafik, siren önceliği veya resmî acil araç navigasyonu sağlamaz.</remarks>
     [HttpGet("incidents/{id:guid}/route-guidance")]
     [Authorize(Policy = "Doctor")]
-    public async Task<IActionResult> GetIncidentRouteGuidance(Guid id, [FromQuery] Guid ambulanceId, CancellationToken ct)
+    public async Task<IActionResult> GetIncidentRouteGuidance(
+        Guid id,
+        [FromQuery] Guid ambulanceId,
+        [FromQuery] string? language = null,
+        CancellationToken ct = default)
     {
+        var selectedLanguage = language ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        var instructionLanguage = selectedLanguage.Trim().ToLowerInvariant() switch
+        {
+            "tr" => RouteInstructionLanguage.Turkish,
+            "en" => RouteInstructionLanguage.English,
+            _ => (RouteInstructionLanguage?)null
+        };
+        if (instructionLanguage is null)
+            return BadRequest(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en"
+                ? "language must be 'tr' or 'en'."
+                : "language parametresi 'tr' veya 'en' olmalıdır.");
+
         if (!TryGetDoctor(out var operatorId))
             return Forbid();
 
@@ -310,7 +327,8 @@ public sealed class EmergencyOperationsController(
                 ambulance.Longitude,
                 incident.Latitude,
                 incident.Longitude,
-                ct);
+                ct,
+                instructionLanguage.Value);
             if (route is null)
                 return UnprocessableEntity("The map provider could not find a driving route between these locations.");
 
@@ -321,9 +339,12 @@ public sealed class EmergencyOperationsController(
                 Math.Round(route.DistanceMeters / 1000d, 2),
                 route.DurationSeconds,
                 Math.Ceiling(route.DurationSeconds / 60d),
+                instructionLanguage.Value == RouteInstructionLanguage.English ? "en" : "tr",
                 route.Steps,
                 "OSRM",
-                "Guidance is a road-network estimate; live traffic and emergency-vehicle priority may not be included."));
+                instructionLanguage.Value == RouteInstructionLanguage.English
+                    ? "Road-network estimate; live traffic and emergency-vehicle priority may not be included."
+                    : "Yol ağı tahminidir; canlı trafik ve acil araç önceliğini içermeyebilir."));
         }
         catch (MapRoutingException exception)
         {
@@ -743,6 +764,7 @@ public sealed class EmergencyOperationsController(
         double DistanceKilometers,
         double DurationSeconds,
         double EstimatedArrivalMinutes,
+        string Language,
         IReadOnlyList<DrivingRouteStep> Steps,
         string MapProvider,
         string Disclaimer);

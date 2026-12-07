@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
 using MyProject.WebAPI.Security;

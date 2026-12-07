@@ -53,6 +53,26 @@ public sealed class OsrmMapRoutingServiceTests
     }
 
     [Fact]
+    public async Task GetDrivingRoutesAsync_ParsesEnglishTurnByTurnGuidance()
+    {
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"code":"Ok","routes":[{"distance":1000,"duration":120,"geometry":{"coordinates":[[29.0,41.0],[29.1,41.1]],"type":"LineString"},"legs":[{"steps":[{"distance":250,"duration":40,"name":"Main Street","maneuver":{"type":"turn","modifier":"right","location":[29.01,41.01]}}]}]}]}""",
+                Encoding.UTF8,
+                "application/json")
+        });
+        using var client = CreateClient(handler);
+        var service = new OsrmMapRoutingService(client);
+
+        var routes = await service.GetDrivingRoutesAsync(
+            41.0, 29.0, 41.1, 29.1, CancellationToken.None, RouteInstructionLanguage.English);
+
+        routes.Should().ContainSingle();
+        routes[0].Steps[0].Instruction.Should().Be("Turn right: Main Street");
+    }
+
+    [Fact]
     public async Task GetDrivingRoutesAsync_ReturnsProviderAlternativesOrderedByEta()
     {
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)

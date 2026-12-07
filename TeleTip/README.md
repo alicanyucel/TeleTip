@@ -437,7 +437,7 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 | GET | `/api/emergency/incidents/{id}/response-recommendation` | Yol ağı mesafe/süresine, konum güncelliğine, müsaitliğe ve ekipmana göre ambulans önerileri sunar. |
 | GET | `/api/emergency/incidents/{id}/route?ambulanceId={guid}` | Operatöre ambulans-olay arası km, tahmini süre ve haritada çizilebilir GeoJSON LineString rota döndürür. Yalnızca olayın atanmış doktoru çağırabilir. |
 | GET | `/api/emergency/incidents/{id}/route-alternatives?ambulanceId={guid}` | Aynı yol için en fazla üç alternatif güzergâhı km, ETA ve GeoJSON çizgi geometrisiyle verir; yalnızca olayın atanmış doktoru çağırabilir. |
-| GET | `/api/emergency/incidents/{id}/route-guidance?ambulanceId={guid}` | Türkçe dönüş/yol talimatlarını, manevra konumlarını, km ve ETA'yı döndürür; yalnızca olayın atanmış doktoru çağırabilir. |
+| GET | `/api/emergency/incidents/{id}/route-guidance?ambulanceId={guid}&language=tr` | Türkçe (`tr`) veya İngilizce (`en`) dönüş/yol talimatlarını, manevra konumlarını, km ve ETA'yı döndürür; yalnızca olayın atanmış doktoru çağırabilir. Varsayılan dil `Accept-Language` tercihidir; desteklenmeyen tercihte Türkçe kullanılır. |
 | POST | `/api/emergency/incidents/{id}/acknowledgements` | Operatör veya atanmış ambulans için görevi kabul kaydı oluşturur. |
 | PUT | `/api/emergency/patient-profile` | Hastanın acil durumda paylaşılacak kritik sağlık bilgilerini kaydeder. |
 | GET | `/api/emergency/incidents/{id}/patient-emergency-profile` | Yetkili operatöre hastanın paylaşım izni verdiği kritik bilgileri gösterir ve erişimi kaydeder. |
@@ -448,6 +448,12 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 | POST | `/api/emergency/ambulances/{id}/heartbeat` | Ambulans cihaz anahtarıyla çevrimiçi sinyalini doğrular ve zamanını günceller. |
 
 Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta ve operatör uçlarının rol kısıtları işleme göre değişir. `PUT /api/emergency/ambulances/{id}/device-location` anonim erişime açıktır ancak `X-Ambulance-Token` gerektirir. Ambulans cihaz anahtarı üreten, konum/heartbeat gönderen veya görev onayı veren uçlarda ilgili cihaz anahtarını kullanın. Rota hesabı OSRM uyumlu yönlendirme servisini kullanır; varsayılan `http://localhost:5000/` adresinde OSRM uyumlu sunucunuzu çalıştırın veya `MapRouting:BaseUrl` ayarıyla kendi sunucunuzu belirtin. Hasta/ambulans konumları hassas veri olduğundan varsayılan yapılandırma bunları üçüncü taraf servise göndermez; harici servis kullanmadan önce veri işleme ve gizlilik gereksinimlerinizi doğrulayın. Rota yanıtındaki GeoJSON `geometry.coordinates` değerleri `[longitude, latitude]` sırasındadır ve Leaflet/MapLibre gibi harita istemcilerinde çizilebilir. Tahmin canlı trafiği/acil araç önceliğini kapsamayabilir; gerçek sevk ve navigasyon kararını operatör doğrulamalıdır.
+
+### API dili ve liste sorguları
+
+Tüm API uçları `Accept-Language: tr` veya `Accept-Language: en` başlığını kabul eder; varsayılan Türkçedir. Yanıtlar seçilen dili `Content-Language` başlığında bildirir. Rota talimatlarında `language=tr|en` sorgu parametresi başlık tercihini geçersiz kılabilir.
+
+Koleksiyon döndüren GET uçlarında, uç kendi `page`/`pageSize` parametrelerini tanımlamıyorsa ortak liste sorguları kullanılabilir: `page` (1 tabanlı, varsayılan 1), `pageSize` (varsayılan 20, en fazla 100) ve `search` veya `filter` (büyük/küçük harfe duyarsız, üst düzey metin ve sayısal alanlarda arama). Örnek: `/api/telecare/patients?page=2&pageSize=10&search=ali`. Yanıt başlıkları `X-Total-Count`, `X-Page` ve `X-Page-Size` sayfalama bilgisini verir. Toplam, ilgili ucun yetkilendirme ve mevcut veri sınırlarından sonra döndürdüğü koleksiyon üzerinden hesaplanır; mevcut uçların kendi özel sayfalama davranışı değiştirilmez.
 
 Hasta kendi açık çağrısına `POST /api/emergency/incidents/{id}/handoff-capsules` üzerinden `{"confirmed":true,"lifetimeMinutes":5}` göndererek 1–10 dakika geçerli, 256 bit rastgele bir belirteç oluşturabilir. Acil profil paylaşım izni etkin olmalıdır. Belirteç yalnızca oluşturma yanıtında gösterilir; sunucuda Redis anahtarı olarak belirtecin SHA-256 özeti tutulur. İstemci belirteçten QR veya bağlantı oluşturup görevliyle paylaşabilir.
 
