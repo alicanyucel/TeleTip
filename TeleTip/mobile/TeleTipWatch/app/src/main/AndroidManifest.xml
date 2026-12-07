@@ -52,6 +52,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".VideoPlayerActivity"
+            android:exported="false" />
+        <service
+            android:name=".PhoneVideoTransferService"
+            android:exported="true"
+            android:permission="com.google.android.gms.permission.BIND_LISTENER">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.BIND_LISTENER" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/teletip/video" />
+            </intent-filter>
+        </service>
         <service android:name="org.eclipse.paho.android.service.MqttService" />
         <service
             android:name=".HealthMonitoringService"

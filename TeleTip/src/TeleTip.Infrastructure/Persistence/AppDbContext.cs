@@ -20,6 +20,11 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<ConsultationReadinessChecklist> ConsultationReadinessChecklists => Set<ConsultationReadinessChecklist>();
         public DbSet<IoTDevice> IoTDevices => Set<IoTDevice>();
         public DbSet<HealthMeasurement> HealthMeasurements => Set<HealthMeasurement>();
+        public DbSet<PatientSymptomEntry> PatientSymptomEntries => Set<PatientSymptomEntry>();
+        public DbSet<PatientCarePlan> PatientCarePlans => Set<PatientCarePlan>();
+        public DbSet<PatientCarePlanGoal> PatientCarePlanGoals => Set<PatientCarePlanGoal>();
+        public DbSet<PatientCarePlanReview> PatientCarePlanReviews => Set<PatientCarePlanReview>();
+        public DbSet<MedicationAdherenceEntry> MedicationAdherenceEntries => Set<MedicationAdherenceEntry>();
         public DbSet<Prescription> Prescriptions => Set<Prescription>();
         public DbSet<MedicalReport> MedicalReports => Set<MedicalReport>();
         public DbSet<AiAnalysis> AiAnalyses => Set<AiAnalysis>();
@@ -57,6 +62,11 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<ConsultationReadinessChecklist>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<IoTDevice>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<HealthMeasurement>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<PatientSymptomEntry>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<PatientCarePlan>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<PatientCarePlanGoal>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<PatientCarePlanReview>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<MedicationAdherenceEntry>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<Prescription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<MedicalReport>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<AiAnalysis>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
@@ -130,6 +140,7 @@ namespace MyProject.Infrastructure.Persistence
                 entity.ToTable("TelemedicineConsultations");
                 entity.Property(p => p.Status).HasConversion<string>().HasMaxLength(30);
                 entity.Property(p => p.Notes).HasMaxLength(4000);
+                entity.Property(p => p.CancellationReason).HasMaxLength(500);
                 entity.HasIndex(p => new { p.PatientId, p.ScheduledAt });
                 entity.HasIndex(p => new { p.DoctorId, p.ScheduledAt, p.Status });
             });
@@ -165,6 +176,57 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(p => p.Unit).HasMaxLength(30).IsRequired();
                 entity.Property(p => p.Value).HasPrecision(18, 4);
                 entity.HasIndex(p => new { p.PatientId, p.MeasuredAt });
+            });
+
+            modelBuilder.Entity<PatientSymptomEntry>(entity =>
+            {
+                entity.ToTable("PatientSymptomEntries");
+                entity.Property(item => item.TenantId).HasMaxLength(100);
+                entity.Property(item => item.Symptom).HasMaxLength(120).IsRequired();
+                entity.Property(item => item.Notes).HasMaxLength(2000);
+                entity.HasIndex(item => new { item.TenantId, item.PatientId, item.ReportedAtUtc });
+            });
+
+            modelBuilder.Entity<PatientCarePlan>(entity =>
+            {
+                entity.ToTable("PatientCarePlans");
+                entity.Property(item => item.TenantId).HasMaxLength(100);
+                entity.Property(item => item.Title).HasMaxLength(160).IsRequired();
+                entity.Property(item => item.Summary).HasMaxLength(4000);
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+                entity.HasIndex(item => new { item.TenantId, item.PatientId, item.Status, item.StartsAtUtc });
+            });
+
+            modelBuilder.Entity<PatientCarePlanGoal>(entity =>
+            {
+                entity.ToTable("PatientCarePlanGoals");
+                entity.Property(item => item.TenantId).HasMaxLength(100);
+                entity.Property(item => item.Title).HasMaxLength(160).IsRequired();
+                entity.Property(item => item.Description).HasMaxLength(2000);
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+                entity.HasIndex(item => new { item.TenantId, item.CarePlanId, item.Status, item.DueAtUtc });
+                entity.HasOne<PatientCarePlan>().WithMany().HasForeignKey(item => item.CarePlanId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PatientCarePlanReview>(entity =>
+            {
+                entity.ToTable("PatientCarePlanReviews");
+                entity.Property(item => item.TenantId).HasMaxLength(100);
+                entity.Property(item => item.Notes).HasMaxLength(4000).IsRequired();
+                entity.HasIndex(item => new { item.TenantId, item.CarePlanId, item.ReviewedAtUtc });
+                entity.HasOne<PatientCarePlan>().WithMany().HasForeignKey(item => item.CarePlanId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<MedicationAdherenceEntry>(entity =>
+            {
+                entity.ToTable("MedicationAdherenceEntries");
+                entity.Property(item => item.TenantId).HasMaxLength(100);
+                entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+                entity.Property(item => item.Notes).HasMaxLength(1000);
+                entity.HasIndex(item => new { item.TenantId, item.PatientId, item.ScheduledAtUtc });
+                entity.HasIndex(item => new { item.TenantId, item.PrescriptionId, item.ScheduledAtUtc })
+                    .IsUnique().HasFilter("[IsDeleted] = 0");
+                entity.HasOne<Prescription>().WithMany().HasForeignKey(item => item.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<Prescription>(entity =>

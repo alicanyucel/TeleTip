@@ -101,7 +101,33 @@ public sealed class PatientHealthTimelineController(AppDbContext db) : Controlle
                 item.Id, "EmergencyIncident", item.CreatedAt, item.Status.ToString(), null))
             .ToListAsync(ct);
 
-        var sources = new[] { measurements, prescriptions, reports, consultations, analyses, emergencies };
+        var symptoms = await db.PatientSymptomEntries.AsNoTracking()
+            .Where(item => item.PatientId == patientId && item.ReportedAtUtc >= startUtc && item.ReportedAtUtc <= endUtc)
+            .OrderByDescending(item => item.ReportedAtUtc)
+            .Take(MaximumReturnedEvents + 1)
+            .Select(item => new PatientTimelineEvent(
+                item.Id, "PatientSymptom", item.ReportedAtUtc, $"{item.Symptom} (şiddet {item.Severity}/10)", null))
+            .ToListAsync(ct);
+
+        var carePlans = await db.PatientCarePlans.AsNoTracking()
+            .Where(item => item.PatientId == patientId && item.CreatedAt >= startUtc && item.CreatedAt <= endUtc)
+            .OrderByDescending(item => item.CreatedAt)
+            .Take(MaximumReturnedEvents + 1)
+            .Select(item => new PatientTimelineEvent(item.Id, "CarePlan", item.CreatedAt,
+                $"{item.Title}: {item.Status}", null))
+            .ToListAsync(ct);
+
+        var medicationEvents = await (
+            from entry in db.MedicationAdherenceEntries.AsNoTracking()
+            join prescription in db.Prescriptions.AsNoTracking() on entry.PrescriptionId equals prescription.Id
+            where entry.PatientId == patientId && prescription.PatientId == patientId &&
+                entry.ScheduledAtUtc >= startUtc && entry.ScheduledAtUtc <= endUtc
+            orderby entry.ScheduledAtUtc descending
+            select new PatientTimelineEvent(entry.Id, "MedicationDose", entry.ScheduledAtUtc,
+                prescription.MedicationName + ": " + entry.Status, null))
+            .Take(MaximumReturnedEvents + 1).ToListAsync(ct);
+
+        var sources = new[] { measurements, prescriptions, reports, consultations, analyses, emergencies, symptoms, carePlans, medicationEvents };
         var sourceLimitReached = sources.Any(source => source.Count > MaximumReturnedEvents);
         var events = sources.SelectMany(source => source.Take(MaximumReturnedEvents))
             .OrderByDescending(item => item.OccurredAtUtc)

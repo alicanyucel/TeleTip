@@ -331,6 +331,13 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | GET | `/api/telecare/patients/{patientId}/device-measurement-agreement?windowDays=30&matchWindowMinutes=10` | Yakın zamanlarda farklı cihazlardan gelen aynı tür ve birimdeki ölçümlerin farklarını karşılaştırır; cihaz doğruluğu veya kalibrasyonu hakkında hüküm vermez. (DoctorOrPatient; 1–90 gün, 1–60 dakika) |
 | GET | `/api/telecare/patients/{patientId}/health-timeline?fromUtc=...&toUtc=...&page=1&pageSize=100` | Ölçüm, reçete, rapor, görüşme, analiz ve acil durum kayıtlarını kaynak kimlikleriyle tek, sayfalı zaman çizelgesinde birleştirir. (DoctorOrPatient; en fazla 90 gün) |
 | GET | `/api/telecare/patients/{patientId}/measurement-integrity?fromUtc=...&toUtc=...` | Ölçümlerde olası birebir mükerrer kayıtları, eksik/etkin olmayan cihaz kaynaklarını ve zaman damgası tutarsızlıklarını denetler; veriyi değiştirmez. (DoctorOrPatient; en fazla 90 gün) |
+| GET | `/api/telecare/patients/{patientId}/symptoms?fromUtc=...&toUtc=...&page=1&pageSize=50` | Hastanın beyan ettiği belirti günlüğünü listeler; erişim hastanın kendisi veya atanmış doktorla sınırlıdır. |
+| POST | `/api/telecare/patients/{patientId}/symptoms` | Hastanın kendi belirti kaydını oluşturur; şiddet 1–10, notlar en fazla 2.000 karakterdir. |
+| GET | `/api/telecare/patients/{patientId}/symptoms/summary?fromUtc=...&toUtc=...` | Belirti sayısı, ortalama şiddet ve en sık kaydedilen belirtileri tanı iddiası olmadan özetler. (DoctorOrPatient; en fazla 90 gün) |
+| GET | `/api/telecare/patients/{patientId}/symptoms/trends?fromUtc=...&toUtc=...` | Günlük belirti sayısı ve bildirilen şiddet eğilimini döndürür; klinik risk değerlendirmesi değildir. (DoctorOrPatient; en fazla 90 gün) |
+| GET | `/api/telecare/patients/{patientId}/symptoms/{entryId}` | Belirti günlüğü kaydını döndürür. (DoctorOrPatient) |
+| PUT | `/api/telecare/patients/{patientId}/symptoms/{entryId}` | Hastanın kendi belirti kaydını günceller. (Patient) |
+| DELETE | `/api/telecare/patients/{patientId}/symptoms/{entryId}` | Hastanın kendi belirti kaydını geri alınabilir biçimde siler. (Patient) |
 | GET | `/api/telecare/patients/{patientId}/fhir-r4-bundle?fromUtc=...&toUtc=...` | Erişilebilir hastanın profili, ölçümleri, görüşmeleri, reçeteleri ve raporlarını FHIR R4 Bundle olarak dışa aktarır. (DoctorOrPatient; en fazla 90 gün) |
 | GET | `/api/telecare/prescriptions` | Kullanıcının erişebildiği reçeteleri listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/prescriptions/{id}` | Reçete ayrıntılarını döndürür. (DoctorOrPatient) |
@@ -368,6 +375,21 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | POST | `/api/telecare/waitlist/{id}/accept` | Hasta süresi geçmemiş teklifi kabul eder ve randevu oluşturur. (Patient) |
 | DELETE | `/api/telecare/waitlist/{id}` | Hasta kendi bekleme listesi kaydını iptal eder. (Patient) |
 | GET | `/api/telecare/ice-servers?consultationId={guid}` | Görüşme için STUN/TURN adresleri ve geçici TURN kimlik bilgileri döndürür. (DoctorOrPatient) |
+| GET | `/api/endpoints/count` | Uygulamada çalışma anında eşlenen HTTP route uç noktalarının gerçek sayısını döndürür. |
+
+#### Demo bakım iş akışları
+
+Controller'larda toplam **301 açık HTTP action route'u** bulunur; çalışma anındaki kesin sayı için `GET /api/endpoints/count` kullanılır. Bu sayı kalite veya klinik kapsam ölçüsü değildir; aşağıdaki yeni aileler gerçek kayıt, yetki ve durum geçişleri sağlar.
+
+| Route family | Kapsam |
+|---|---|
+| `/api/telecare/patients/{patientId}/care-plans/**` | Doktor bakım planı, ölçülebilir hedefler, ilerleme ve inceleme kaydı oluşturur; hasta kendi hedef ilerlemesini günceller. |
+| `/api/telecare/patients/{patientId}/medication-adherence/**` | Hasta reçetesine bağlı alınan/geciken/atlanan doz olayını kaydeder; tarihe göre günlüğü ve kayıt dağılımını görür. Yokluğu atlanan doz sayılmaz. |
+| `/api/telecare/patients/{patientId}/measurement-insights/**` | Ölçümlerin zaman aralığı, eğilim, kaynak cihaz ve betimleyici dağılım görünümlerini sağlar; tanı üretmez. |
+| `/api/telecare/agenda/**` ve `/api/telecare/consultations/{id}/...` | Katılımcı ajandası, onay, görüşme başlatma/tamamlama/iptal ve süre bilgilerini yönetir. |
+| `/api/telecare/notifications/inbox/**` | Bildirim kutusunu okundu durumu ve türe göre filtreler; tekil ve toplu okundu işlemleri sunar. |
+| `/api/care-action-items/**` | Bakım konferansından çıkan doktor takip görevlerini atar, son tarih ve durumlarını izler. |
+| `/api/telecare/patients/{patientId}/symptoms/**` | Belirti günlüğü için takvim, sıklık, dağılım ve CSV dışa aktarım görünümleri sunar; yüksek şiddet filtresi triyaj değildir. |
 
 #### Tele-tıp güncelleme ve silme işlemleri — `/api/telecare`
 
@@ -710,7 +732,7 @@ Ollama üzerinden çalışan yerel AI analiz motoru; hastanın son sağlık öl�
 }
 ```
 
-Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `ClinicalHandover`, `PlainLanguageExplanation`, `SymptomTimeline`, `VisitQuestionPreparation`, `TeamMeetingSummary` ve `DicomMetadataReview` şeklindedir. Ek olarak `POST /api/telecare/analyses/clinical-handover`, `/plain-language`, `/symptom-timeline` ve `/visit-questions` uçları hasta ve isteğe bağlı görüşme kimliği alır; yetki kontrolünden sonra gerekli kayıtları sunucu tarafında toplar ve sonucu `AiAnalysis` tablosuna kaydeder. Hekimlerin acil durum profilini AI bağlamına ekleyebilmesi için hastanın profil paylaşım izni açık olmalıdır. Belirti zaman çizelgesi, ayrı yapılandırılmış belirti kaydı bulunmadığından yalnızca görüşme notu/mesajları ve acil durum olaylarında açıkça yazılanları listeler; ölçümden belirti çıkarmaz. Bu dört yeni analiz tanı/tedavi üretmez ve risk puanı oluşturmaz. Analiz sonucu ve diğer analiz kayıtları `GET /api/telecare/analyses/{id}` üzerinden, mevcut hasta erişim kurallarıyla alınır.
+Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `ClinicalHandover`, `PlainLanguageExplanation`, `SymptomTimeline`, `VisitQuestionPreparation`, `TeamMeetingSummary` ve `DicomMetadataReview` şeklindedir. Ek olarak `POST /api/telecare/analyses/clinical-handover`, `/plain-language`, `/symptom-timeline` ve `/visit-questions` uçları hasta ve isteğe bağlı görüşme kimliği alır; yetki kontrolünden sonra gerekli kayıtları sunucu tarafında toplar ve sonucu `AiAnalysis` tablosuna kaydeder. Hekimlerin acil durum profilini AI bağlamına ekleyebilmesi için hastanın profil paylaşım izni açık olmalıdır. Belirti zaman çizelgesi analizi yalnızca görüşme notu/mesajları ve acil durum olaylarında açıkça yazılanları listeler; yeni belirti günlüğü kayıtlarını veya ölçümlerden çıkarım yapılan belirtileri içermez. Bu analizler tanı/tedavi üretmez ve risk puanı oluşturmaz. Analiz sonucu ve diğer analiz kayıtları `GET /api/telecare/analyses/{id}` üzerinden, mevcut hasta erişim kurallarıyla alınır.
 
 ### Kişisel sağlık ölçüm sürekliliği
 
@@ -720,9 +742,13 @@ Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `Clinical
 
 `GET /api/telecare/patients/{patientId}/device-measurement-agreement?windowDays=30&matchWindowMinutes=10` farklı cihazların aynı hastaya ait, aynı tür ve birimdeki yakın zamanlı ölçümlerini karşılaştırır. Yanıt; karşılaştırılan cihaz çiftlerini, mutlak ve göreli farkı, medyan ve en yüksek gözlenen farkı içerir. En fazla 50.000 ölçüm sorgulanır ve en fazla 50.000 karşılaştırma değerlendirilir; sınır aşılırsa `AnalysisTruncated` belirtilir. Karşılaştırma bir cihazı doğru veya hatalı ilan etmez, klinik eşik kullanmaz ve otomatik sağlık kararı oluşturmaz.
 
+### Hasta belirti günlüğü
+
+Hasta `POST /api/telecare/patients/{patientId}/symptoms` ile kendi belirti bildirimini kaydeder. Gövde `symptom`, 1–10 aralığında `severity`, isteğe bağlı `notes` ve ISO-8601 `reportedAtUtc` alanlarını taşır. Hasta kendi kayıtlarını oluşturabilir, güncelleyebilir ve geri alınabilir biçimde silebilir; atanmış doktor kayıtları okuyabilir. Liste, özet, eğilim, takvim, sıklık, şiddet dağılımı ve CSV dışa aktarım sorguları en fazla 90 günlük aralığı destekler. CSV formül enjeksiyonu karakterleri güvenli biçimde etkisizleştirilir. Özetler yalnızca hasta beyanlarını toplar; tanı, tedavi önerisi veya acil triyaj kararı üretmez.
+
 ### Kaynak bağlantılı sağlık zaman çizelgesi
 
-`GET /api/telecare/patients/{patientId}/health-timeline?fromUtc=2026-12-01T00:00:00Z&toUtc=2026-12-07T00:00:00Z&page=1&pageSize=100` ölçüm, reçete, rapor, tele-tıp görüşmesi, AI analiz özeti ve acil durum olaylarını tek zaman sıralı yanıtta birleştirir. Her olay kendi kaynak türü ve kayıt kimliğini taşır; yanıt reçete talimatlarını, rapor içeriğini veya klinik notları topluca ifşa etmez. Aralık en fazla 90 gün, sayfa boyutu en fazla 200 ve her kaynak sorgusu en fazla 5.000 olayla sınırlıdır. Bu görünüm olaylar arasında neden-sonuç ilişkisi kurmaz.
+`GET /api/telecare/patients/{patientId}/health-timeline?fromUtc=2026-12-01T00:00:00Z&toUtc=2026-12-07T00:00:00Z&page=1&pageSize=100` ölçüm, belirti günlüğü kaydı, bakım planı, doz günlüğü olayı, reçete, rapor, tele-tıp görüşmesi, AI analiz özeti ve acil durum olaylarını tek zaman sıralı yanıtta birleştirir. Her olay kendi kaynak türü ve kayıt kimliğini taşır; yanıt reçete talimatlarını, rapor içeriğini veya klinik notları topluca ifşa etmez. Aralık en fazla 90 gün, sayfa boyutu en fazla 200 ve her kaynak sorgusu en fazla 5.000 olayla sınırlıdır. Bu görünüm olaylar arasında neden-sonuç ilişkisi kurmaz.
 
 ### Ölçüm kaynağı ve bütünlük denetimi
 
@@ -783,6 +809,8 @@ mobile/TeleTipWatch
 ```
 
 Galaxy Watch 8 uygulaması Health Services üzerinden canlı nabız alır. Android Studio'dan `mobile/TeleTipWatch` projesini açıp `app` modülünü saate kurun. Saati Wi-Fi üzerinden erişebilen bir MQTT broker'a bağlayın; geliştirmede broker adresi `tcp://<broker-LAN-IP>:1883`, TLS broker'da `ssl://<broker-host>:8883` olabilir. Uygulamada broker adresini, tenant ID ve hasta UUID'sini girip önce MQTT bağlantısını kurun, ardından nabız ölçümünü başlatın. Android'in sensör izni sorusunu onaylayın ve canlı ölçüm süresince uygulamayı açık tutun. Ölçüm, her nabız örneğinde backend'e yayınlanır.
+
+Video izlemek için `:app:assembleDebug` ile Wear OS APK'sını saate, `:phone:assembleDebug` ile `phone` modülünün APK'sını eşlenmiş Android telefona yükleyin. Saatte **Örnek videoyu izle** düğmesi kısa bir test klibini saatte oluşturup çevrimdışı oynatır. **Telefondaki videoyu aç** telefondaki TeleTip Video uygulamasını açar; telefondan seçilen video yüzde göstergesiyle saate aktarılır ve aktarım bitince saatin oynatıcısı otomatik açılır. Aktarım büyük veri bloklarıyla yapılır; gerçek hız Bluetooth bağlantısı, dosya boyutu ve cihazlara göre değişir. Video seçici açılmazsa telefona `TeleTipVideoCompanion-Debug.apk` kurulu olduğunu ve Wear OS Veri Katmanı bağlantısını doğrulayın. Media3 yaygın MP4, WebM, MKV ve 3GP türlerini destekleyebilir; FLV yerleşik olarak desteklenmez ve her türde gerçek oynatma ses/video codec'inin cihaza uygun olmasına bağlıdır.
 
 > `127.0.0.1` veya `localhost` saatten erişilebilen broker adresi değildir; broker'ın LAN adresini kullanın. MQTT broker erişim bilgileri uygulama ekranından girilebilir. Sağlık verisini gerçek ortamda yalnızca TLS ve kimlik doğrulamalı bir broker üzerinden gönderin.
 

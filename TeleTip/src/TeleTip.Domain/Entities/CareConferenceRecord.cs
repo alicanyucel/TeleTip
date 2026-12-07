@@ -96,6 +96,29 @@ public sealed class CareActionItem : Entity
         MarkUpdated();
         return Result.Success();
     }
+
+    public Result UpdateDetails(string description, DateTime? dueAt)
+    {
+        if (Status is CareActionItemStatus.Completed or CareActionItemStatus.Cancelled)
+            return Result.Failure(Error.Validation(nameof(Status), "A closed action item cannot be changed."));
+        if (string.IsNullOrWhiteSpace(description) || description.Trim().Length > 1000)
+            return Result.Failure(Error.Validation(nameof(Description), "Description is required and cannot exceed 1,000 characters."));
+        Description = description.Trim();
+        DueAt = dueAt?.ToUniversalTime();
+        MarkUpdated();
+        return Result.Success();
+    }
+
+    public Result Reassign(Guid assignedDoctorId)
+    {
+        if (Status is CareActionItemStatus.Completed or CareActionItemStatus.Cancelled)
+            return Result.Failure(Error.Validation(nameof(Status), "A closed action item cannot be reassigned."));
+        if (assignedDoctorId == Guid.Empty)
+            return Result.Failure(Error.Validation(nameof(AssignedDoctorId), "An assigned clinician is required."));
+        AssignedDoctorId = assignedDoctorId;
+        MarkUpdated();
+        return Result.Success();
+    }
 }
 
 public enum CareConferenceActorRole

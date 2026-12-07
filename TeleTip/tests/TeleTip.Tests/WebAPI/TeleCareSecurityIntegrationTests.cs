@@ -26,6 +26,18 @@ namespace MyProject.Tests.WebAPI;
 public sealed class TeleCareSecurityIntegrationTests
 {
     [Fact]
+    public async Task EndpointCount_ReportsAtLeast300MappedRoutes()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+
+        var response = await application.Client.GetAsync("/api/endpoints/count");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        content.RootElement.GetProperty("totalEndpoints").GetInt32().Should().BeGreaterThanOrEqualTo(300);
+    }
+
+    [Fact]
     public async Task AnonymousUser_CannotReadChatHistory()
     {
         await using var application = await SecurityTestApplication.StartAsync();

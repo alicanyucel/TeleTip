@@ -65,6 +65,13 @@ namespace MyProject.Domain.Entities
             ReadAt = DateTime.UtcNow;
             MarkUpdated();
         }
+
+        public void MarkAsUnread()
+        {
+            IsRead = false;
+            ReadAt = null;
+            MarkUpdated();
+        }
     }
 
     public enum NotificationType
