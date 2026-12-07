@@ -16,6 +16,7 @@ using MyProject.Infrastructure.Persistence;
 using MyProject.Domain.Entities;
 using MyProject.WebAPI.Hubs;
 using MyProject.WebAPI.Middleware;
+using MyProject.WebAPI.Navigation;
 using MyProject.WebAPI.Options;
 using MyProject.WebAPI.Security;
 using OpenTelemetry.Metrics;
@@ -35,6 +36,20 @@ builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configurati
 // ── Application + Infrastructure ──────────────────────────────────────────
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsProduction());
+builder.Services.AddOptions<MapRoutingOptions>()
+    .Bind(builder.Configuration.GetSection(MapRoutingOptions.SectionName))
+    .Validate(options => Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps),
+        "MapRouting:BaseUrl must be an absolute HTTP or HTTPS URL.")
+    .Validate(options => options.TimeoutSeconds is > 0 and <= 60,
+        "MapRouting:TimeoutSeconds must be between 1 and 60.")
+    .ValidateOnStart();
+builder.Services.AddHttpClient<IMapRoutingService, OsrmMapRoutingService>((serviceProvider, client) =>
+{
+    var options = serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<MapRoutingOptions>>().Value;
+    client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/", UriKind.Absolute);
+    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+});
 
 // ── Controllers + OpenAPI ─────────────────────────────────────────────────
 builder.Services.AddControllers();

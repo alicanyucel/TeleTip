@@ -8,6 +8,7 @@ using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
 using MyProject.WebAPI.Contracts;
 using MyProject.WebAPI.Hubs;
+using MyProject.WebAPI.Navigation;
 using MyProject.WebAPI.Security;
 using ApiParticipantRole = MyProject.WebAPI.Contracts.ConsultationParticipantRole;
 
@@ -16,7 +17,10 @@ namespace MyProject.WebAPI.Controllers;
 [ApiController]
 [Authorize(Policy = "DoctorOrPatient")]
 [Route("api/emergency")]
-public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<EmergencyHub> emergencyHub) : ControllerBase
+public sealed class EmergencyOperationsController(
+    AppDbContext db,
+    IHubContext<EmergencyHub> emergencyHub,
+    IMapRoutingService mapRoutingService) : ControllerBase
 {
     private static readonly TimeSpan LocationFreshness = TimeSpan.FromMinutes(2);
 
@@ -53,8 +57,8 @@ public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<E
         return Ok(response);
     }
 
-    /// <summary>Güncel GPS'i, müsaitliği ve istenen ekipman yeteneklerini dikkate alarak ambulans önerileri sunar.</summary>
-    /// <remarks>Varış süresi trafik verisi içermeyen, kuş uçuşu mesafeye dayalı yaklaşık tahmindir; sevk kararı operatöre aittir.</remarks>
+    /// <summary>Yol ağına göre mesafe ve süre hesaplayıp güncel, müsait ambulansları önerir.</summary>
+    /// <remarks>Rota tahmini harita yol ağına dayanır; canlı trafik ve acil araç önceliği içermeyebilir. Sevk kararını operatör verir.</remarks>
     [HttpGet("incidents/{id:guid}/response-recommendation")]
     [Authorize(Policy = "Doctor")]
     public async Task<IActionResult> GetResponseRecommendation(Guid id, [FromQuery] string[]? requiredCapabilities, CancellationToken ct)
@@ -82,7 +86,6 @@ public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<E
             .ToListAsync(ct);
         var candidates = fleet.Select(item =>
         {
-            var distanceMeters = DistanceInMeters(incident.Latitude, incident.Longitude, item.Latitude, item.Longitude);
             var isLocationFresh = item.LastHeartbeatAt is DateTime heartbeatAt && now - heartbeatAt <= LocationFreshness;
             var missing = required.Except(item.Capabilities, StringComparer.OrdinalIgnoreCase).ToArray();
             var eligible = item.Status == AmbulanceStatus.Available && isLocationFresh && missing.Length == 0;
@@ -93,20 +96,239 @@ public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<E
                 reasons.Add("No GPS heartbeat received within the last two minutes.");
             if (missing.Length > 0)
                 reasons.Add($"Missing required capabilities: {string.Join(", ", missing)}.");
+            return new CandidateContext(item, eligible, reasons);
+        }).ToList();
+
+        Dictionary<Guid, DrivingRoute?> routes;
+        try
+        {
+            using var routeGate = new SemaphoreSlim(4);
+            var routeResults = await Task.WhenAll(candidates
+                .Where(candidate => candidate.IsEligible)
+                .Select(async candidate =>
+                {
+                    await routeGate.WaitAsync(ct);
+                    try
+                    {
+                        var route = await mapRoutingService.GetDrivingRouteAsync(
+                            candidate.Ambulance.Latitude,
+                            candidate.Ambulance.Longitude,
+                            incident.Latitude,
+                            incident.Longitude,
+                            ct);
+                        return (candidate.Ambulance.Id, Route: route);
+                    }
+                    finally
+                    {
+                        routeGate.Release();
+                    }
+                }));
+            routes = routeResults.ToDictionary(result => result.Id, result => result.Route);
+        }
+        catch (MapRoutingException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, exception.Message);
+        }
+
+        var responseCandidates = candidates.Select(candidate =>
+        {
+            routes.TryGetValue(candidate.Ambulance.Id, out var route);
+            var reasons = candidate.Reasons;
+            var eligible = candidate.IsEligible && route is not null;
+            if (candidate.IsEligible && route is null)
+                reasons.Add("No driving route is available from the ambulance to this incident.");
+
             return new ResponseCandidate(
-                MapAmbulance(item),
-                Math.Round(distanceMeters),
-                Math.Ceiling(distanceMeters / 1000d / 40d * 60d),
+                MapAmbulance(candidate.Ambulance),
+                route is null ? null : Math.Round(route.DistanceMeters),
+                route is null ? null : Math.Ceiling(route.DurationSeconds / 60d),
                 eligible,
-                reasons);
-        }).OrderBy(item => item.EstimatedDistanceMeters).ToList();
+                reasons,
+                route is null ? null : $"/api/emergency/incidents/{id:D}/route?ambulanceId={candidate.Ambulance.Id:D}");
+        }).OrderBy(candidate => candidate.EstimatedArrivalMinutes ?? double.MaxValue).ToList();
 
         return Ok(new ResponseRecommendationResponse(
             id,
             now,
-            "ETA is a straight-line-distance estimate at 40 km/h; it is not a traffic-aware route estimate.",
-            candidates.FirstOrDefault(item => item.Eligible),
-            candidates));
+            "Distance and duration follow the map provider's driving road network. Live traffic and emergency-vehicle priority may not be included; confirm the route before dispatch.",
+            responseCandidates.FirstOrDefault(candidate => candidate.Eligible),
+            responseCandidates));
+    }
+
+    /// <summary>Bir ambulansın olay yerine yol ağı üzerinden rotasını ve haritada çizilebilir GeoJSON geometrisini döndürür.</summary>
+    /// <remarks>GeoJSON koordinatları [longitude, latitude] sırasındadır. Tahmin canlı trafik veya acil araç önceliği içermez; resmî acil durum navigasyonunun yerine geçmez.</remarks>
+    [HttpGet("incidents/{id:guid}/route")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> GetIncidentRoute(Guid id, [FromQuery] Guid ambulanceId, CancellationToken ct)
+    {
+        if (!TryGetDoctor(out var operatorId))
+            return Forbid();
+
+        var incident = await db.EmergencyIncidents.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id && item.OperatorId == operatorId, ct);
+        if (incident is null)
+            return NotFound();
+        if (incident.Status is EmergencyIncidentStatus.Completed or EmergencyIncidentStatus.Cancelled)
+            return Conflict("A route is not available for a completed or cancelled incident.");
+
+        var ambulance = await db.Ambulances.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == ambulanceId, ct);
+        if (ambulance is null)
+            return NotFound("Ambulance was not found.");
+        if (ambulance.Status == AmbulanceStatus.Offline ||
+            ambulance.LastHeartbeatAt is not DateTime heartbeatAt ||
+            DateTime.UtcNow - heartbeatAt > LocationFreshness)
+            return Conflict("A current ambulance GPS location is required to calculate a route.");
+        if (incident.AmbulanceId is Guid assignedAmbulanceId && assignedAmbulanceId != ambulanceId)
+            return Conflict("The route ambulance does not match the ambulance assigned to this incident.");
+        if (incident.AmbulanceId is null && ambulance.Status != AmbulanceStatus.Available)
+            return Conflict("Only an available ambulance can be previewed before assignment.");
+
+        try
+        {
+            var route = await mapRoutingService.GetDrivingRouteAsync(
+                ambulance.Latitude,
+                ambulance.Longitude,
+                incident.Latitude,
+                incident.Longitude,
+                ct);
+            if (route is null)
+                return UnprocessableEntity("The map provider could not find a driving route between these locations.");
+
+            return Ok(new AmbulanceRouteResponse(
+                id,
+                ambulanceId,
+                route.DistanceMeters,
+                Math.Round(route.DistanceMeters / 1000d, 2),
+                route.DurationSeconds,
+                Math.Ceiling(route.DurationSeconds / 60d),
+                new GeoJsonLineString("LineString", route.Coordinates),
+                "OSRM",
+                "Map road-network estimate; live traffic and emergency-vehicle priority may not be included."));
+        }
+        catch (MapRoutingException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, exception.Message);
+        }
+    }
+
+    /// <summary>Ambulans ile olay yeri arasındaki en fazla üç alternatif yol rotasını ve haritada çizilebilir geometrilerini döndürür.</summary>
+    /// <remarks>Alternatifler harita servisinin sunduğu yol seçenekleridir; canlı trafik ve acil araç önceliği içermeyebilir.</remarks>
+    [HttpGet("incidents/{id:guid}/route-alternatives")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> GetIncidentRouteAlternatives(Guid id, [FromQuery] Guid ambulanceId, CancellationToken ct)
+    {
+        if (!TryGetDoctor(out var operatorId))
+            return Forbid();
+
+        var incident = await db.EmergencyIncidents.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id && item.OperatorId == operatorId, ct);
+        if (incident is null)
+            return NotFound();
+        if (incident.Status is EmergencyIncidentStatus.Completed or EmergencyIncidentStatus.Cancelled)
+            return Conflict("Routes are not available for a completed or cancelled incident.");
+
+        var ambulance = await db.Ambulances.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == ambulanceId, ct);
+        if (ambulance is null)
+            return NotFound("Ambulance was not found.");
+        if (ambulance.Status == AmbulanceStatus.Offline ||
+            ambulance.LastHeartbeatAt is not DateTime heartbeatAt ||
+            DateTime.UtcNow - heartbeatAt > LocationFreshness)
+            return Conflict("A current ambulance GPS location is required to calculate route alternatives.");
+        if (incident.AmbulanceId is Guid assignedAmbulanceId && assignedAmbulanceId != ambulanceId)
+            return Conflict("The route ambulance does not match the ambulance assigned to this incident.");
+        if (incident.AmbulanceId is null && ambulance.Status != AmbulanceStatus.Available)
+            return Conflict("Only an available ambulance can be previewed before assignment.");
+
+        try
+        {
+            var routes = await mapRoutingService.GetDrivingRoutesAsync(
+                ambulance.Latitude,
+                ambulance.Longitude,
+                incident.Latitude,
+                incident.Longitude,
+                ct);
+            if (routes.Count == 0)
+                return UnprocessableEntity("The map provider could not find a driving route between these locations.");
+
+            var alternatives = routes.Select((route, index) => new AmbulanceRouteAlternativeResponse(
+                index + 1,
+                route.DistanceMeters,
+                Math.Round(route.DistanceMeters / 1000d, 2),
+                route.DurationSeconds,
+                Math.Ceiling(route.DurationSeconds / 60d),
+                new GeoJsonLineString("LineString", route.Coordinates))).ToArray();
+
+            return Ok(new AmbulanceRouteAlternativesResponse(
+                id,
+                ambulanceId,
+                DateTime.UtcNow,
+                "OSRM",
+                "Alternatives are road-network estimates; live traffic and emergency-vehicle priority may not be included.",
+                alternatives));
+        }
+        catch (MapRoutingException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, exception.Message);
+        }
+    }
+
+    /// <summary>Ambulansın olay yerine ilerlemesi için Türkçe dönüş talimatlarını, yol adlarını ve manevra konumlarını döndürür.</summary>
+    /// <remarks>Bu yönlendirme yardımcısıdır; canlı trafik, siren önceliği veya resmî acil araç navigasyonu sağlamaz.</remarks>
+    [HttpGet("incidents/{id:guid}/route-guidance")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> GetIncidentRouteGuidance(Guid id, [FromQuery] Guid ambulanceId, CancellationToken ct)
+    {
+        if (!TryGetDoctor(out var operatorId))
+            return Forbid();
+
+        var incident = await db.EmergencyIncidents.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id && item.OperatorId == operatorId, ct);
+        if (incident is null)
+            return NotFound();
+        if (incident.Status is EmergencyIncidentStatus.Completed or EmergencyIncidentStatus.Cancelled)
+            return Conflict("Navigation guidance is not available for a completed or cancelled incident.");
+
+        var ambulance = await db.Ambulances.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == ambulanceId, ct);
+        if (ambulance is null)
+            return NotFound("Ambulance was not found.");
+        if (ambulance.Status == AmbulanceStatus.Offline ||
+            ambulance.LastHeartbeatAt is not DateTime heartbeatAt ||
+            DateTime.UtcNow - heartbeatAt > LocationFreshness)
+            return Conflict("A current ambulance GPS location is required to calculate navigation guidance.");
+        if (incident.AmbulanceId is Guid assignedAmbulanceId && assignedAmbulanceId != ambulanceId)
+            return Conflict("The route ambulance does not match the ambulance assigned to this incident.");
+        if (incident.AmbulanceId is null && ambulance.Status != AmbulanceStatus.Available)
+            return Conflict("Only an available ambulance can be previewed before assignment.");
+
+        try
+        {
+            var route = await mapRoutingService.GetDrivingRouteAsync(
+                ambulance.Latitude,
+                ambulance.Longitude,
+                incident.Latitude,
+                incident.Longitude,
+                ct);
+            if (route is null)
+                return UnprocessableEntity("The map provider could not find a driving route between these locations.");
+
+            return Ok(new AmbulanceRouteGuidanceResponse(
+                id,
+                ambulanceId,
+                route.DistanceMeters,
+                Math.Round(route.DistanceMeters / 1000d, 2),
+                route.DurationSeconds,
+                Math.Ceiling(route.DurationSeconds / 60d),
+                route.Steps,
+                "OSRM",
+                "Guidance is a road-network estimate; live traffic and emergency-vehicle priority may not be included."));
+        }
+        catch (MapRoutingException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, exception.Message);
+        }
     }
 
     /// <summary>Operatör JWT'siyle veya atanmış ambulansın X-Ambulance-Token anahtarıyla görev alındı onayı kaydeder.</summary>
@@ -470,17 +692,7 @@ public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<E
             incident.AccuracyMeters, incident.AddressHint, incident.Status, incident.AmbulanceId, incident.CreatedAt,
             incident.DispatchedAt, incident.ArrivedAt, incident.CompletedAt);
 
-    private static double DistanceInMeters(double latitude1, double longitude1, double latitude2, double longitude2)
-    {
-        const double earthRadiusMeters = 6371000d;
-        var lat1 = latitude1 * Math.PI / 180d;
-        var lat2 = latitude2 * Math.PI / 180d;
-        var deltaLat = (latitude2 - latitude1) * Math.PI / 180d;
-        var deltaLon = (longitude2 - longitude1) * Math.PI / 180d;
-        var haversine = Math.Sin(deltaLat / 2d) * Math.Sin(deltaLat / 2d) +
-                        Math.Cos(lat1) * Math.Cos(lat2) * Math.Sin(deltaLon / 2d) * Math.Sin(deltaLon / 2d);
-        return 2d * earthRadiusMeters * Math.Atan2(Math.Sqrt(haversine), Math.Sqrt(1d - haversine));
-    }
+    private sealed record CandidateContext(Ambulance Ambulance, bool IsEligible, List<string> Reasons);
 
     private static double? Average(IReadOnlyCollection<double> values)
         => values.Count == 0 ? null : Math.Round(values.Average(), 1);
@@ -491,8 +703,49 @@ public sealed class EmergencyOperationsController(AppDbContext db, IHubContext<E
     private sealed record MetricsEvent(Guid IncidentId, EmergencyIncidentEventType Type, DateTime CreatedAt);
 
     public sealed record UpdateAmbulanceAvailabilityRequest(bool Available, string[]? Capabilities);
-    public sealed record ResponseCandidate(AmbulanceResponse Ambulance, double EstimatedDistanceMeters, double EstimatedArrivalMinutes, bool Eligible, List<string> Reasons);
+    public sealed record ResponseCandidate(
+        AmbulanceResponse Ambulance,
+        double? EstimatedDistanceMeters,
+        double? EstimatedArrivalMinutes,
+        bool Eligible,
+        List<string> Reasons,
+        string? RouteUrl);
     public sealed record ResponseRecommendationResponse(Guid IncidentId, DateTime GeneratedAt, string EstimateDisclaimer, ResponseCandidate? Recommended, List<ResponseCandidate> Candidates);
+    public sealed record GeoJsonLineString(string Type, IReadOnlyList<double[]> Coordinates);
+    public sealed record AmbulanceRouteResponse(
+        Guid IncidentId,
+        Guid AmbulanceId,
+        double DistanceMeters,
+        double DistanceKilometers,
+        double DurationSeconds,
+        double EstimatedArrivalMinutes,
+        GeoJsonLineString Geometry,
+        string MapProvider,
+        string Disclaimer);
+    public sealed record AmbulanceRouteAlternativeResponse(
+        int Rank,
+        double DistanceMeters,
+        double DistanceKilometers,
+        double DurationSeconds,
+        double EstimatedArrivalMinutes,
+        GeoJsonLineString Geometry);
+    public sealed record AmbulanceRouteAlternativesResponse(
+        Guid IncidentId,
+        Guid AmbulanceId,
+        DateTime GeneratedAt,
+        string MapProvider,
+        string Disclaimer,
+        IReadOnlyList<AmbulanceRouteAlternativeResponse> Alternatives);
+    public sealed record AmbulanceRouteGuidanceResponse(
+        Guid IncidentId,
+        Guid AmbulanceId,
+        double DistanceMeters,
+        double DistanceKilometers,
+        double DurationSeconds,
+        double EstimatedArrivalMinutes,
+        IReadOnlyList<DrivingRouteStep> Steps,
+        string MapProvider,
+        string Disclaimer);
     public sealed record IncidentAcknowledgementResponse(Guid IncidentId, EmergencyIncidentEventType Type, DateTime AcknowledgedAt);
     public sealed record UpdatePatientEmergencyProfileRequest(string? Allergies, string? Medications, string? Conditions, string? EmergencyContactName, string? EmergencyContactPhone, bool SharingEnabled);
     public sealed record ShareEmergencyHandoffRequest(bool Confirmed);

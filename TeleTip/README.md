@@ -434,7 +434,10 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 | PUT | `/api/emergency/ambulances/{id}/location` | Operatör ambulans konumunu elle günceller. |
 | PUT | `/api/emergency/ambulances/{id}/status` | Ambulansın müsait veya çevrimdışı durumunu değiştirir. |
 | PUT | `/api/emergency/ambulances/{id}/availability` | Ambulans müsaitliğini ve oksijen/AED yeteneklerini günceller. |
-| GET | `/api/emergency/incidents/{id}/response-recommendation` | Konum, müsaitlik ve ekipmana göre ambulans önerileri sunar. |
+| GET | `/api/emergency/incidents/{id}/response-recommendation` | Yol ağı mesafe/süresine, konum güncelliğine, müsaitliğe ve ekipmana göre ambulans önerileri sunar. |
+| GET | `/api/emergency/incidents/{id}/route?ambulanceId={guid}` | Operatöre ambulans-olay arası km, tahmini süre ve haritada çizilebilir GeoJSON LineString rota döndürür. Yalnızca olayın atanmış doktoru çağırabilir. |
+| GET | `/api/emergency/incidents/{id}/route-alternatives?ambulanceId={guid}` | Aynı yol için en fazla üç alternatif güzergâhı km, ETA ve GeoJSON çizgi geometrisiyle verir; yalnızca olayın atanmış doktoru çağırabilir. |
+| GET | `/api/emergency/incidents/{id}/route-guidance?ambulanceId={guid}` | Türkçe dönüş/yol talimatlarını, manevra konumlarını, km ve ETA'yı döndürür; yalnızca olayın atanmış doktoru çağırabilir. |
 | POST | `/api/emergency/incidents/{id}/acknowledgements` | Operatör veya atanmış ambulans için görevi kabul kaydı oluşturur. |
 | PUT | `/api/emergency/patient-profile` | Hastanın acil durumda paylaşılacak kritik sağlık bilgilerini kaydeder. |
 | GET | `/api/emergency/incidents/{id}/patient-emergency-profile` | Yetkili operatöre hastanın paylaşım izni verdiği kritik bilgileri gösterir ve erişimi kaydeder. |
@@ -444,7 +447,7 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 | GET | `/api/emergency/operations/metrics` | Son 1–90 günün çağrı, eskalasyon ve yanıt/sevk/varış sürelerini raporlar. |
 | POST | `/api/emergency/ambulances/{id}/heartbeat` | Ambulans cihaz anahtarıyla çevrimiçi sinyalini doğrular ve zamanını günceller. |
 
-Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta ve operatör uçlarının rol kısıtları işleme göre değişir. `PUT /api/emergency/ambulances/{id}/device-location` anonim erişime açıktır ancak `X-Ambulance-Token` gerektirir. Ambulans cihaz anahtarı üreten, konum/heartbeat gönderen veya görev onayı veren uçlarda ilgili cihaz anahtarını kullanın.
+Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta ve operatör uçlarının rol kısıtları işleme göre değişir. `PUT /api/emergency/ambulances/{id}/device-location` anonim erişime açıktır ancak `X-Ambulance-Token` gerektirir. Ambulans cihaz anahtarı üreten, konum/heartbeat gönderen veya görev onayı veren uçlarda ilgili cihaz anahtarını kullanın. Rota hesabı OSRM uyumlu yönlendirme servisini kullanır; varsayılan `http://localhost:5000/` adresinde OSRM uyumlu sunucunuzu çalıştırın veya `MapRouting:BaseUrl` ayarıyla kendi sunucunuzu belirtin. Hasta/ambulans konumları hassas veri olduğundan varsayılan yapılandırma bunları üçüncü taraf servise göndermez; harici servis kullanmadan önce veri işleme ve gizlilik gereksinimlerinizi doğrulayın. Rota yanıtındaki GeoJSON `geometry.coordinates` değerleri `[longitude, latitude]` sırasındadır ve Leaflet/MapLibre gibi harita istemcilerinde çizilebilir. Tahmin canlı trafiği/acil araç önceliğini kapsamayabilir; gerçek sevk ve navigasyon kararını operatör doğrulamalıdır.
 
 Hasta kendi açık çağrısına `POST /api/emergency/incidents/{id}/handoff-capsules` üzerinden `{"confirmed":true,"lifetimeMinutes":5}` göndererek 1–10 dakika geçerli, 256 bit rastgele bir belirteç oluşturabilir. Acil profil paylaşım izni etkin olmalıdır. Belirteç yalnızca oluşturma yanıtında gösterilir; sunucuda Redis anahtarı olarak belirtecin SHA-256 özeti tutulur. İstemci belirteçten QR veya bağlantı oluşturup görevliyle paylaşabilir.
 
