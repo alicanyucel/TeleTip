@@ -1570,11 +1570,22 @@ dotnet test .\tests\TeleTip.Tests\TeleTip.Tests.csproj `
 
 Komut sonucunda Cobertura formatında `coverage.cobertura.xml` dosyası oluşturulur. GitHub Actions bu dosyayı Codecov’a otomatik yükler.
 
+**Son yerel ölçüm (9 Aralık 2026):** `TeleTip.Tests` projesindeki 192 testin tamamı geçti (0 başarısız, 0 atlandı). Cobertura raporunda satır kapsamı **%6,01** (2.810 / 46.772), dal kapsamı **%18,95** (932 / 4.917) olarak ölçüldü. Bu, yerel Coverlet raporunun ham sonucudur; Codecov yapılandırmasındaki hariç tutmalar uygulanmış Codecov sonucu değildir.
+
+| Proje | Kapsanan satır | Satır kapsamı |
+|---|---:|---:|
+| TeleTip.Application | 216 / 805 | %26,83 |
+| TeleTip.Domain | 1.077 / 1.865 | %57,75 |
+| TeleTip.Infrastructure | 553 / 36.891 | %1,50 |
+| TeleTip.WebAPI | 964 / 7.211 | %13,37 |
+
+**Test kalitesi değerlendirmesi: %80 / 100.** Bu, testlerin anlamlı assertion’larını, davranış ve hata senaryolarını, izolasyonunu ve bakım kolaylığını inceleyen rubrik puanıdır; evrensel/nesnel bir ölçüm değildir. Boş bir test, bazı handler’larda zayıf doğrulama ve gerçek JWT akışının sınırlı uçtan uca testi puanı düşüren başlıca noktalardır. Bu puan coverage ile karıştırılmamalıdır: satır coverage’ı %6,01, test kalitesi puanı %80’dir.
+
 Coverage ayarları `codecov.yml` dosyasında bulunur:
 
 - Project coverage hedefi: `%70`
 - Patch coverage hedefi: `%70`
-- Migration, test, generated, blockchain ve `wwwroot` dosyaları kapsam dışıdır.
+- `tests/**`, `**/Migrations/**`, `**/Program.cs`, `**/wwwroot/**` ve `blockchain/**` kapsam dışıdır.
 
 GitHub Actions workflow dosyası:
 
