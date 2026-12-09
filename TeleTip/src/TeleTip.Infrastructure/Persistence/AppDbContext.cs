@@ -122,6 +122,8 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(p => p.LastName).HasMaxLength(100).IsRequired();
                 entity.Property(p => p.Email).HasMaxLength(320);
                 entity.Property(p => p.PhoneNumber).HasMaxLength(30);
+                entity.Property(p => p.EmailNotificationsEnabled).HasDefaultValue(false);
+                entity.Property(p => p.SmsNotificationsEnabled).HasDefaultValue(false);
                 entity.Property(p => p.EmergencyAllergies).HasMaxLength(2000);
                 entity.Property(p => p.EmergencyMedications).HasMaxLength(2000);
                 entity.Property(p => p.EmergencyConditions).HasMaxLength(2000);

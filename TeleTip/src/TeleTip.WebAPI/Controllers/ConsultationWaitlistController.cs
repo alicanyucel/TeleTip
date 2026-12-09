@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MyProject.Application.Abstractions.Notifications;
 using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
 using MyProject.WebAPI.Security;
@@ -11,7 +12,7 @@ namespace MyProject.WebAPI.Controllers;
 [ApiController]
 [Authorize(Policy = "DoctorOrPatient")]
 [Route("api/telecare/waitlist")]
-public sealed class ConsultationWaitlistController(AppDbContext db) : ControllerBase
+public sealed class ConsultationWaitlistController(AppDbContext db, INotificationDeliveryService notificationDeliveryService) : ControllerBase
 {
     /// <summary>Giriş yapan hastanın kayıtlarını veya doktorun kendisine ait bekleme listesi adaylarını listeler.</summary>
     [HttpGet]
@@ -80,6 +81,7 @@ public sealed class ConsultationWaitlistController(AppDbContext db) : Controller
         notification.Value.SetTenant(entry.TenantId!);
         db.Notifications.Add(notification.Value);
         await db.SaveChangesAsync(ct);
+        await notificationDeliveryService.SendPatientNotificationAsync(notification.Value, ct);
         return Ok(entry);
     }
 

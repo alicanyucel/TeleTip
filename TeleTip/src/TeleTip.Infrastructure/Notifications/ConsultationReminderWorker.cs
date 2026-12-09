@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MyProject.Application.Abstractions.Notifications;
 using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
 
@@ -36,6 +37,7 @@ public sealed class ConsultationReminderWorker(
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var notificationDeliveryService = scope.ServiceProvider.GetRequiredService<INotificationDeliveryService>();
         var now = DateTime.UtcNow;
         var dueIds = await db.TelemedicineConsultations.IgnoreQueryFilters()
             .Where(item => !item.IsDeleted && item.TenantId != null && item.Status == ConsultationStatus.Scheduled &&
@@ -47,11 +49,12 @@ public sealed class ConsultationReminderWorker(
             .ToListAsync(cancellationToken);
 
         foreach (var consultationId in dueIds)
-            await TrySendReminderAsync(db, consultationId, now, cancellationToken);
+            await TrySendReminderAsync(db, notificationDeliveryService, consultationId, now, cancellationToken);
     }
 
     private static async Task TrySendReminderAsync(
         AppDbContext db,
+        INotificationDeliveryService notificationDeliveryService,
         Guid consultationId,
         DateTime now,
         CancellationToken cancellationToken)
@@ -96,5 +99,6 @@ public sealed class ConsultationReminderWorker(
         db.Notifications.Add(reminder.Value);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await notificationDeliveryService.SendPatientNotificationAsync(reminder.Value, cancellationToken);
     }
 }

@@ -18,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MyProject.Application.Abstractions.MultiTenancy;
+using MyProject.Application.Abstractions.Notifications;
 using MyProject.Application.Features.TeleCare;
 using MyProject.Domain.Abstractions;
 using MyProject.Domain.Entities;
@@ -637,6 +638,10 @@ public sealed class TeleCareSecurityIntegrationTests
             builder.Services.AddSingleton<IPublisher>(Substitute.For<IPublisher>());
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<ITenantService, TestTenantService>();
+            var notificationDelivery = Substitute.For<INotificationDeliveryService>();
+            notificationDelivery.SendPatientNotificationAsync(Arg.Any<Notification>(), Arg.Any<CancellationToken>())
+                .Returns(Task.CompletedTask);
+            builder.Services.AddSingleton(notificationDelivery);
             var sender = Substitute.For<ISender>();
             builder.Services.AddSingleton(sender);
             builder.Services.AddAuthentication("Test")

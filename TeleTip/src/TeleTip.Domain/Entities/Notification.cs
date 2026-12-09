@@ -82,6 +82,7 @@ namespace MyProject.Domain.Entities
         ReportIssued,
         WaitlistOffer,
         CareConferenceInvitation,
-        General
+        General,
+        ImagingStudyAvailable
     }
 }

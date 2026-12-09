@@ -458,7 +458,7 @@ Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta
 
 ### Controller uçlarının tam listesi
 
-Aşağıdaki kaynak envanteri 38 controller’daki **311 HTTP method/route kaydını** listeler. `{...}` biçimindeki yol parametrelerini gerçek değerlerle değiştirin; `:guid` ve `:int` gibi kısıtlar route eşleşmesinin parçasıdır. Erişim controller/action yetkilendirme politikaları ve kaynak bazlı kontrollerle ayrıca sınırlandırılır. Üstteki konu bazlı tablolar açıklama ve kullanım örnekleri içindir; bu liste tam referanstır.
+Aşağıdaki kaynak envanteri 38 controller’daki **313 HTTP method/route kaydını** listeler. `{...}` biçimindeki yol parametrelerini gerçek değerlerle değiştirin; `:guid` ve `:int` gibi kısıtlar route eşleşmesinin parçasıdır. Erişim controller/action yetkilendirme politikaları ve kaynak bazlı kontrollerle ayrıca sınırlandırılır. Üstteki konu bazlı tablolar açıklama ve kullanım örnekleri içindir; bu liste tam referanstır.
 
 #### `AuthController`
 
@@ -664,6 +664,8 @@ Aşağıdaki kaynak envanteri 38 controller’daki **311 HTTP method/route kayd�
 - `GET /api/telecare/notifications/inbox/recent`
 - `GET /api/telecare/notifications/inbox/consultations/{consultationId:guid}`
 - `GET /api/telecare/notifications/inbox/daily-summary`
+- `GET /api/telecare/notifications/inbox/preferences`
+- `PUT /api/telecare/notifications/inbox/preferences`
 - `POST /api/telecare/notifications/inbox/{notificationId:guid}/read`
 - `POST /api/telecare/notifications/inbox/{notificationId:guid}/unread`
 - `POST /api/telecare/notifications/inbox/read-all`
@@ -902,9 +904,9 @@ Hasta kendi açık çağrısına `POST /api/emergency/incidents/{id}/handoff-cap
 
 Görevli, kimlik doğrulaması olmadan `POST /api/emergency/handoff-capsules/redeem` gövdesinde `{"token":"..."}` gönderir. Redis atomik tüketimi sayesinde belirteç yalnızca bir defa kullanılabilir. Kapsül hasta profili ve mevcut acil çağrı/konum bilgileriyle sınırlıdır; çağrı kapanırsa veya hasta paylaşım iznini geri çekerse kullanılamaz. Yanıt `no-store` ile işaretlenir; belirteç ve profil değerleri audit kaydına yazılmaz. Bu uç noktalar mevcut Redis bağlantısını gerektirir; Redis kapalıysa 503 döner.
 
-#### Sinyalsiz acil paket aktarma — TeleTip Watch
+#### 112 arama yardımı ve sinyalsiz acil aktarım — TeleTip Watch
 
-TeleTip Watch, “Sinyalsiz Acil Çağrı Başlat” düğmesiyle hasta JWT'si ve aktif çağrı UUID'sini kullanarak yukarıdaki tek kullanımlık kapsülü 5 dakika geçerli olarak çıkarır. Paket EncryptedSharedPreferences içinde tutulur; Android saati yakındaki BLE destekli TeleTip Watch cihazlarına GATT üzerinden yayınlar. Her atlama hop sayısını düşürür ve paket en fazla 5 dakika ile 4 hop içinde geçerli olur. İnternet erişimi olan bir TeleTip cihazı paketi `POST /api/emergency/handoff-capsules/redeem` uç noktasına aktarıp kapsülü tüketir. Başarılı veya süresi dolmuş/tüketilmiş paket cihaz kuyruğundan kaldırılır. Bu akış 112 çağrısı veya otomatik tanı göndermez; yalnızca hastanın açık onayını gerektiren acil devir bilgisini aktarır.
+TeleTip Watch'taki “112 Acil'i ara” düğmesi cihazın veya eşlenmiş telefonun 112 arama ekranını açar; aramayı kullanıcı ekrandan onaylar. Bu özellik 112 Acil Çağrı Merkezi'ne otomatik çağrı, konum veya sağlık verisi göndermez ve doğrudan kurum sistemi entegrasyonu değildir. TeleTip Watch'taki “Sinyalsiz acil çağrı başlat” düğmesi ise hasta JWT'si ve aktif çağrı UUID'sini kullanarak yukarıdaki tek kullanımlık kapsülü 5 dakika geçerli olarak çıkarır. Paket EncryptedSharedPreferences içinde tutulur; Android saati yakındaki BLE destekli TeleTip Watch cihazlarına GATT üzerinden yayınlar. Her atlama hop sayısını düşürür ve paket en fazla 5 dakika ile 4 hop içinde geçerli olur. İnternet erişimi olan bir TeleTip cihazı paketi `POST /api/emergency/handoff-capsules/redeem` uç noktasına aktarıp kapsülü tüketir. Başarılı veya süresi dolmuş/tüketilmiş paket cihaz kuyruğundan kaldırılır. Bu akış da 112'ye çağrı veya otomatik tanı göndermez; yalnızca hastanın açık onayını gerektiren acil devir bilgisini aktarır. Gerçek sistemler arası sevk/veri entegrasyonu için 112 Acil Çağrı Merkezi'nin yetkilendirilmiş teknik arayüzü, erişim onayı ve veri paylaşım protokolü gerekir.
 
 #### Bakım toplantıları — `/api/care-conferences`
 
@@ -1195,6 +1197,12 @@ Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `Clinical
 ### Cihazlar arası ölçüm karşılaştırması
 
 `GET /api/telecare/patients/{patientId}/device-measurement-agreement?windowDays=30&matchWindowMinutes=10` farklı cihazların aynı hastaya ait, aynı tür ve birimdeki yakın zamanlı ölçümlerini karşılaştırır. Yanıt; karşılaştırılan cihaz çiftlerini, mutlak ve göreli farkı, medyan ve en yüksek gözlenen farkı içerir. En fazla 50.000 ölçüm sorgulanır ve en fazla 50.000 karşılaştırma değerlendirilir; sınır aşılırsa `AnalysisTruncated` belirtilir. Karşılaştırma bir cihazı doğru veya hatalı ilan etmez, klinik eşik kullanmaz ve otomatik sağlık kararı oluşturmaz.
+
+### SMS ve e-posta bildirimleri
+
+Randevu hatırlatmaları, bekleme listesi teklifleri, bakım konseyi davetleri, reçete/rapor oluşturulması ve DICOM yüklenmesi uygulama içi bildirim üretir. Hasta `GET /api/telecare/notifications/inbox/preferences` ile tercihlerini görüntüleyebilir; `PUT` ile `{ "emailEnabled": true, "smsEnabled": false }` gibi açık izin verebilir veya izni geri çekebilir. Her iki kanal varsayılan olarak kapalıdır. E-posta için hastanın profilinde geçerli e-posta, SMS için E.164 biçiminde telefon numarası bulunmalıdır.
+
+E-posta SMTP üzerinden, varsayılan gönderen `yucelalicandan@hotmail.com` olacak şekilde gönderilir; SMS Twilio API'si üzerinden iletilir. Gönderen e-posta adresinin SMTP hesabında doğrulanmış olması ve sağlayıcı hesabının ileti göndermeye yetkili olması gerekir. Sağlayıcılar yapılandırılmadan tercihi açmak mümkün değildir. SMTP sunucusu/portu ve kimlik bilgileri ile Twilio hesap SID'si, token'ı ve gönderen numarası uygulama yapılandırmasında tanımlanmalıdır; parolaları depoya veya sohbete koymayın. Örnek User Secrets anahtarları: `ExternalNotifications:EmailEnabled`, `ExternalNotifications:SmtpHost`, `ExternalNotifications:SmtpPort`, `ExternalNotifications:SmtpUsername`, `ExternalNotifications:SmtpPassword`, `ExternalNotifications:SmsEnabled`, `ExternalNotifications:TwilioAccountSid`, `ExternalNotifications:TwilioAuthToken`, `ExternalNotifications:TwilioFromNumber`. Dış e-posta/SMS mesajlarında reçete, rapor, DICOM, hasta adı, tanı veya randevu ayrıntısı gönderilmez; kullanıcıya yalnızca TeleTip'te yeni bildirimi olduğu söylenir. Kayıtların tam içeriği mevcut kimlik doğrulamalı API üzerinden okunur. Sağlayıcı hatası loglanır; uygulama içi bildirim kaydı korunur.
 
 ### Beslenme ve uyku düzeni özeti
 

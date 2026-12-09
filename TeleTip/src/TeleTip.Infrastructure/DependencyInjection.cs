@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +24,7 @@ using MyProject.Infrastructure.Payments;
 using MyProject.Application.Abstractions.Payments;
 using MyProject.Infrastructure.Persistence;
 using MyProject.Application.Abstractions.Dicom;
+using MyProject.Application.Abstractions.Notifications;
 using MyProject.Infrastructure.Dicom;
 using MyProject.Infrastructure.Repositories;
 using StackExchange.Redis;
@@ -97,6 +99,21 @@ namespace MyProject.Infrastructure
             });
 
             services.AddScoped<IEventBus, EventBus>();
+
+            services.AddOptions<ExternalNotificationOptions>()
+                .Bind(configuration.GetSection(ExternalNotificationOptions.SectionName))
+                .Validate(options => !options.EmailEnabled ||
+                    (!string.IsNullOrWhiteSpace(options.SmtpHost) && options.SmtpPort is > 0 and <= 65535 &&
+                     MailAddress.TryCreate(options.FromEmail, out _)),
+                    "ExternalNotifications email requires SmtpHost, a valid SmtpPort, and a valid FromEmail.")
+                .Validate(options => !options.SmsEnabled ||
+                    (!string.IsNullOrWhiteSpace(options.TwilioAccountSid) &&
+                     !string.IsNullOrWhiteSpace(options.TwilioAuthToken) &&
+                     !string.IsNullOrWhiteSpace(options.TwilioFromNumber)),
+                    "ExternalNotifications SMS requires TwilioAccountSid, TwilioAuthToken, and TwilioFromNumber.")
+                .ValidateOnStart();
+            services.AddHttpClient(nameof(NotificationDeliveryService), client => client.Timeout = TimeSpan.FromSeconds(10));
+            services.AddScoped<INotificationDeliveryService, NotificationDeliveryService>();
 
             // Samsung Galaxy Watch 8 telemetry over MQTT
             services.AddOptions<MqttOptions>()

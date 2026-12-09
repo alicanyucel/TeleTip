@@ -17,6 +17,8 @@ namespace MyProject.Domain.Entities
         public string? EmergencyContactName { get; private set; }
         public string? EmergencyContactPhone { get; private set; }
         public bool EmergencyProfileSharingEnabled { get; private set; }
+        public bool EmailNotificationsEnabled { get; private set; }
+        public bool SmsNotificationsEnabled { get; private set; }
 
         public static Result<Patient> Create(
             string firstName,
@@ -87,6 +89,13 @@ namespace MyProject.Domain.Entities
             Email = email;
             MarkUpdated();
             return Result.Success();
+        }
+
+        public void UpdateNotificationPreferences(bool emailEnabled, bool smsEnabled)
+        {
+            EmailNotificationsEnabled = emailEnabled;
+            SmsNotificationsEnabled = smsEnabled;
+            MarkUpdated();
         }
     }
 }

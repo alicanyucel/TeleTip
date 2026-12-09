@@ -22,6 +22,20 @@ public sealed class PatientEmergencyProfileTests
     }
 
     [Fact]
+    public void NotificationPreferences_ShouldDefaultToDisabledAndPersistPatientChoice()
+    {
+        var patient = Patient.Create("Ada", "Yılmaz", new DateOnly(1990, 1, 1)).Value;
+
+        patient.EmailNotificationsEnabled.Should().BeFalse();
+        patient.SmsNotificationsEnabled.Should().BeFalse();
+
+        patient.UpdateNotificationPreferences(emailEnabled: true, smsEnabled: false);
+
+        patient.EmailNotificationsEnabled.Should().BeTrue();
+        patient.SmsNotificationsEnabled.Should().BeFalse();
+    }
+
+    [Fact]
     public void UpdateEmergencyProfile_OverlongValue_ShouldFailWithoutChangingExistingProfile()
     {
         var patient = Patient.Create("Ada", "Yılmaz", new DateOnly(1990, 1, 1)).Value;

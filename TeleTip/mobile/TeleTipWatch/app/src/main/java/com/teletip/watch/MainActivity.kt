@@ -3,6 +3,7 @@ package com.teletip.watch
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -192,6 +193,10 @@ class MainActivity : ComponentActivity() {
 			setOnClickListener { requestHealthConnectPermissions() }
 		})
 		content.addView(Button(this).apply {
+			text = "112 Acil'i ara"
+			setOnClickListener { open112Dialer() }
+		})
+		content.addView(Button(this).apply {
 			text = "Sinyalsiz acil çağrı başlat"
 			setOnClickListener { requestOfflineRelayPermissions() }
 		})
@@ -229,6 +234,42 @@ class MainActivity : ComponentActivity() {
 			isFillViewport = true
 			addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 		})
+	}
+
+	private fun open112Dialer() {
+		val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))
+		try {
+			startActivity(dialIntent)
+			showStatus("112 arama ekranı açıldı. Aramayı başlatmak için ekrandaki arama düğmesine basın. TeleTip otomatik arama veya konum aktarımı yapmaz.")
+		} catch (_: android.content.ActivityNotFoundException) {
+			open112DialerOnPhone(dialIntent)
+		}
+	}
+
+	private fun open112DialerOnPhone(dialIntent: Intent) {
+		showStatus("Saatte arama ekranı bulunamadı; eşlenmiş telefonda 112 arama ekranı açılıyor...")
+		companionLaunchExecutor.execute {
+			try {
+				val nodes = com.google.android.gms.tasks.Tasks.await(
+					com.google.android.gms.wearable.Wearable.getNodeClient(this).connectedNodes
+				)
+				val phone = nodes.firstOrNull()
+					?: throw IllegalStateException("Eşlenmiş telefon bulunamadı.")
+				RemoteActivityHelper(this, ContextCompat.getMainExecutor(this))
+					.startRemoteActivity(dialIntent, phone.id)
+					.get(15, java.util.concurrent.TimeUnit.SECONDS)
+				runOnUiThread {
+					showStatus("Telefonda 112 arama ekranı açıldı. Aramayı başlatmak için onaylayın; TeleTip otomatik arama veya konum aktarımı yapmaz.")
+				}
+			} catch (exception: Exception) {
+				android.util.Log.e("TeleTipWatch", "Could not open the 112 dialer.", exception)
+				val rootCause = generateSequence(exception as Throwable?) { it.cause }.lastOrNull()
+				val detail = rootCause?.message ?: rootCause?.javaClass?.simpleName ?: exception.javaClass.simpleName
+				runOnUiThread {
+					showStatus("112 arama ekranı açılamadı: $detail. Acil durumda telefonunuzdan 112'yi arayın.")
+				}
+			}
+		}
 	}
 
 	private fun launchPhoneVideoPicker() {

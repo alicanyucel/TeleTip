@@ -1,8 +1,12 @@
+using System.Net.Mail;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyProject.Domain.Entities;
+using MyProject.Infrastructure.Notifications;
 using MyProject.Infrastructure.Persistence;
+using Microsoft.Extensions.Options;
 using MyProject.WebAPI.Security;
 using ApiParticipantRole = MyProject.WebAPI.Contracts.ConsultationParticipantRole;
 
@@ -12,7 +16,7 @@ namespace MyProject.WebAPI.Controllers;
 [ApiController]
 [Authorize(Policy = "DoctorOrPatient")]
 [Route("api/telecare/notifications/inbox")]
-public sealed class NotificationInboxController(AppDbContext db) : ControllerBase
+public sealed class NotificationInboxController(AppDbContext db, IOptions<ExternalNotificationOptions> notificationOptions) : ControllerBase
 {
     private const int MaximumPageSize = 100;
 
@@ -91,6 +95,42 @@ public sealed class NotificationInboxController(AppDbContext db) : ControllerBas
         if (unreadOnly.HasValue)
             query = query.Where(item => item.IsRead == !unreadOnly.Value);
         return await ToPage(query, page, pageSize, ct);
+    }
+
+    /// <summary>Hastanın e-posta ve SMS bildirim izinlerini getirir.</summary>
+    [HttpGet("preferences")]
+    [Authorize(Policy = "Patient")]
+    public async Task<IActionResult> GetPreferences(CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Patient)
+            return Forbid();
+        var patient = await db.Patients.AsNoTracking().FirstOrDefaultAsync(item => item.Id == identity.UserId, ct);
+        return patient is null
+            ? NotFound()
+            : Ok(new NotificationDeliveryPreferences(patient.EmailNotificationsEnabled, patient.SmsNotificationsEnabled));
+    }
+
+    [HttpPut("preferences")]
+    [Authorize(Policy = "Patient")]
+    public async Task<IActionResult> UpdatePreferences(UpdateNotificationDeliveryPreferencesRequest request, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Patient)
+            return Forbid();
+        var patient = await db.Patients.FirstOrDefaultAsync(item => item.Id == identity.UserId, ct);
+        if (patient is null)
+            return NotFound();
+        var settings = notificationOptions.Value;
+        if (request.EmailEnabled && !settings.EmailEnabled)
+            return Conflict("E-posta bildirimi sunucuda yapılandırılmamış.");
+        if (request.SmsEnabled && !settings.SmsEnabled)
+            return Conflict("SMS bildirimi sunucuda yapılandırılmamış.");
+        if (request.EmailEnabled && !MailAddress.TryCreate(patient.Email, out _))
+            return BadRequest("E-posta bildirimini açmadan önce profilinize geçerli bir e-posta adresi ekleyin.");
+        if (request.SmsEnabled && !Regex.IsMatch(patient.PhoneNumber ?? string.Empty, @"^\+[1-9]\d{7,14}$"))
+            return BadRequest("SMS bildirimini açmadan önce profilinize E.164 biçiminde telefon numarası ekleyin.");
+        patient.UpdateNotificationPreferences(request.EmailEnabled, request.SmsEnabled);
+        await db.SaveChangesAsync(ct);
+        return Ok(new NotificationDeliveryPreferences(patient.EmailNotificationsEnabled, patient.SmsNotificationsEnabled));
     }
 
     /// <summary>Son bildirimleri isteğe bağlı türe ve okundu durumuna göre listeler.</summary>
@@ -259,3 +299,5 @@ public sealed record NotificationTypeSummary(NotificationType Type, bool IsRead,
 public sealed record NotificationDailyCount(DateTime DateUtc, bool IsRead, int Count);
 public sealed record NotificationReadStatus(Guid Id, bool IsRead, DateTime? ReadAtUtc);
 public sealed record NotificationsMarkedRead(int UpdatedCount);
+public sealed record NotificationDeliveryPreferences(bool EmailEnabled, bool SmsEnabled);
+public sealed record UpdateNotificationDeliveryPreferencesRequest(bool EmailEnabled, bool SmsEnabled);

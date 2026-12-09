@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MyProject.Application.Abstractions.Notifications;
 using MyProject.Application.Features.TeleCare;
 using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
@@ -14,7 +15,10 @@ namespace MyProject.WebAPI.Controllers;
 [ApiController]
 [Authorize(Policy = "DoctorOrPatient")]
 [Route("api/care-conferences")]
-public sealed class CareConferencesController(AppDbContext db, ISender sender) : ControllerBase
+public sealed class CareConferencesController(
+    AppDbContext db,
+    ISender sender,
+    INotificationDeliveryService notificationDeliveryService) : ControllerBase
 {
     /// <summary>Giriş yapan kullanıcının erişebildiği bakım toplantılarını listeler.</summary>
     [HttpGet]
@@ -140,6 +144,7 @@ public sealed class CareConferencesController(AppDbContext db, ISender sender) :
         notification.Value.SetTenant(conference.TenantId!);
         db.Notifications.Add(notification.Value);
         await db.SaveChangesAsync(ct);
+        await notificationDeliveryService.SendPatientNotificationAsync(notification.Value, ct);
         return CreatedAtAction(nameof(GetConference), new { id }, participant);
     }
 

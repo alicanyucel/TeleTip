@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MyProject.Application.Abstractions.Notifications;
 using MyProject.Application.Features.TeleCare;
 using MyProject.Domain.Abstractions;
 using MyProject.Domain.Entities;
@@ -14,7 +15,7 @@ namespace MyProject.WebAPI.Controllers
     [ApiController]
     [Authorize(Policy = "DoctorOrPatient")]
     [Route("api/telecare")]
-    public sealed class TeleCareController(ISender sender, AppDbContext db) : ControllerBase
+    public sealed class TeleCareController(ISender sender, AppDbContext db, INotificationDeliveryService notificationDeliveryService) : ControllerBase
     {
         /// <summary>Giriş yapan doktorun danışmanlık ilişkisi bulunan hastalarını listeler.</summary>
         [HttpGet("patients")]
@@ -220,7 +221,12 @@ namespace MyProject.WebAPI.Controllers
             if (!ConsultationAccess.TryGetIdentity(User, out var identity) || command.DoctorId != identity.UserId ||
                 !await ConsultationAccess.CanAccessPatientAsync(db, command.PatientId, identity, ct))
                 return NotFound();
-            return await Create(command, nameof(GetPrescription), ct);
+            var result = await sender.Send(command, ct);
+            if (result.IsFailure)
+                return BadRequest(result.Error);
+            await NotifyPatientOfRecordAsync(command.PatientId, command.DoctorId, NotificationType.PrescriptionIssued,
+                "Yeni reçete", "Doktorunuz hesabınıza yeni bir reçete ekledi.", ct);
+            return CreatedAtAction(nameof(GetPrescription), new { id = result.Value }, result.Value);
         }
 
         /// <summary>Giriş yapan doktorun veya hastanın erişebildiği tıbbi raporları listeler.</summary>
@@ -258,7 +264,12 @@ namespace MyProject.WebAPI.Controllers
             if (!ConsultationAccess.TryGetIdentity(User, out var identity) || command.DoctorId != identity.UserId ||
                 !await ConsultationAccess.CanAccessPatientAsync(db, command.PatientId, identity, ct))
                 return NotFound();
-            return await Create(command, nameof(GetReport), ct);
+            var result = await sender.Send(command, ct);
+            if (result.IsFailure)
+                return BadRequest(result.Error);
+            await NotifyPatientOfRecordAsync(command.PatientId, command.DoctorId, NotificationType.ReportIssued,
+                "Yeni tıbbi rapor", "Doktorunuz hesabınıza yeni bir tıbbi rapor ekledi.", ct);
+            return CreatedAtAction(nameof(GetReport), new { id = result.Value }, result.Value);
         }
 
         /// <summary>Giriş yapan doktorun veya hastanın erişebildiği yapay zekâ analizlerini listeler.</summary>
@@ -665,7 +676,13 @@ namespace MyProject.WebAPI.Controllers
             if (!ConsultationAccess.TryGetIdentity(User, out var identity) || command.DoctorId != identity.UserId ||
                 !await ConsultationAccess.CanAccessPatientAsync(db, command.PatientId, identity, ct))
                 return NotFound();
-            return await Create(command, nameof(GetNotification), ct);
+            var result = await sender.Send(command, ct);
+            if (result.IsFailure)
+                return BadRequest(result.Error);
+            var notification = await db.Notifications.FirstOrDefaultAsync(item => item.Id == result.Value, ct);
+            if (notification is not null)
+                await notificationDeliveryService.SendPatientNotificationAsync(notification, ct);
+            return CreatedAtAction(nameof(GetNotification), new { id = result.Value }, result.Value);
         }
 
         /// <summary>Görüşme katılımcısına mesaj geçmişini tarih, gönderen rolü ve sayfalama filtreleriyle listeler.</summary>
@@ -776,6 +793,29 @@ namespace MyProject.WebAPI.Controllers
         {
             var result = await sender.Send(request, ct);
             return result.IsSuccess ? Ok(result.Value) : NotFound(result.Error);
+        }
+
+        private async Task NotifyPatientOfRecordAsync(
+            Guid patientId,
+            Guid doctorId,
+            NotificationType type,
+            string title,
+            string message,
+            CancellationToken ct)
+        {
+            var tenantId = await db.Patients.Where(item => item.Id == patientId)
+                .Select(item => item.TenantId)
+                .FirstOrDefaultAsync(ct);
+            if (tenantId is null)
+                throw new InvalidOperationException("The patient tenant could not be resolved after creating a medical record.");
+
+            var notification = Notification.Create(patientId, type, title, message, doctorId);
+            if (notification.IsFailure)
+                throw new InvalidOperationException($"Could not create a medical record notification: {notification.Error.Description}");
+            notification.Value.SetTenant(tenantId);
+            db.Notifications.Add(notification.Value);
+            await db.SaveChangesAsync(ct);
+            await notificationDeliveryService.SendPatientNotificationAsync(notification.Value, ct);
         }
 
         private async Task<IActionResult> Create<TCommand>(TCommand command, string action, CancellationToken ct)

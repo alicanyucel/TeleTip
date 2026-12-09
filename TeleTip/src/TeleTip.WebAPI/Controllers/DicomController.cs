@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyProject.Application.Abstractions.Ai;
 using MyProject.Application.Abstractions.Dicom;
+using MyProject.Application.Abstractions.Notifications;
 using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
 using MyProject.WebAPI.Security;
@@ -16,7 +17,8 @@ public sealed class DicomController(
     AppDbContext db,
     IDicomParser dicomParser,
     IAiAnalysisEngine aiAnalysisEngine,
-    IWebHostEnvironment environment) : ControllerBase
+    IWebHostEnvironment environment,
+    INotificationDeliveryService notificationDeliveryService) : ControllerBase
 {
     private const long MaxDicomFileSize = 100 * 1024 * 1024;
 
@@ -76,6 +78,19 @@ public sealed class DicomController(
 
         db.DicomStudies.Add(study);
         await db.SaveChangesAsync(cancellationToken);
+
+        if (study.Status != "Invalid")
+        {
+            var notification = Notification.Create(patientId, NotificationType.ImagingStudyAvailable,
+                "Yeni görüntüleme kaydı", "Hesabınızda yeni bir görüntüleme kaydı var.",
+                identity.Role == MyProject.WebAPI.Contracts.ConsultationParticipantRole.Doctor ? identity.UserId : null);
+            if (notification.IsFailure)
+                throw new InvalidOperationException($"Could not create a DICOM notification: {notification.Error.Description}");
+            notification.Value.SetTenant(study.TenantId!);
+            db.Notifications.Add(notification.Value);
+            await db.SaveChangesAsync(cancellationToken);
+            await notificationDeliveryService.SendPatientNotificationAsync(notification.Value, cancellationToken);
+        }
 
         return study.Status == "Invalid"
             ? BadRequest(new ProblemDetails
