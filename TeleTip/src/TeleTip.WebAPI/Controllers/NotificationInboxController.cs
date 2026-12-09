@@ -100,7 +100,7 @@ public sealed class NotificationInboxController(AppDbContext db, IOptions<Extern
     /// <summary>Hastanın e-posta ve SMS bildirim izinlerini getirir.</summary>
     [HttpGet("preferences")]
     [Authorize(Policy = "Patient")]
-    public async Task<IActionResult> GetPreferences(CancellationToken ct)
+        public async Task<IActionResult> GetPreferences(CancellationToken ct)
     {
         if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Patient)
             return Forbid();
@@ -110,6 +110,7 @@ public sealed class NotificationInboxController(AppDbContext db, IOptions<Extern
             : Ok(new NotificationDeliveryPreferences(patient.EmailNotificationsEnabled, patient.SmsNotificationsEnabled));
     }
 
+    /// <summary>Hastanın e-posta ve SMS bildirim tercihlerini günceller.</summary>
     [HttpPut("preferences")]
     [Authorize(Policy = "Patient")]
     public async Task<IActionResult> UpdatePreferences(UpdateNotificationDeliveryPreferencesRequest request, CancellationToken ct)
