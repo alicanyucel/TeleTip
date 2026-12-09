@@ -1741,13 +1741,16 @@ Production ortamında MQTT için TLS, kullanıcı doğrulama, cihaz bazlı kimli
 
 ### Yenilikçi Yönler ve Katkı
 
-- Telekonsültasyon, chat, IoT ve sağlık ölçümlerinin tek platformda birleştirilmesi.
-- Giyilebilir cihaz verilerinin doktor takip süreçlerine aktarılabilmesi.
-- Sürekli telemetri için MQTT tabanlı ve düşük bant genişliği kullanan iletişim.
-- Tenant bazlı, çok kurumlu mimariye uygunluk.
-- Yapay zekâ karar destek servislerine bağlanabilecek standart sağlık verisi modeli.
-- Hassas veriyi blockchain’e yazmadan kayıt bütünlüğü doğrulama.
-- Katmanlı mimari ile farklı cihaz ve servislerin sonradan eklenebilmesi.
+TeleTip’in katkısı tek başına yeni bir algoritma veya klinik yöntem iddiasına değil; tele-sağlık iş akışlarını, cihaz verisini ve doktor denetimli yardımcı araçları aynı platformda bir araya getirmesine dayanır. Aşağıdaki maddeler projede uygulanmış yetenekleri ve teknik yaklaşımı özetler; klinik etkililik veya başka ürünlerden önce olma iddiası değildir.
+
+- **Belirtiyi zaman bağlamıyla sunma:** Hastanın belirti günlüğünü, hastanın kaydettiği doz olayları ve yakın zamanlı ölçümlerle kaynak kayıtlarına kadar izlenebilir biçimde ilişkilendirir. Bu görünüm ilişki veya tedavi etkisi çıkarımı yapmaz.
+- **Hastanın anlayabileceği rapor açıklaması:** Doktor raporuna bağlı sade dil taslağı üretir; hasta erişiminden önce raporu yazan doktorun onayı gerekir. Kaynak rapor değiştiğinde eski açıklama geçersiz sayılır.
+- **Rutin öz-bildiriminin güvenli özeti:** Beslenme ve uyku kayıtlarındaki bildirilen örüntüleri ve eksik bilgileri özetler; tanı, risk puanı veya diyet/tedavi reçetesi üretmez.
+- **Kaynak bağlantılı takip:** Ölçüm, belirti, doz olayı, bakım planı, görüşme ve diğer sağlık kayıtlarını kaynak kimlikleriyle zaman çizelgesinde birleştirir; teknik ölçüm bütünlüğü ve veri sürekliliği kontrolleri sağlar.
+- **Giyilebilir cihaz entegrasyonu:** Desteklenen Health Services ve Health Connect akışlarını MQTT üzerinden backend’e taşır. Gerçek cihaz ve üretim ortamı doğrulaması ayrıca gereklidir.
+- **Doktor denetimli yapay zekâ iş akışları:** Görüşme hazırlığı ve klinik devir gibi çıktıları taslak/özet olarak sunar; tanı veya otomatik tedavi kararı yerine geçmez.
+- **Mahremiyet ve izlenebilirlik:** Tenant ve kaynak bazlı erişim kontrolleri ile sağlık kaydı bütünlük doğrulamasını birlikte ele alır; hassas sağlık içeriğini blockchain’e yazmaz.
+- **Acil durum devir seçenekleri:** Açık hasta onayı, süre sınırı ve tek kullanımlık erişim ilkeleriyle uygulama içi devir akışları sunar; bu özellik dış 112/acil servis entegrasyonu değildir.
 
 ### Geliştirme Yol Haritası
 
