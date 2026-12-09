@@ -2,9 +2,10 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ master ]
   pull_request:
-    branches: [ main ]
+    branches: [ master ]
+  workflow_dispatch:
 
 env:
   DOTNET_VERSION: '10.0.x'
@@ -14,6 +15,9 @@ jobs:
   build-and-test:
     name: Build, Test & Analyze
     runs-on: ubuntu-latest
+    env:
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
     steps:
       - name: Checkout
@@ -27,6 +31,7 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Install SonarScanner
+        if: ${{ env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != '' }}
         run: dotnet tool install --global dotnet-sonarscanner
 
       - name: Install Coverage Tool
@@ -36,11 +41,13 @@ jobs:
         run: dotnet restore
 
       - name: SonarQube Begin
+        id: sonar-begin
+        if: ${{ env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != '' }}
         run: |
           dotnet sonarscanner begin \
             /k:"${{ env.SONAR_PROJECT_KEY }}" \
-            /d:sonar.host.url="${{ secrets.SONAR_HOST_URL }}" \
-            /d:sonar.token="${{ secrets.SONAR_TOKEN }}" \
+            /d:sonar.host.url="$SONAR_HOST_URL" \
+            /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.cs.vscoveragexml.reportsPaths=coverage.xml
 
       - name: Build
@@ -65,13 +72,14 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
 
       - name: SonarQube End
-        run: dotnet sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
+        if: ${{ always() && env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != '' && steps.sonar-begin.outcome == 'success' }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
   docker-publish:
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
     needs: build-and-test
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/master'
 
     steps:
       - name: Checkout
@@ -91,3 +99,49 @@ jobs:
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/teletip-api:latest
             ${{ secrets.DOCKER_USERNAME }}/teletip-api:${{ github.sha }}
+
+  notify-failure:
+    name: Notify by email on failure
+    runs-on: ubuntu-latest
+    needs: [ build-and-test, docker-publish ]
+    if: ${{ always() && (needs.build-and-test.result == 'failure' || needs.docker-publish.result == 'failure') }}
+
+    steps:
+      - name: Send failure notification
+        env:
+          SMTP_USERNAME: ${{ secrets.EMAIL_SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.EMAIL_SMTP_PASSWORD }}
+          REPOSITORY: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import smtplib
+          from email.message import EmailMessage
+
+          username = os.environ.get("SMTP_USERNAME", "")
+          password = os.environ.get("SMTP_PASSWORD", "")
+          if not username or not password:
+              print("::warning::Failure email not sent. Configure EMAIL_SMTP_USERNAME and EMAIL_SMTP_PASSWORD in repository Actions secrets.")
+              raise SystemExit(0)
+
+          message = EmailMessage()
+          message["Subject"] = f"GitHub Actions failed: {os.environ['WORKFLOW']}"
+          message["From"] = username
+          message["To"] = "yucelalicandan@hotmail.com"
+          message.set_content(
+              f"Workflow: {os.environ['WORKFLOW']}\n"
+              f"Repository: {os.environ['REPOSITORY']}\n"
+              f"Branch: {os.environ['BRANCH']}\n"
+              f"Commit: {os.environ['COMMIT_SHA']}\n"
+              f"Run: {os.environ['RUN_URL']}\n"
+          )
+
+          with smtplib.SMTP("smtp-mail.outlook.com", 587, timeout=30) as server:
+              server.starttls()
+              server.login(username, password)
+              server.send_message(message)
+          print("Failure notification email sent.")

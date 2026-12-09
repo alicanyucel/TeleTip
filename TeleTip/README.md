@@ -1587,11 +1587,12 @@ Coverage ayarları `codecov.yml` dosyasında bulunur:
 - Patch coverage hedefi: `%70`
 - `tests/**`, `**/Migrations/**`, `**/Program.cs`, `**/wwwroot/**` ve `blockchain/**` kapsam dışıdır.
 
-GitHub Actions workflow dosyası:
+GitHub Actions workflow dosyası `.github/workflows/ci-cd.yml` içindedir. `master` dalına push/PR olduğunda çalışır; Actions sekmesinden `workflow_dispatch` ile elle de başlatılabilir. Başarısız build/test veya Docker yayımlama adımında `yucelalicandan@hotmail.com` adresine uyarı göndermek için GitHub deposunda **Settings → Secrets and variables → Actions** bölümüne şu secrets değerlerini ekleyin:
 
-```text
-.github/workflows/ci-cd.yml
-```
+- `EMAIL_SMTP_USERNAME`: Hotmail/Outlook SMTP hesabı (gönderen adresi).
+- `EMAIL_SMTP_PASSWORD`: Bu hesap için SMTP parolası veya sağlayıcının gerektirdiği uygulama parolası. Secret olarak ekleyin; repoya veya workflow dosyasına yazmayın.
+
+Bildirim `smtp-mail.outlook.com:587` üzerinden TLS ile gönderilir. Secrets eklenmemişse workflow logunda uyarı görünür ve e-posta gönderilmez. SonarQube analiz adımları da yalnızca `SONAR_HOST_URL` ve `SONAR_TOKEN` secrets tanımlıysa çalışır.
 
 ### k6 HTTP yük testi
 
