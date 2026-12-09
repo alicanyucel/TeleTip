@@ -16,10 +16,13 @@ namespace MyProject.Domain.Entities
             Guid patientId,
             string name,
             string serialNumber,
-            DeviceType type)
+            DeviceType type,
+            Guid? id = null)
         {
             if (patientId == Guid.Empty)
                 return Result.Failure<IoTDevice>(Error.Validation(nameof(PatientId), "Patient is required."));
+            if (id == Guid.Empty)
+                return Result.Failure<IoTDevice>(Error.Validation(nameof(Id), "Device ID cannot be empty."));
 
             if (string.IsNullOrWhiteSpace(name))
                 return Result.Failure<IoTDevice>(Error.Validation(nameof(Name), "Device name cannot be empty."));
@@ -29,6 +32,7 @@ namespace MyProject.Domain.Entities
 
             return Result.Success(new IoTDevice
             {
+                Id = id ?? Guid.NewGuid(),
                 PatientId = patientId,
                 Name = name.Trim(),
                 SerialNumber = serialNumber.Trim(),

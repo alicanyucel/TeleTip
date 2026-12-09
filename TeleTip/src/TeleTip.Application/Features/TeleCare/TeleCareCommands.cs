@@ -27,7 +27,8 @@ namespace MyProject.Application.Features.TeleCare
         Guid PatientId,
         string Name,
         string SerialNumber,
-        DeviceType Type) : ICommand<Guid>;
+        DeviceType Type,
+        Guid? DeviceId = null) : ICommand<Guid>;
 
     public sealed record CreateHealthMeasurementCommand(
         Guid PatientId,

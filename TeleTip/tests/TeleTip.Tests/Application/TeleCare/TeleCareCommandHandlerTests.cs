@@ -71,15 +71,17 @@ namespace MyProject.Tests.Application.TeleCare
             var tenantService = Substitute.For<ITenantService>();
             tenantService.GetCurrentTenantId().Returns("tenant-1");
             var handler = new CreateIoTDeviceCommandHandler(_repository, tenantService);
+            var deviceId = Guid.NewGuid();
 
             var result = await handler.Handle(
-                new CreateIoTDeviceCommand(Guid.NewGuid(), "Watch", "SN-1", DeviceType.SmartWatch),
+                new CreateIoTDeviceCommand(Guid.NewGuid(), "Watch", "SN-1", DeviceType.SmartWatch, deviceId),
                 CancellationToken.None);
 
             result.IsSuccess.Should().BeTrue();
+            result.Value.Should().Be(deviceId);
             await AssertPersistedAsync<IoTDevice>();
             await _repository.Received(1).AddAsync(
-                Arg.Is<IoTDevice>(device => device.TenantId == "tenant-1"), Arg.Any<CancellationToken>());
+                Arg.Is<IoTDevice>(device => device.Id == deviceId && device.TenantId == "tenant-1"), Arg.Any<CancellationToken>());
         }
 
         [Fact]

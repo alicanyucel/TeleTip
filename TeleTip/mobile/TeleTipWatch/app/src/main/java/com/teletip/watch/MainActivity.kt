@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
 	private lateinit var accessTokenInput: EditText
 	private lateinit var incidentIdInput: EditText
 	private lateinit var status: TextView
+	private lateinit var deviceIdentityText: TextView
 	private lateinit var healthSummaryText: TextView
 	private lateinit var phoneVideoTransferStatus: TextView
 	private lateinit var phoneVideoTransferProgress: ProgressBar
@@ -146,6 +147,13 @@ class MainActivity : ComponentActivity() {
 			setPadding(0, dp(4), 0, dp(4))
 		}
 		content.addView(status)
+		deviceIdentityText = TextView(this).apply {
+			text = "Cihaz kayıt kimliği (API'de deviceId olarak kullanın): $deviceId"
+			textSize = 10f
+			gravity = android.view.Gravity.CENTER
+			setPadding(0, dp(4), 0, dp(4))
+		}
+		content.addView(deviceIdentityText)
 		healthSummaryText = TextView(this).apply {
 			text = "Sağlık paneli için izin verdiğiniz Health Connect verilerini görüntüleyin."
 			textSize = 12f

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using MyProject.Application.Features.TeleCare;
 using MyProject.Infrastructure.Persistence;
 using ApiParticipantRole = MyProject.WebAPI.Contracts.ConsultationParticipantRole;
+using DeviceType = MyProject.Domain.Entities.DeviceType;
 using IoTDevice = MyProject.Domain.Entities.IoTDevice;
 using MeasurementType = MyProject.Domain.Entities.MeasurementType;
 using MyProject.WebAPI.Security;
@@ -18,6 +19,39 @@ namespace MyProject.WebAPI.Controllers;
 [Route("api/iot/devices")]
 public sealed class IoTDevicesController(ISender sender, AppDbContext db) : ControllerBase
 {
+    /// <summary>Erişim yetkisi doğrulandıktan sonra hasta için yeni bir IoT cihazı kaydeder.</summary>
+    [HttpPost]
+    public async Task<IActionResult> RegisterDevice([FromBody] RegisterIoTDeviceRequest request, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(request.Type))
+            return BadRequest("Device type is invalid.");
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) ||
+            !await ConsultationAccess.CanAccessPatientAsync(db, request.PatientId, identity, ct))
+            return NotFound();
+
+        var patientExists = await db.Patients.AsNoTracking().AnyAsync(patient => patient.Id == request.PatientId, ct);
+        if (!patientExists)
+            return NotFound();
+        if (request.DeviceId.HasValue && await db.IoTDevices.IgnoreQueryFilters()
+                .AnyAsync(device => device.Id == request.DeviceId.Value, ct))
+            return Conflict("A device with this ID is already registered.");
+
+        var result = await sender.Send(new CreateIoTDeviceCommand(
+            request.PatientId, request.Name, request.SerialNumber, request.Type, request.DeviceId), ct);
+        if (result.IsFailure)
+            return BadRequest(result.Error);
+
+        return CreatedAtAction(nameof(GetDevice), new { id = result.Value }, new
+        {
+            id = result.Value,
+            request.PatientId,
+            request.Name,
+            request.SerialNumber,
+            request.Type,
+            isActive = true
+        });
+    }
+
     /// <summary>Kullanıcının erişebildiği sağlık cihazlarını listeler.</summary>
     [HttpGet]
     public async Task<IActionResult> GetDevices(CancellationToken ct)
@@ -174,10 +208,17 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
         return device;
     }
 
+    public sealed record RegisterIoTDeviceRequest(
+        Guid PatientId,
+        [param: Required, StringLength(150, MinimumLength = 1)] string Name,
+        [param: Required, StringLength(150, MinimumLength = 1)] string SerialNumber,
+        DeviceType Type,
+        Guid? DeviceId = null);
+
     public sealed record UpdateIoTDeviceRequest(
-        [property: Required, StringLength(150, MinimumLength = 1)] string Name,
-        [property: Required, StringLength(150, MinimumLength = 1)] string SerialNumber,
-        MyProject.Domain.Entities.DeviceType Type);
+        [param: Required, StringLength(150, MinimumLength = 1)] string Name,
+        [param: Required, StringLength(150, MinimumLength = 1)] string SerialNumber,
+        DeviceType Type);
 
     public sealed record IoTMeasurementRequest(
         MeasurementType Type,

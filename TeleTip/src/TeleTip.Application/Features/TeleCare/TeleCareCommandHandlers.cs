@@ -50,7 +50,7 @@ namespace MyProject.Application.Features.TeleCare
     {
         public async Task<Result<Guid>> Handle(CreateIoTDeviceCommand request, CancellationToken cancellationToken)
         {
-            var result = IoTDevice.Create(request.PatientId, request.Name, request.SerialNumber, request.Type);
+            var result = IoTDevice.Create(request.PatientId, request.Name, request.SerialNumber, request.Type, request.DeviceId);
             if (result.IsFailure) return Result.Failure<Guid>(result.Error);
             var tenantId = tenantService.GetCurrentTenantId();
             if (!string.IsNullOrWhiteSpace(tenantId))

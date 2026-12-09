@@ -282,10 +282,11 @@ Aşağıdaki envanter, WebAPI controller’larında tanımlı HTTP uçlarının 
 
 #### IoT cihazları — `/api/iot/devices` (DoctorOrPatient)
 
-Cihaz kayıtları `/api/telecare/devices` üzerinden oluşturulur. IoT uçları yetkili cihazları ve bu cihazlara ait ölçüm akışını sunar; ölçümde hasta kimliği istek gövdesinden değil, kayıtlı cihazdan alınır. Her istekte kullanıcı JWT’si ve hastaya erişim yetkisi gerekir.
+Cihazı hasta JWT'siyle `/api/iot/devices` veya `/api/telecare/devices` üzerinden kaydedin. Yeni kayıt için hastanın kendi kaydı veya doktorun atanmış hastası olmalı; dönen `id` ölçümlerde kullanılacak cihaz kimliğidir. IoT uçları yetkili cihazları ve cihaz ölçümlerini yönetir; ölçümde hasta kimliği istek gövdesinden değil, kayıtlı cihazdan alınır.
 
 | Method | Path | Özet |
 |---|---|---|
+| POST | `/api/iot/devices` | Erişimi doğrulanmış hasta için IoT cihazı kaydeder; `id` döndürür. |
 | GET | `/api/iot/devices` | Kullanıcının erişebildiği IoT cihazlarını listeler. |
 | GET | `/api/iot/devices/{id}` | Yetkili kullanıcının cihaz ayrıntılarını döndürür. |
 | PUT | `/api/iot/devices/{id}` | Yetkili doktor/hasta cihaz adını, seri numarasını veya türünü günceller. |
@@ -293,6 +294,20 @@ Cihaz kayıtları `/api/telecare/devices` üzerinden oluşturulur. IoT uçları 
 | GET | `/api/iot/devices/{deviceId}/measurements?page=1&pageSize=50` | Cihaza ait ölçümleri yeniden eskiye sayfalı listeler (`pageSize` en çok 100). |
 | GET | `/api/iot/devices/{deviceId}/measurements/{measurementId}` | Cihazın tek ölçümünü döndürür. |
 | POST | `/api/iot/devices/{deviceId}/measurements` | Aktif ve yetkili cihaza ait ölçümü kaydeder. |
+
+Cihaz kayıt isteği örneği (`DeviceType`: `SmartWatch`, `BloodPressureMonitor` veya `Glucometer`):
+
+```json
+{
+  "patientId": "00000000-0000-0000-0000-000000000001",
+  "deviceId": "00000000-0000-0000-0000-000000000002",
+  "name": "Galaxy Watch",
+  "serialNumber": "WATCH-001",
+  "type": "SmartWatch"
+}
+```
+
+Saat ekranında gösterilen cihaz kayıt UUID'sini `deviceId` alanına gönderin; böylece veritabanındaki cihaz kimliği MQTT telemetrisindeki kimlikle eşleşir. Alan verilmezse sunucu yeni UUID üretir. Yanıt `201 Created` ile cihaz `id` değerini döndürür. API çağrısı için `Patient` JWT'si (yalnızca kendi hasta UUID'si) veya hastaya atanmış `Doctor` JWT'si gerekir. Kayıt, MQTT broker hesabı/parolasını otomatik olarak oluşturmaz.
 
 Ölçüm isteği örneği:
 
@@ -458,7 +473,7 @@ Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta
 
 ### Controller uçlarının tam listesi
 
-Aşağıdaki kaynak envanteri 38 controller’daki **313 HTTP method/route kaydını** listeler. `{...}` biçimindeki yol parametrelerini gerçek değerlerle değiştirin; `:guid` ve `:int` gibi kısıtlar route eşleşmesinin parçasıdır. Erişim controller/action yetkilendirme politikaları ve kaynak bazlı kontrollerle ayrıca sınırlandırılır. Üstteki konu bazlı tablolar açıklama ve kullanım örnekleri içindir; bu liste tam referanstır.
+Aşağıdaki kaynak envanteri 38 controller’daki **314 HTTP method/route kaydını** listeler. `{...}` biçimindeki yol parametrelerini gerçek değerlerle değiştirin; `:guid` ve `:int` gibi kısıtlar route eşleşmesinin parçasıdır. Erişim controller/action yetkilendirme politikaları ve kaynak bazlı kontrollerle ayrıca sınırlandırılır. Üstteki konu bazlı tablolar açıklama ve kullanım örnekleri içindir; bu liste tam referanstır.
 
 #### `AuthController`
 
@@ -615,6 +630,7 @@ Aşağıdaki kaynak envanteri 38 controller’daki **313 HTTP method/route kayd�
 
 #### `IoTDevicesController`
 
+- `POST /api/iot/devices`
 - `GET /api/iot/devices`
 - `GET /api/iot/devices/{id:guid}`
 - `PUT /api/iot/devices/{id:guid}`

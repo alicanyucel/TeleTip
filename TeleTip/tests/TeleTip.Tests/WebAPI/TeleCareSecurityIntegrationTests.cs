@@ -43,6 +43,59 @@ public sealed class TeleCareSecurityIntegrationTests
     }
 
     [Fact]
+    public async Task Patient_CanRegisterIoTDeviceForSelf()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        await application.SeedAsync(patient);
+        application.AuthenticateAs("Patient", patient.Id);
+        var deviceId = Guid.NewGuid();
+        application.Sender.Send(Arg.Any<CreateIoTDeviceCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(deviceId));
+
+        var response = await application.Client.PostAsJsonAsync("/api/iot/devices", new
+        {
+            patientId = patient.Id,
+            name = "Galaxy Watch",
+            serialNumber = "WATCH-001",
+            type = DeviceType.SmartWatch,
+            deviceId
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        content.RootElement.GetProperty("id").GetGuid().Should().Be(deviceId);
+        content.RootElement.GetProperty("patientId").GetGuid().Should().Be(patient.Id);
+        content.RootElement.GetProperty("isActive").GetBoolean().Should().BeTrue();
+        await application.Sender.Received(1).Send(
+            Arg.Is<CreateIoTDeviceCommand>(command => command.PatientId == patient.Id &&
+                command.Name == "Galaxy Watch" && command.SerialNumber == "WATCH-001" &&
+                command.Type == DeviceType.SmartWatch && command.DeviceId == deviceId), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Patient_CannotRegisterIoTDeviceForAnotherPatient()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var otherPatient = Patient.Create("Other", "Patient", new DateOnly(1990, 1, 1)).Value;
+        await application.SeedAsync(patient, otherPatient);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var response = await application.Client.PostAsJsonAsync("/api/iot/devices", new
+        {
+            patientId = otherPatient.Id,
+            name = "Galaxy Watch",
+            serialNumber = "WATCH-002",
+            type = DeviceType.SmartWatch
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await application.Sender.DidNotReceive().Send(
+            Arg.Any<CreateIoTDeviceCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SymptomMedicationContext_MatchesNearestPriorRecordedDose()
     {
         await using var application = await SecurityTestApplication.StartAsync();
