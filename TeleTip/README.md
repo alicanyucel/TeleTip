@@ -456,6 +456,442 @@ Silme işlemleri kaydı geri alınabilir biçimde pasife alır. Her uç yalnızc
 
 Acil durum uçlarının çoğu JWT ve kaynak bazlı yetkilendirme uygular; hasta ve operatör uçlarının rol kısıtları işleme göre değişir. `PUT /api/emergency/ambulances/{id}/device-location` anonim erişime açıktır ancak `X-Ambulance-Token` gerektirir. Ambulans cihaz anahtarı üreten, konum/heartbeat gönderen veya görev onayı veren uçlarda ilgili cihaz anahtarını kullanın. Rota hesabı OSRM uyumlu yönlendirme servisini kullanır; varsayılan `http://localhost:5000/` adresinde OSRM uyumlu sunucunuzu çalıştırın veya `MapRouting:BaseUrl` ayarıyla kendi sunucunuzu belirtin. Hasta/ambulans konumları hassas veri olduğundan varsayılan yapılandırma bunları üçüncü taraf servise göndermez; harici servis kullanmadan önce veri işleme ve gizlilik gereksinimlerinizi doğrulayın. Rota yanıtındaki GeoJSON `geometry.coordinates` değerleri `[longitude, latitude]` sırasındadır ve Leaflet/MapLibre gibi harita istemcilerinde çizilebilir. Tahmin canlı trafiği/acil araç önceliğini kapsamayabilir; gerçek sevk ve navigasyon kararını operatör doğrulamalıdır.
 
+### Controller uçlarının tam listesi
+
+Aşağıdaki kaynak envanteri 38 controller’daki **311 HTTP method/route kaydını** listeler. `{...}` biçimindeki yol parametrelerini gerçek değerlerle değiştirin; `:guid` ve `:int` gibi kısıtlar route eşleşmesinin parçasıdır. Erişim controller/action yetkilendirme politikaları ve kaynak bazlı kontrollerle ayrıca sınırlandırılır. Üstteki konu bazlı tablolar açıklama ve kullanım örnekleri içindir; bu liste tam referanstır.
+
+#### `AuthController`
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+
+#### `BlockchainController`
+
+- `POST /api/blockchain/health-records/{recordType}/{id:guid}/notarize`
+- `POST /api/blockchain/health-records/{recordType}/{id:guid}`
+- `PUT /api/blockchain/health-records/{recordType}/{id:guid}`
+- `GET /api/blockchain/health-records/{recordType}/{id:guid}`
+- `DELETE /api/blockchain/health-records/{recordType}/{id:guid}`
+
+#### `CareActionItemsController`
+
+- `GET /api/care-action-items`
+- `GET /api/care-action-items/mine`
+- `GET /api/care-action-items/overdue`
+- `GET /api/care-action-items/due-soon`
+- `GET /api/care-action-items/due-today`
+- `GET /api/care-action-items/summary`
+- `GET /api/care-action-items/patients/{patientId:guid}`
+- `GET /api/care-action-items/conferences/{conferenceId:guid}`
+- `GET /api/care-action-items/{id:guid}`
+- `PUT /api/care-action-items/{id:guid}`
+- `PUT /api/care-action-items/{id:guid}/assignee`
+- `POST /api/care-action-items/{id:guid}/start`
+- `POST /api/care-action-items/{id:guid}/complete`
+- `POST /api/care-action-items/{id:guid}/cancel`
+
+#### `CareConferencesController`
+
+- `GET /api/care-conferences`
+- `POST /api/care-conferences`
+- `GET /api/care-conferences/{id:guid}`
+- `PUT /api/care-conferences/{id:guid}/sharing-consent`
+- `POST /api/care-conferences/{id:guid}/participants`
+- `POST /api/care-conferences/{id:guid}/participants/accept`
+- `PUT /api/care-conferences/{id:guid}/status`
+- `POST /api/care-conferences/{id:guid}/notes`
+- `POST /api/care-conferences/{id:guid}/decisions`
+- `POST /api/care-conferences/{id:guid}/action-items`
+- `PUT /api/care-conferences/action-items/{id:guid}/status`
+- `POST /api/care-conferences/{id:guid}/ai-summary`
+
+#### `ConsultationReadinessController`
+
+- `GET /api/telecare/consultations/{consultationId:guid}/readiness-checklist`
+- `POST /api/telecare/consultations/{consultationId:guid}/readiness-checklist`
+
+#### `ConsultationWaitlistController`
+
+- `GET /api/telecare/waitlist`
+- `POST /api/telecare/waitlist`
+- `POST /api/telecare/waitlist/{id:guid}/offer`
+- `POST /api/telecare/waitlist/{id:guid}/accept`
+- `DELETE /api/telecare/waitlist/{id:guid}`
+
+#### `ConsultationWorkflowController`
+
+- `GET /api/telecare/agenda/upcoming`
+- `GET /api/telecare/agenda/today`
+- `GET /api/telecare/agenda/history`
+- `GET /api/telecare/agenda/calendar`
+- `GET /api/telecare/agenda/summary`
+- `GET /api/telecare/agenda/unconfirmed`
+- `GET /api/telecare/agenda/status/{status}`
+- `GET /api/telecare/agenda/date/{date}`
+- `GET /api/telecare/agenda/next`
+- `GET /api/telecare/consultations/{consultationId:guid}/status`
+- `GET /api/telecare/consultations/{consultationId:guid}/participants`
+- `GET /api/telecare/consultations/{consultationId:guid}/duration`
+- `GET /api/telecare/consultations/{consultationId:guid}/readiness`
+- `GET /api/telecare/consultations/{consultationId:guid}/notes`
+- `POST /api/telecare/consultations/{consultationId:guid}/patient-confirmation`
+- `POST /api/telecare/consultations/{consultationId:guid}/doctor-confirmation`
+- `POST /api/telecare/consultations/{consultationId:guid}/start`
+- `POST /api/telecare/consultations/{consultationId:guid}/complete`
+- `POST /api/telecare/consultations/{consultationId:guid}/cancel`
+
+#### `DashboardController`
+
+- `GET /api/dashboard/summary`
+
+#### `DeviceMeasurementAgreementController`
+
+- `GET /api/telecare/patients/{patientId:guid}/device-measurement-agreement`
+
+#### `DicomController`
+
+- `POST /api/dicom/upload`
+- `GET /api/dicom`
+- `GET /api/dicom/{id:guid}`
+- `PUT /api/dicom/{id:guid}`
+- `DELETE /api/dicom/{id:guid}`
+- `GET /api/dicom/{id:guid}/download`
+- `POST /api/dicom/{id:guid}/analyze`
+
+#### `EmergencyController`
+
+- `POST /api/emergency/incidents`
+- `GET /api/emergency/incidents/open`
+- `GET /api/emergency/tracking/live`
+- `GET /api/emergency/incidents/mine`
+- `POST /api/emergency/incidents/{id:guid}/claim`
+- `POST /api/emergency/incidents/{id:guid}/dispatch`
+- `GET /api/emergency/incidents/{id:guid}`
+- `PUT /api/emergency/incidents/{id:guid}/patient-location`
+- `PUT /api/emergency/incidents/{id:guid}/status`
+- `GET /api/emergency/incidents/{id:guid}/locations`
+- `GET /api/emergency/incidents/{id:guid}/events`
+- `GET /api/emergency/ambulances`
+- `POST /api/emergency/ambulances`
+- `POST /api/emergency/ambulances/{id:guid}/device-token`
+- `PUT /api/emergency/ambulances/{id:guid}/device-location`
+- `PUT /api/emergency/ambulances/{id:guid}/location`
+- `PUT /api/emergency/ambulances/{id:guid}/status`
+
+#### `EmergencyHandoffCapsulesController`
+
+- `GET /api/emergency/offline-relay/public-key`
+- `POST /api/emergency/offline-relay/redeem`
+- `POST /api/emergency/incidents/{id:guid}/handoff-capsules`
+- `POST /api/emergency/handoff-capsules/redeem`
+
+#### `EmergencyOperationsController`
+
+- `PUT /api/emergency/ambulances/{id:guid}/availability`
+- `GET /api/emergency/incidents/{id:guid}/response-recommendation`
+- `GET /api/emergency/incidents/{id:guid}/route`
+- `GET /api/emergency/incidents/{id:guid}/route-alternatives`
+- `GET /api/emergency/incidents/{id:guid}/route-guidance`
+- `POST /api/emergency/incidents/{id:guid}/acknowledgements`
+- `PUT /api/emergency/patient-profile`
+- `GET /api/emergency/incidents/{id:guid}/patient-emergency-profile`
+- `POST /api/emergency/incidents/{id:guid}/escalations`
+- `GET /api/emergency/incidents/{id:guid}/handoff-report`
+- `POST /api/emergency/incidents/{id:guid}/share-handoff`
+- `GET /api/emergency/operations/metrics`
+- `POST /api/emergency/ambulances/{id:guid}/heartbeat`
+
+#### `EndpointCountController`
+
+- `GET /api/endpoints/count`
+
+#### `FhirExportController`
+
+- `GET /api/telecare/patients/{patientId:guid}/fhir-r4-bundle`
+
+#### `IceServersController`
+
+- `GET /api/telecare/ice-servers`
+
+#### `IoTDevicesController`
+
+- `GET /api/iot/devices`
+- `GET /api/iot/devices/{id:guid}`
+- `PUT /api/iot/devices/{id:guid}`
+- `DELETE /api/iot/devices/{id:guid}`
+- `GET /api/iot/devices/{deviceId:guid}/measurements`
+- `POST /api/iot/devices/{deviceId:guid}/measurements`
+- `GET /api/iot/devices/{deviceId:guid}/measurements/{measurementId:guid}`
+
+#### `MeasurementContinuityController`
+
+- `GET /api/telecare/patients/{patientId:guid}/measurement-continuity`
+
+#### `MeasurementIntegrityController`
+
+- `GET /api/telecare/patients/{patientId:guid}/measurement-integrity`
+
+#### `MedicationAdherenceController`
+
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence`
+- `POST /api/telecare/patients/{patientId:guid}/medication-adherence`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/summary`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/calendar`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/trends`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/medications`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/prescriptions/{prescriptionId:guid}`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/prescriptions/{prescriptionId:guid}/summary`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/{entryId:guid}`
+- `PUT /api/telecare/patients/{patientId:guid}/medication-adherence/{entryId:guid}`
+- `DELETE /api/telecare/patients/{patientId:guid}/medication-adherence/{entryId:guid}`
+- `POST /api/telecare/patients/{patientId:guid}/medication-adherence/{entryId:guid}/confirm`
+- `POST /api/telecare/patients/{patientId:guid}/medication-adherence/{entryId:guid}/skip`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/today`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/skipped`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/delayed`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/reports/weekly`
+- `GET /api/telecare/patients/{patientId:guid}/medication-adherence/reports/monthly`
+
+#### `NotificationInboxController`
+
+- `GET /api/telecare/notifications/inbox/unread`
+- `GET /api/telecare/notifications/inbox/read`
+- `GET /api/telecare/notifications/inbox/unread-count`
+- `GET /api/telecare/notifications/inbox/summary`
+- `GET /api/telecare/notifications/inbox/types`
+- `GET /api/telecare/notifications/inbox/type/{type}`
+- `GET /api/telecare/notifications/inbox/range`
+- `GET /api/telecare/notifications/inbox/recent`
+- `GET /api/telecare/notifications/inbox/consultations/{consultationId:guid}`
+- `GET /api/telecare/notifications/inbox/daily-summary`
+- `POST /api/telecare/notifications/inbox/{notificationId:guid}/read`
+- `POST /api/telecare/notifications/inbox/{notificationId:guid}/unread`
+- `POST /api/telecare/notifications/inbox/read-all`
+- `POST /api/telecare/notifications/inbox/type/{type}/read-all`
+- `POST /api/telecare/notifications/inbox/consultations/{consultationId:guid}/read-all`
+- `GET /api/telecare/notifications/inbox/{notificationId:guid}/status`
+
+#### `PatientCarePlansController`
+
+- `GET /api/telecare/patients/{patientId:guid}/care-plans`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/active`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/history`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/overdue-goals`
+- `POST /api/telecare/patients/{patientId:guid}/care-plans`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}`
+- `PUT /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}`
+- `DELETE /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/summary`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/goals`
+- `POST /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/goals`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/goals/{goalId:guid}`
+- `PUT /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/goals/{goalId:guid}`
+- `DELETE /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/goals/{goalId:guid}`
+- `PUT /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/goals/{goalId:guid}/progress`
+- `POST /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/activate`
+- `POST /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/pause`
+- `POST /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/complete`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/reviews`
+- `POST /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/reviews`
+- `GET /api/telecare/patients/{patientId:guid}/care-plans/{planId:guid}/reviews/{reviewId:guid}`
+
+#### `PatientHealthTimelineController`
+
+- `GET /api/telecare/patients/{patientId:guid}/health-timeline`
+
+#### `PatientMeasurementInsightsController`
+
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/latest`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/latest/{type}`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/range`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/summary`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/trends/daily`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/trends/weekly`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/trends/monthly`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/calendar`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/coverage`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/extrema/{type}`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/variability/{type}`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/compare`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/devices`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/devices/{deviceId:guid}`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/types`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/units/{type}`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/today`
+- `GET /api/telecare/patients/{patientId:guid}/measurement-insights/recent`
+
+#### `PatientReportExplanationsController`
+
+- `POST /api/telecare/reports/{reportId:guid}/plain-language-explanation`
+- `POST /api/telecare/reports/{reportId:guid}/plain-language-explanation/approve`
+- `GET /api/telecare/reports/{reportId:guid}/plain-language-explanation`
+
+#### `PatientRoutineReviewController`
+
+- `POST /api/telecare/patients/{patientId:guid}/routine-review`
+
+#### `PatientSymptomEpisodeProfilesController`
+
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/{entryId:guid}/episode-profile`
+- `PUT /api/telecare/patients/{patientId:guid}/symptoms/{entryId:guid}/episode-profile`
+
+#### `PatientSymptomClinicalContextController`
+
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/consultation-brief`
+
+#### `PatientSymptomReportingController`
+
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/latest`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/by-name/{symptom}`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/severity/{severity:int}`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/calendar`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/monthly-trends`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/top-symptoms`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/high-severity`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/counts`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/frequency/{symptom}`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/oldest`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/severity-distribution`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/export`
+
+#### `PatientSymptomsController`
+
+- `GET /api/telecare/patients/{patientId:guid}/symptoms`
+- `POST /api/telecare/patients/{patientId:guid}/symptoms`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/summary`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/trends`
+- `GET /api/telecare/patients/{patientId:guid}/symptoms/{entryId:guid}`
+- `PUT /api/telecare/patients/{patientId:guid}/symptoms/{entryId:guid}`
+- `DELETE /api/telecare/patients/{patientId:guid}/symptoms/{entryId:guid}`
+
+#### `PersonalHealthBaselineController`
+
+- `GET /api/telecare/patients/{patientId:guid}/personal-baseline`
+
+#### `PrivacyController`
+
+- `GET /api/privacy/export`
+- `POST /api/privacy/requests`
+- `POST /api/privacy/deletion-requests`
+- `GET /api/privacy/requests`
+
+#### `ProductMutationsController`
+
+- `PUT /api/products/{id:guid}`
+- `DELETE /api/products/{id:guid}`
+
+#### `ProductsController`
+
+- `GET /api/products`
+- `GET /api/products/{id:guid}`
+- `POST /api/products`
+
+#### `RadiologyController`
+
+- `GET /api/radiology/orders`
+- `GET /api/radiology/worklist`
+- `POST /api/radiology/orders`
+- `PUT /api/radiology/orders/{id:guid}`
+- `DELETE /api/radiology/orders/{id:guid}`
+- `GET /api/radiology/orders/{id:guid}`
+- `POST /api/radiology/orders/{id:guid}/assign`
+- `POST /api/radiology/orders/{id:guid}/start`
+- `POST /api/radiology/orders/{id:guid}/complete`
+- `GET /api/radiology/reports`
+- `POST /api/radiology/reports`
+- `PUT /api/radiology/reports/{id:guid}`
+- `DELETE /api/radiology/reports/{id:guid}`
+- `GET /api/radiology/reports/{id:guid}`
+- `POST /api/radiology/reports/{id:guid}/preliminary`
+- `POST /api/radiology/reports/{id:guid}/sign`
+- `GET /api/radiology/reports/{id:guid}/verify`
+- `POST /api/radiology/reports/{id:guid}/amend`
+- `POST /api/radiology/critical-results/{reportId:guid}/acknowledge`
+
+#### `SubscriptionsController`
+
+- `GET /api/subscriptions/plans`
+- `GET /api/subscriptions/current`
+- `POST /api/subscriptions/checkout`
+- `POST /api/subscriptions/iyzico/callback`
+- `POST /api/subscriptions/{id:guid}/cancel`
+
+#### `TeleCareController`
+
+- `GET /api/telecare/patients`
+- `GET /api/telecare/patients/{id:guid}`
+- `POST /api/telecare/patients`
+- `GET /api/telecare/doctors`
+- `GET /api/telecare/doctors/{id:guid}`
+- `POST /api/telecare/doctors`
+- `GET /api/telecare/consultations`
+- `GET /api/telecare/consultations/{id:guid}`
+- `POST /api/telecare/consultations`
+- `GET /api/telecare/devices`
+- `GET /api/telecare/devices/{id:guid}`
+- `POST /api/telecare/devices`
+- `GET /api/telecare/measurements`
+- `GET /api/telecare/measurements/{id:guid}`
+- `POST /api/telecare/measurements`
+- `GET /api/telecare/prescriptions`
+- `GET /api/telecare/prescriptions/{id:guid}`
+- `POST /api/telecare/prescriptions`
+- `GET /api/telecare/reports`
+- `GET /api/telecare/reports/{id:guid}`
+- `POST /api/telecare/reports`
+- `GET /api/telecare/analyses`
+- `GET /api/telecare/analyses/{id:guid}`
+- `POST /api/telecare/analyses`
+- `POST /api/telecare/analyses/early-warning`
+- `POST /api/telecare/analyses/clinical-handover`
+- `POST /api/telecare/analyses/plain-language`
+- `POST /api/telecare/analyses/symptom-timeline`
+- `POST /api/telecare/analyses/visit-questions`
+- `POST /api/telecare/analyses/cultural-symptom-interpretation`
+- `POST /api/telecare/analyses/specialty-suggestions`
+- `POST /api/telecare/analyses/pre-consultation-summary`
+- `POST /api/telecare/analyses/generate`
+- `GET /api/telecare/notifications`
+- `GET /api/telecare/notifications/{id:guid}`
+- `POST /api/telecare/notifications`
+- `GET /api/telecare/chat-messages`
+- `GET /api/telecare/chat-messages/{id:guid}`
+- `POST /api/telecare/chat-messages`
+
+#### `TeleCareMutationsController`
+
+- `PUT /api/telecare/patients/{id:guid}`
+- `DELETE /api/telecare/patients/{id:guid}`
+- `PUT /api/telecare/doctors/{id:guid}`
+- `DELETE /api/telecare/doctors/{id:guid}`
+- `PUT /api/telecare/consultations/{id:guid}`
+- `DELETE /api/telecare/consultations/{id:guid}`
+- `PUT /api/telecare/devices/{id:guid}`
+- `DELETE /api/telecare/devices/{id:guid}`
+- `PUT /api/telecare/measurements/{id:guid}`
+- `DELETE /api/telecare/measurements/{id:guid}`
+- `PUT /api/telecare/prescriptions/{id:guid}`
+- `DELETE /api/telecare/prescriptions/{id:guid}`
+- `PUT /api/telecare/reports/{id:guid}`
+- `POST /api/telecare/prescriptions/{id:guid}/sign`
+- `GET /api/telecare/prescriptions/{id:guid}/signature`
+- `POST /api/telecare/reports/{id:guid}/sign`
+- `GET /api/telecare/reports/{id:guid}/signature`
+- `DELETE /api/telecare/reports/{id:guid}`
+- `PUT /api/telecare/analyses/{id:guid}`
+- `DELETE /api/telecare/analyses/{id:guid}`
+- `PUT /api/telecare/notifications/{id:guid}`
+- `DELETE /api/telecare/notifications/{id:guid}`
+- `PUT /api/telecare/chat-messages/{id:guid}`
+- `DELETE /api/telecare/chat-messages/{id:guid}`
+
+#### Controller dışı altyapı uçları
+
+- `GET /health` — uygulama health check.
+- `GET /metrics` — Prometheus metrics scrape.
+- SignalR hub bağlantıları: `/hubs/consultation` ve `/hubs/emergency` (negotiate/transport uçları framework tarafından yönetilir).
+- Swagger UI: `/swagger`; OpenAPI JSON: `/swagger/v1/swagger.json` (dokümantasyon uçlarıdır, iş API’si değildir).
+
 ### API dili ve liste sorguları
 
 Tüm API uçları `Accept-Language: tr` veya `Accept-Language: en` başlığını kabul eder; varsayılan Türkçedir. Yanıtlar seçilen dili `Content-Language` başlığında bildirir. Rota talimatlarında `language=tr|en` sorgu parametresi başlık tercihini geçersiz kılabilir.
