@@ -1116,17 +1116,19 @@ Görüşme sırasında chat mesajları veritabanına kaydedilir. Örnek sayfa, g
 
 ## Blockchain
 
-Blockchain entegrasyonu, sağlık kayıtlarının doğrulanabilir hash kaydını tutar. Hassas hasta verisi blockchain’e gönderilmez.
+Blockchain entegrasyonu, sağlık kayıtlarının doğrulanabilir özetlerini saklar. Hassas hasta verileri blockchain’e gönderilmez.
 
-Yalnızca aşağıdaki bilgiler kullanılır:
+Blockchain üzerinde yalnızca aşağıdaki bilgiler kullanılır:
 
-- SHA-256 kayıt hash’i
-- Kayıt kimliği hash’i
-- Transaction hash’i
-- Block number
+- Sağlık kaydının SHA-256 özeti
+- Kayıt kimliğinin özeti
+- İşlem özeti (transaction hash)
+- Blok numarası
 - Kayıt zamanı
 
-### Local Hardhat ağı
+### Yerel Hardhat ağı
+
+Yerel blockchain düğümünü başlatın:
 
 ```powershell
 cd blockchain
@@ -1134,14 +1136,14 @@ npm install
 npm run node
 ```
 
-Başka bir terminalde sözleşmeyi deploy edin:
+Düğüm çalışırken başka bir terminal açıp akıllı sözleşmeyi yerel ağa dağıtın:
 
 ```powershell
 cd blockchain
 npm run deploy:local
 ```
 
-Contract adresini User Secrets ile kaydedin:
+Akıllı sözleşme adresini ve imzalama için gereken özel anahtarı User Secrets ile kaydedin:
 
 ```powershell
 dotnet user-secrets init --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
@@ -1153,7 +1155,7 @@ dotnet user-secrets set "Blockchain:PrivateKey" "0x..." `
   --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
 ```
 
-Blockchain ayarları:
+Blockchain yapılandırma örneği:
 
 ```json
 {
@@ -1166,7 +1168,7 @@ Blockchain ayarları:
 }
 ```
 
-Private key’i kesinlikle Git repository’sine göndermeyin.
+Özel anahtarı hiçbir koşulda Git deposuna eklemeyin; gerçek anahtarları User Secrets veya güvenli bir gizli bilgi yöneticisinde saklayın.
 
 ## IoT ve AI
 
