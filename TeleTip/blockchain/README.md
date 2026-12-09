@@ -1,8 +1,8 @@
-# Local EVM notarization
+# Yerel EVM kayıt doğrulaması
 
-The application stores only SHA-256 hashes of health records on-chain. Sensitive health data is never sent to the blockchain.
+Uygulama, sağlık kayıtlarının yalnızca SHA-256 özetlerini blockchain üzerine kaydeder. Hassas sağlık verileri blockchain’e hiçbir zaman gönderilmez.
 
-## Start a local Hardhat node
+## Yerel Hardhat düğümünü başlatma
 
 ```powershell
 cd blockchain
@@ -10,14 +10,14 @@ npm install
 npm run node
 ```
 
-In another terminal, deploy the registry:
+Başka bir terminalde kayıt sözleşmesini dağıtın:
 
 ```powershell
 cd blockchain
 npm run deploy:local
 ```
 
-Copy the deployment address into `Blockchain:ContractAddress` using user secrets or an environment variable. Configure `Blockchain:PrivateKey` with the same account that deployed the contract; only that owner account can register or revoke records:
+Dağıtım adresini User Secrets veya ortam değişkeni kullanarak `Blockchain:ContractAddress` ayarına kopyalayın. `Blockchain:PrivateKey` ayarını sözleşmeyi dağıtan aynı hesaba ait anahtarla yapılandırın; kayıt ekleme veya iptal etme işlemlerini yalnızca sözleşme sahibi hesap yapabilir:
 
 ```powershell
 dotnet user-secrets init --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
@@ -25,6 +25,6 @@ dotnet user-secrets set "Blockchain:ContractAddress" "0x..." --project .\src\Tel
 dotnet user-secrets set "Blockchain:PrivateKey" "0x..." --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
 ```
 
-The API supports creating and updating a notarization, reading its latest state by record type and ID, and revoking it. Blockchain records cannot be physically updated or deleted: each update is an immutable new version, while delete adds a revocation marker and preserves the full history. The `IHealthRecordNotarizer` hashes the canonical database record with SHA-256; sensitive health data is never submitted on-chain.
+API; doğrulama kaydı oluşturmayı ve yeni sürüm eklemeyi, kayıt türü ve kimliğine göre en güncel durumu okumayı ve kaydı iptal etmeyi destekler. Blockchain kayıtları fiziksel olarak güncellenemez veya silinemez: her güncelleme değiştirilemez yeni bir sürüm ekler; silme isteği ise iptal işareti ekleyerek tüm geçmişi korur. `IHealthRecordNotarizer`, veritabanındaki standart sağlık kaydının SHA-256 özetini hesaplar; hassas sağlık verileri blockchain’e gönderilmez.
 
-The updated contract must be deployed to a new address before using these endpoints. Set `Blockchain:ContractAddress` to that address; contracts already deployed are immutable and do not gain the new functions.
+Bu uç noktaları kullanmadan önce güncellenmiş sözleşmeyi yeni bir adrese dağıtın. `Blockchain:ContractAddress` ayarını bu yeni adresle güncelleyin. Daha önce dağıtılmış sözleşmeler değiştirilemez; yeni işlevleri kazanmazlar.
