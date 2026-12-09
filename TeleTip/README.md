@@ -1178,6 +1178,14 @@ TeleTip, sağlık ölçümlerini `HealthMeasurement` modeli üzerinden saklar. �
 
 Galaxy Watch 8 entegrasyonu için Wear OS Kotlin uygulaması ve MQTT tabanlı backend tüketicisi eklenmiştir. MQTT mesajları doğrulandıktan sonra tenant ve hasta bilgileriyle birlikte SQL Server’daki `HealthMeasurements` tablosuna kaydedilir.
 
+#### Saatte sağlık paneli
+
+TeleTip Watch'a kullanıcı izniyle Health Connect kayıtlarını gösteren sağlık paneli eklendi. Panel son 7 günlük nabız, adım, oksijen doygunluğu, tansiyon, kan şekeri, uyku ve beslenme verilerini kaynakta varsa görüntüler. Yeni nabız/adım/oksijen/tansiyon/glikoz kayıtları MQTT ile mevcut ölçüm modeline aktarılır; uyku ve beslenme özeti şimdilik saat ekranında kalır. İzin verilmemiş veya Health Connect sağlayıcısında bulunmayan alanlar “veri yok” olarak gösterilir.
+
+Günlük uyku ve adım verisi varsa **TeleTip enerji tahmini** gösterilir. Bu, uyku/adım hedeflerinden türetilen basit ve tıbbi olmayan bir göstergedir; Samsung Energy Score'u kopyalamaz, klinik enerji/kalp sağlığı skoru veya tanı değildir.
+
+Saat ekranındaki **Samsung EKG / tansiyon uygulamasını aç** düğmesi cihazda bulunan resmi Samsung sağlık uygulamasını açmayı dener. TeleTip EKG ölçmez veya EKG dalga formunu okuyup aktaramaz. EKG ve doğrudan tansiyon ölçümü Samsung Health Monitor'un bölge, model, kalibrasyon ve üretici uygunluk şartlarına bağlıdır. TeleTip tansiyon değerlerini ancak kullanıcı izniyle Health Connect'e daha önceden yazılmış kayıt olarak içe alabilir; uygulama kendi başına tansiyon ölçümü üretmez. İşitme testi de kalibre edilmiş donanım ve ayrı doğrulama gerektirdiğinden eklenmemiştir.
+
 Ollama üzerinden çalışan yerel AI analiz motoru; hastanın son sağlık ölçümlerini (en fazla 100 kayıt) analiz eder ve sonucu veritabanındaki `AiAnalysis` kaydına ekler. `POST /api/telecare/analyses/generate` yalnızca doktor rolüne açıktır; doktorun hastaya atanmış olması ve isteğe bağlı görüşmenin aynı doktor/hastaya ait olması doğrulanır. İstek gövdesi:
 
 ```json
@@ -1279,6 +1287,8 @@ mobile/TeleTipWatch
 ```
 
 Galaxy Watch 8 uygulaması Health Services üzerinden canlı nabız alır. Android Studio'dan `mobile/TeleTipWatch` projesini açıp `app` modülünü saate kurun. Saati Wi-Fi üzerinden erişebilen bir MQTT broker'a bağlayın; geliştirmede broker adresi `tcp://<broker-LAN-IP>:1883`, TLS broker'da `ssl://<broker-host>:8883` olabilir. Uygulamada broker adresini, tenant ID ve hasta UUID'sini girip önce MQTT bağlantısını kurun, ardından nabız ölçümünü başlatın. Android'in sensör izni sorusunu onaylayın ve canlı ölçüm süresince uygulamayı açık tutun. Ölçüm, her nabız örneğinde backend'e yayınlanır.
+
+**Yeni sağlık paneli:** Saat uygulamasına, kullanıcının seçerek izin verdiği Health Connect kayıtlarından son 7 günlük nabız, adım, oksijen doygunluğu, tansiyon, kan şekeri, uyku ve beslenmeyi gösteren panel eklendi. Desteklenen ölçümler broker üzerinden mevcut backend'e aktarılır; uyku/beslenme özetleri cihazda gösterilir. İzin yoksa veya sağlık sağlayıcısı veriyi eşitlemiyorsa kayıt üretilmez. Uyku ve adım verilerinden hesaplanan TeleTip enerji tahmini resmi Samsung Energy Score ya da tıbbi/kalp skoru değildir. Samsung EKG/tansiyon uygulamasını açma kısayolu bulunur; gerçek EKG TeleTip tarafından ölçülmez veya içe aktarılmaz. Tansiyon yalnızca Health Connect'e yazılmış izinli kayıt olarak alınır.
 
 Video izlemek için `:app:assembleDebug` ile Wear OS APK'sını saate, `:phone:assembleDebug` ile `phone` modülünün APK'sını eşlenmiş Android telefona yükleyin. Saatte **Örnek videoyu izle** düğmesi kısa bir test klibini saatte oluşturup çevrimdışı oynatır. **Telefondaki videoyu aç** telefondaki TeleTip Video uygulamasını açar; telefondan seçilen video yüzde göstergesiyle saate aktarılır ve aktarım bitince saatin oynatıcısı otomatik açılır. Aktarım büyük veri bloklarıyla yapılır; gerçek hız Bluetooth bağlantısı, dosya boyutu ve cihazlara göre değişir. Video seçici açılmazsa telefona `TeleTipVideoCompanion-Debug.apk` kurulu olduğunu ve Wear OS Veri Katmanı bağlantısını doğrulayın. Media3 yaygın MP4, WebM, MKV ve 3GP türlerini destekleyebilir; FLV yerleşik olarak desteklenmez ve her türde gerçek oynatma ses/video codec'inin cihaza uygun olmasına bağlıdır.
 
@@ -1384,9 +1394,12 @@ Docker Compose ile geliştirici ortamında broker’ı başlatmak için proje k�
 
 - Uzun ölçüm oturumu kullanıcı tarafından başlatılır; `ExerciseClient` bir health foreground service içinde çalışır, devam eden bildirimi gösterir ve nabız ile cihaz destekliyorsa adımları MQTT QoS 1 ile gönderir. Gerçek arka plan ve Galaxy Watch 8 doğrulaması bağlı cihaz, izin verilmiş broker ve çalışan API gerektirir.
 - Adımlar `Steps` olarak kaydedilir. Bu enum'a eklenen yeni değer mevcut ölçüm türlerinin sayısal değerlerini değiştirmez.
-- Tansiyon ve glikoz Galaxy Watch sensörlerinden doğrudan okunmaz. Uygulama, cihazın Health Connect ile eşitlediği son 7 günlük `BloodPressureRecord` ve `BloodGlucoseRecord` verilerini, kullanıcı izniyle alabilir.
-- Health Connect yoksa veya cihaz sağlayıcıya kayıt aktarmıyorsa dış cihaz verisi alınamaz; tansiyon/glikoz cihazı ve telefon uygulamasının Health Connect senkronizasyonunu desteklemesi gerekir. Tansiyon sistolik/diastolik değerleri backend'in mevcut tek değerli modelinde `mmHg_systolic` ve `mmHg_diastolic` birimleriyle aynı ölçüm türüne ayrı kayıtlar olarak gönderilir.
-- Health Connect verisinin `source` alanında kaynak uygulama paketi MQTT payload'ına eklenir. Mevcut backend entity'si bu alanı kalıcı olarak saklamaz. İçe aktarılan Health Connect kayıt kimlikleri cihazda tutulur; tekrar içe aktarma aynı kaydı yeniden göndermez.
+- Uygulamadaki sağlık paneli, kullanıcı izin verirse Health Connect üzerinden son 7 günlük nabız, adım, oksijen doygunluğu, tansiyon, kan şekeri, uyku ve beslenme kayıtlarını okur. Nabız, adım, oksijen, tansiyon ve kan şekeri MQTT ile mevcut ölçüm modeline aktarılır; uyku/beslenme özeti panelde gösterilir, backend'e ayrı kayıt türleri olarak gönderilmez.
+- Saatin Health Services oturumu desteklenen cihazlarda canlı nabız ve adım sağlar. Geçmiş kayıtlar için Health Connect gerekir; veri sağlayıcının önceden Health Connect'e yazmış olması gerekir. İzin verilmeyen veya sağlayıcıda bulunmayan veriler panelde “veri yok” olarak gösterilir.
+- Tansiyon ve glikoz Galaxy Watch sensörlerinden doğrudan okunmaz. Uygulama, kullanıcının izin verdiği Health Connect kaynaklarındaki `BloodPressureRecord` ve `BloodGlucoseRecord` kayıtlarını alabilir. Tansiyon sistolik/diastolik değerleri mevcut backend modelinde `mmHg_systolic` ve `mmHg_diastolic` birimleriyle ayrı kayıtlar olarak aktarılır.
+- Paneldeki günlük rutin göstergesi yalnızca uyku/adım verilerinden hedeflere göre hesaplanan, tıbbi olmayan bir özet puanıdır; Samsung Energy Score veya kalp sağlığı skoru değildir. Kalp hastalığı riski/teşhisi çıkarmaz.
+- EKG bu uygulamada ölçülmez. Galaxy Watch EKG ve tansiyon özellikleri Samsung Health Monitor, ülke uygunluğu, cihaz/uygulama desteği ve tansiyon için kalibrasyon gibi üretici ve mevzuat koşullarına bağlıdır; Health Connect genel bir canlı EKG sensör API'si sağlamaz. İşitme testi de kalibre edilmiş ses donanımı ve ayrı uygunluk doğrulaması gerektirdiği için bu uygulama tarafından yapılmaz.
+- Health Connect verisinin `source` alanında kaynak uygulama paketi MQTT payload'ına eklenir. Mevcut backend entity'si bu alanı kalıcı olarak saklamaz. İçe aktarılan kayıt kimlikleri cihazda tutulur; tekrar içe aktarma aynı kaydı yeniden göndermez.
 - Hasta, tenant, broker ve MQTT kullanıcı bilgileri uygulama ayarlarında saklanır; parola Android Keystore tabanlı şifreli tercihlerde tutulur. Gerçek sağlık verisi taşıyan production broker'da TLS, kullanıcı doğrulama, cihaz başına kimlik bilgileri ve topic yetkilendirmesi zorunludur.
 
 Wear OS uygulamasında kullanılan temel izinler:
@@ -1397,7 +1410,7 @@ android.permission.BODY_SENSORS / android.permission.health.READ_HEART_RATE
 android.permission.BODY_SENSORS_BACKGROUND (API 33-35, uzun oturum için)
 android.permission.FOREGROUND_SERVICE_HEALTH
 android.permission.ACTIVITY_RECOGNITION
-Health Connect READ_BLOOD_PRESSURE ve READ_BLOOD_GLUCOSE (kullanıcıdan çalışma anında istenir)
+Health Connect READ_HEART_RATE, READ_STEPS, READ_OXYGEN_SATURATION, READ_BLOOD_PRESSURE, READ_BLOOD_GLUCOSE, READ_SLEEP ve READ_NUTRITION (kullanıcıdan çalışma anında istenir)
 ```
 
 #### Galaxy Watch 8 uçtan uca doğrulama
@@ -1408,7 +1421,8 @@ Health Connect READ_BLOOD_PRESSURE ve READ_BLOOD_GLUCOSE (kullanıcıdan çalı�
 4. **Nabız ve adım ölçümünü başlat** seçin. Sürekli bildirimin görünmesini doğrulayın, saati ekranı kapalı şekilde en az birkaç dakika kullanın ve ölçüm sırasında nabız sensörünün veri üretmesi için saati bileğe takın.
 5. Broker'da `teletip/tenants/<tenant>/patients/<hasta-uuid>/measurements` konusunu izleyin (`mosquitto_sub -h <broker> -t 'teletip/tenants/+/patients/+/measurements' -v`). `HeartRate` ve cihaz adım verisini sağlıyorsa `Steps` JSON mesajlarının geldiğini; API/DB tarafında hasta ve cihazla ilişkilendirildiğini doğrulayın.
 6. Bildirimdeki **Durdur** eylemini kullanıp yeni mesajların kesildiğini doğrulayın. Ölçüm sürerken saati yeniden başlatma veya bağlantıyı kesme gibi uzun süreli kararlılık kontrollerini ayrıca gerçekleştirin.
-7. Harici tansiyon/glikoz cihazı önce kendi uygulamasıyla Health Connect'e veri yazmalıdır. Sağlayıcı saatte mevcutsa uygulamadaki Health Connect aktarımını seçin, izin verin ve broker/API'de `BloodPressure` (sistolik ve diyastolik ayrı satırlar) veya `BloodGlucose` ölçümlerini doğrulayın. Wear OS cihazında Health Connect yoksa veri saatin kendisinden okunamaz; üretici SDK'sı veya telefon eşlikçi uygulaması gerekir.
+7. **Sağlık panelini yenile ve yeni kayıtları aktar** düğmesiyle Health Connect kayıt türleri için izin verin. Panel veriyi gösterir; yeni nabız, adım, oksijen doygunluğu, tansiyon ve kan şekeri ölçümleri yapılandırılmış broker'a aktarılır. Uyku/beslenme kayıtları ekranda özetlenir, ayrı telemetri türleri olarak gönderilmez. Kaynak uygulama/cihaz önce Health Connect'e kayıt yazmalıdır.
+8. Samsung EKG veya tansiyon ölçüm desteği gereken cihazda resmi Samsung Health Monitor uygulamasını açın; uygulama bulunamazsa cihaz/ülke uygunluğunu ve kurulumunu kontrol edin. EKG TeleTip'e aktarılmaz. Tansiyon yalnızca Samsung/başka sağlayıcı tarafından Health Connect'e yazılan izinli kayıtlar üzerinden görüntülenip aktarılır.
 
 > Bu kaynak ortamında Galaxy Watch 8 bağlı olmadığından gerçek sensör, ekran kapalı uzun oturum ve broker/API uçtan uca doğrulaması çalıştırılamadı. Derleme başarısı cihaz testi yerine geçmez.
 

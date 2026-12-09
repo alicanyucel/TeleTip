@@ -25,6 +25,11 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.records.BloodGlucoseRecord
 import androidx.health.connect.client.records.BloodPressureRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.StepsRecord
 import androidx.lifecycle.lifecycleScope
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -50,6 +55,7 @@ class MainActivity : ComponentActivity() {
 	private lateinit var accessTokenInput: EditText
 	private lateinit var incidentIdInput: EditText
 	private lateinit var status: TextView
+	private lateinit var healthSummaryText: TextView
 	private lateinit var phoneVideoTransferStatus: TextView
 	private lateinit var phoneVideoTransferProgress: ProgressBar
 	private val transferProgressHandler = Handler(Looper.getMainLooper())
@@ -85,9 +91,8 @@ class MainActivity : ComponentActivity() {
 		healthConnectPermissionLauncher = registerForActivityResult(
 			PermissionController.createRequestPermissionResultContract()
 		) { granted ->
-			val required = healthConnectPermissions()
-			if (granted.containsAll(required)) importHealthConnectRecords()
-			else showStatus("Health Connect tansiyon ve glikoz okuma izinleri verilmedi.")
+			if (granted.intersect(healthConnectPermissions()).isNotEmpty()) importHealthConnectRecords()
+			else showStatus("Health Connect verilerini okumak için en az bir kayıt türüne izin verin.")
 		}
 		foregroundPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
 			if (grants.isNotEmpty() && grants.values.all { it }) requestBackgroundSensorPermissionOrStart()
@@ -141,6 +146,13 @@ class MainActivity : ComponentActivity() {
 			setPadding(0, dp(4), 0, dp(4))
 		}
 		content.addView(status)
+		healthSummaryText = TextView(this).apply {
+			text = "Sağlık paneli için izin verdiğiniz Health Connect verilerini görüntüleyin."
+			textSize = 12f
+			gravity = android.view.Gravity.START
+			setPadding(dp(8), dp(8), dp(8), dp(8))
+		}
+		content.addView(healthSummaryText)
 		phoneVideoTransferStatus = TextView(this).apply {
 			textSize = 12f
 			maxLines = 2
@@ -189,8 +201,12 @@ class MainActivity : ComponentActivity() {
 			}
 		})
 		content.addView(Button(this).apply {
-			text = "Tansiyon ve şeker ölçümlerini aktar"
+			text = "Sağlık panelini yenile ve yeni kayıtları aktar"
 			setOnClickListener { requestHealthConnectPermissions() }
+		})
+		content.addView(Button(this).apply {
+			text = "Samsung EKG / tansiyon uygulamasını aç"
+			setOnClickListener { openSamsungHealthMonitor() }
 		})
 		content.addView(Button(this).apply {
 			text = "112 Acil'i ara"
@@ -234,6 +250,23 @@ class MainActivity : ComponentActivity() {
 			isFillViewport = true
 			addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 		})
+	}
+
+	private fun openSamsungHealthMonitor() {
+		val packages = listOf("com.samsung.android.shealthmonitor", "com.samsung.android.shealth", "com.sec.android.app.shealth")
+		val launchIntent = packages.firstNotNullOfOrNull { packageName ->
+			packageManager.getLaunchIntentForPackage(packageName)
+		}
+		if (launchIntent == null) {
+			showStatus("Samsung Health Monitor / Samsung Health bu saatte bulunamadı. EKG ve tansiyon için üreticinin desteklenen uygulamasını kurup kullanın; TeleTip ölçüm taklidi yapmaz.")
+			return
+		}
+		try {
+			startActivity(launchIntent)
+			showStatus("Samsung'un resmi sağlık uygulaması açıldı. Uygunluk, kalibrasyon ve desteklenen özellikler üretici uygulamasına bağlıdır.")
+		} catch (exception: android.content.ActivityNotFoundException) {
+			showStatus("Samsung sağlık uygulaması açılamadı: ${exception.message ?: "uygulama etkinliği bulunamadı"}")
+		}
 	}
 
 	private fun open112Dialer() {
@@ -614,26 +647,33 @@ class MainActivity : ComponentActivity() {
 		if (!saveConfiguration()) return
 		val status = HealthConnectClient.getSdkStatus(this, HealthConnectImporter.PROVIDER_PACKAGE_NAME)
 		if (status != HealthConnectClient.SDK_AVAILABLE) {
-			showStatus("Bu cihazda Health Connect kullanılamıyor. Harici tansiyon/glikoz cihazı verileri telefon eşlikçi uygulamasında Health Connect'e eşitlenmelidir.")
+			showStatus("Bu cihazda Health Connect kullanılamıyor. Uyku, beslenme, nabız ve ölçüm kayıtları için desteklenen cihaz/telefon sağlayıcısının Health Connect eşitlemesi gerekir.")
 			return
 		}
 		healthConnectPermissionLauncher.launch(healthConnectPermissions())
 	}
 
 	private fun healthConnectPermissions(): Set<String> = setOf(
+		HealthPermission.getReadPermission(HeartRateRecord::class),
+		HealthPermission.getReadPermission(StepsRecord::class),
+		HealthPermission.getReadPermission(OxygenSaturationRecord::class),
 		HealthPermission.getReadPermission(BloodPressureRecord::class),
-		HealthPermission.getReadPermission(BloodGlucoseRecord::class)
+		HealthPermission.getReadPermission(BloodGlucoseRecord::class),
+		HealthPermission.getReadPermission(SleepSessionRecord::class),
+		HealthPermission.getReadPermission(NutritionRecord::class)
 	)
 
 	private fun importHealthConnectRecords() {
 		val config = currentConfiguration() ?: return
 		lifecycleScope.launch {
 			try {
-				val measurements = HealthConnectImporter(this@MainActivity).readRecentMeasurements(deviceId)
+				val snapshot = HealthConnectImporter(this@MainActivity).readRecentHealthSnapshot(deviceId)
+				healthSummaryText.text = snapshot.overview
+				val measurements = snapshot.measurements
 				val sentIds = preferences.getStringSet("healthConnectSentIds", emptySet()).orEmpty().toMutableSet()
 				val pending = measurements.filter { it.recordId !in sentIds }
 				if (pending.isEmpty()) {
-					showStatus("Son 7 günde aktarılacak yeni tansiyon veya glikoz kaydı bulunamadı.")
+					showStatus("Sağlık paneli güncellendi; son 7 günde aktarılacak yeni ölçüm kaydı yok.")
 					return@launch
 				}
 				val importPublisher = MqttTelemetryPublisher(
