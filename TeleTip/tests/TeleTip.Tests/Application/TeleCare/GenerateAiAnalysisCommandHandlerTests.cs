@@ -57,7 +57,9 @@ public sealed class GenerateAiAnalysisCommandHandlerTests
     [Theory]
     [InlineData(AnalysisType.SpecialtyRoutingSuggestion)]
     [InlineData(AnalysisType.CulturalSymptomInterpretation)]
-    public async Task Handle_PatientPhraseAnalysis_DoesNotLoadHealthMeasurements(AnalysisType type)
+    [InlineData(AnalysisType.DoctorNoteTranslation)]
+    [InlineData(AnalysisType.NutritionAndSleepRoutineReview)]
+    public async Task Handle_ContextOnlyAnalysis_DoesNotLoadHealthMeasurements(AnalysisType type)
     {
         var patientId = Guid.NewGuid();
         _engine.AnalyzeAsync(type, Arg.Is<IReadOnlyCollection<HealthMeasurement>>(items => items.Count == 0), "{}", Arg.Any<CancellationToken>())

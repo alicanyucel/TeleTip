@@ -1421,6 +1421,79 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.ToTable("PatientCarePlanReviews", (string)null);
                 });
 
+            modelBuilder.Entity("MyProject.Domain.Entities.PatientReportPlainLanguageVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AiAnalysisId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ApprovedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ApprovedByDoctorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorDoctorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("GeneratedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("MedicalReportId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PlainLanguageText")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SourceContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AiAnalysisId");
+
+                    b.HasIndex("MedicalReportId");
+
+                    b.HasIndex("TenantId", "MedicalReportId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("TenantId", "PatientId", "Status");
+
+                    b.ToTable("PatientReportPlainLanguageVersions", (string)null);
+                });
+
             modelBuilder.Entity("MyProject.Domain.Entities.PatientSymptomEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1466,6 +1539,72 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "PatientId", "ReportedAtUtc");
 
                     b.ToTable("PatientSymptomEntries", (string)null);
+                });
+
+            modelBuilder.Entity("MyProject.Domain.Entities.PatientSymptomEpisodeProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActivityImpact")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("AssociatedSymptoms")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("BodyLocation")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("OnsetAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PatientReportedRelief")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("PatientReportedTrigger")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("PatientSymptomEntryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PatientSymptomEntryId");
+
+                    b.HasIndex("TenantId", "PatientId", "PatientSymptomEntryId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("PatientSymptomEpisodeProfiles", (string)null);
                 });
 
             modelBuilder.Entity("MyProject.Domain.Entities.Prescription", b =>
@@ -2097,6 +2236,30 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.HasOne("MyProject.Domain.Entities.PatientCarePlan", null)
                         .WithMany()
                         .HasForeignKey("CarePlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MyProject.Domain.Entities.PatientReportPlainLanguageVersion", b =>
+                {
+                    b.HasOne("MyProject.Domain.Entities.AiAnalysis", null)
+                        .WithMany()
+                        .HasForeignKey("AiAnalysisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MyProject.Domain.Entities.MedicalReport", null)
+                        .WithMany()
+                        .HasForeignKey("MedicalReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MyProject.Domain.Entities.PatientSymptomEpisodeProfile", b =>
+                {
+                    b.HasOne("MyProject.Domain.Entities.PatientSymptomEntry", null)
+                        .WithMany()
+                        .HasForeignKey("PatientSymptomEntryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

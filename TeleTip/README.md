@@ -335,6 +335,9 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | POST | `/api/telecare/patients/{patientId}/symptoms` | Hastanın kendi belirti kaydını oluşturur; şiddet 1–10, notlar en fazla 2.000 karakterdir. |
 | GET | `/api/telecare/patients/{patientId}/symptoms/summary?fromUtc=...&toUtc=...` | Belirti sayısı, ortalama şiddet ve en sık kaydedilen belirtileri tanı iddiası olmadan özetler. (DoctorOrPatient; en fazla 90 gün) |
 | GET | `/api/telecare/patients/{patientId}/symptoms/trends?fromUtc=...&toUtc=...` | Günlük belirti sayısı ve bildirilen şiddet eğilimini döndürür; klinik risk değerlendirmesi değildir. (DoctorOrPatient; en fazla 90 gün) |
+| GET | `/api/telecare/patients/{patientId}/symptoms/{entryId}/episode-profile` | Belirti başlangıcı, süresi, bölgesi ve hastanın bildirdiği bağlamsal ayrıntıları döndürür. (DoctorOrPatient) |
+| PUT | `/api/telecare/patients/{patientId}/symptoms/{entryId}/episode-profile` | Hastanın belirti epizodu profilini oluşturur veya günceller; tek belirti kaydı başına bir profil saklanır. (Patient) |
+| GET | `/api/telecare/patients/{patientId}/symptoms/consultation-brief?fromUtc=...&toUtc=...&windowHours=6&measurementWindowMinutes=60&page=1&pageSize=50` | Belirti başına en yakın önceki doz kaydını ve ± ölçüm penceresindeki her türden en yakın sağlık ölçümünü kaynak kimlikleriyle sunar; tanı/tedavi kararı üretmez. (DoctorOrPatient; en fazla 90 gün) |
 | GET | `/api/telecare/patients/{patientId}/symptoms/{entryId}` | Belirti günlüğü kaydını döndürür. (DoctorOrPatient) |
 | PUT | `/api/telecare/patients/{patientId}/symptoms/{entryId}` | Hastanın kendi belirti kaydını günceller. (Patient) |
 | DELETE | `/api/telecare/patients/{patientId}/symptoms/{entryId}` | Hastanın kendi belirti kaydını geri alınabilir biçimde siler. (Patient) |
@@ -346,6 +349,9 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | GET | `/api/telecare/prescriptions/{id}/signature` | Reçetenin imzasını ve kayıt içeriğine göre bütünlük durumunu doğrular. (DoctorOrPatient) |
 | GET | `/api/telecare/reports` | Erişilebilir tıbbi raporları listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/reports/{id}` | Tıbbi rapor içeriğini döndürür. (DoctorOrPatient) |
+| POST | `/api/telecare/reports/{id}/plain-language-explanation` | Raporu yazan doktor için AI destekli sade Türkçe açıklama taslağı üretir; hasta göremez. (Doctor) |
+| POST | `/api/telecare/reports/{id}/plain-language-explanation/approve` | Kaynak rapor değişmediyse doktorun taslağı onaylayıp hastaya açmasını sağlar. (Doctor) |
+| GET | `/api/telecare/reports/{id}/plain-language-explanation` | Hasta veya raporu yazan doktor için güncel, onaylı sade açıklamayı döndürür; taslak hastaya gösterilmez. (DoctorOrPatient) |
 | POST | `/api/telecare/reports` | Yetkili hasta için tıbbi rapor oluşturur. (Doctor) |
 | POST | `/api/telecare/reports/{id}/sign` | Tıbbi raporu atanmış doktorun sunucu bütünlük imzasıyla imzalamasını sağlar. (Doctor) |
 | GET | `/api/telecare/reports/{id}/signature` | Raporun imzasını ve kayıt içeriğine göre bütünlük durumunu doğrular. (DoctorOrPatient) |
@@ -357,6 +363,7 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | POST | `/api/telecare/analyses/plain-language` | Ölçüm kayıtlarını sade dille açıklar. (DoctorOrPatient) |
 | POST | `/api/telecare/analyses/symptom-timeline` | Kayıtlarda belirtilen semptomları zaman sırasıyla özetler. (DoctorOrPatient) |
 | POST | `/api/telecare/analyses/visit-questions` | Sağlık profesyoneline sorulabilecek görüşme soruları hazırlar. (DoctorOrPatient) |
+| POST | `/api/telecare/patients/{patientId}/routine-review` | Bildirilen öğün ve uyku düzenini 1–14 günlük veriyle özetler; tanı, risk puanı veya diyet/tedavi reçetesi üretmez. (DoctorOrPatient; en fazla 42 öğün kaydı) |
 | POST | `/api/telecare/analyses/specialty-suggestions` | Hastanın açıkça belirttiği şikâyetlerden en fazla üç olası branş önerir; tanı/aciliyet belirlemez. (DoctorOrPatient; `Symptoms` en fazla 3000 karakter) |
 | POST | `/api/telecare/analyses/cultural-symptom-interpretation` | Hastanın özgün ifadesini koruyup belirsiz olası anlamlar ve doktor için netleştirme soruları sunar. (DoctorOrPatient; `OriginalPhrase` en fazla 1000 karakter) |
 | POST | `/api/telecare/analyses/pre-consultation-summary` | Yaklaşan görüşme ve hastanın kayıtlarından doktor incelemesine sunulan SOAP taslağı oluşturur. (Doctor; planlanmış görüşme gerekir) |
@@ -751,9 +758,17 @@ Desteklenen analiz türleri `General`, `RiskDetection`, `DoctorAlert`, `Clinical
 
 `GET /api/telecare/patients/{patientId}/device-measurement-agreement?windowDays=30&matchWindowMinutes=10` farklı cihazların aynı hastaya ait, aynı tür ve birimdeki yakın zamanlı ölçümlerini karşılaştırır. Yanıt; karşılaştırılan cihaz çiftlerini, mutlak ve göreli farkı, medyan ve en yüksek gözlenen farkı içerir. En fazla 50.000 ölçüm sorgulanır ve en fazla 50.000 karşılaştırma değerlendirilir; sınır aşılırsa `AnalysisTruncated` belirtilir. Karşılaştırma bir cihazı doğru veya hatalı ilan etmez, klinik eşik kullanmaz ve otomatik sağlık kararı oluşturmaz.
 
+### Beslenme ve uyku düzeni özeti
+
+`POST /api/telecare/patients/{patientId}/routine-review` isteği `daysRepresented` (1–14), en fazla günlük 6 ve toplam 42 `meals` girdisi (`mealName`, isteğe bağlı `time` ve `description`), isteğe bağlı tipik uyku/uyanma saati, bildirilen uyku süresi/kalitesi, gece uyanma sayısı ve rutin notlarını kabul eder. Hastanın kendisi veya erişim yetkili doktor çağırabilir. Sonuç bildirilen verideki zaman örüntülerini ve eksikleri özetler; klinik beslenme değerlendirmesi, uyku bozukluğu tanısı, kalori/hedef hesabı, diyet veya tedavi önerisi değildir. Girdi ve yanıt bu endpoint tarafından kalıcı rutin kaydı olarak saklanmaz; yalnızca genel AI analiz geçmişine özet kaydı eklenir. Gerçek uygulamada Ollama servisi kullanılabilir olmalıdır.
+
+### Doktor raporunu sade dille açıklama
+
+Raporu yazan doktor `POST /api/telecare/reports/{id}/plain-language-explanation` ile kaynak rapora bağlı AI taslağı oluşturur. Taslak hasta tarafından okunamaz; doktor içeriği kontrol edip `POST /api/telecare/reports/{id}/plain-language-explanation/approve` çağrısıyla onayladıktan sonra hasta aynı GET uç noktasından okuyabilir. Kaynak raporun başlık ve içeriğinin SHA-256 özeti sürümle birlikte saklanır; bunlardan biri güncellenirse eski sadeleştirme hastaya sunulmaz ve yeni taslak/onay gerekir. AI yalnızca sadeleştirme önerir; anlam, belirsizlik, sayı, birim ve talimatları korumaya çalışır, yeni teşhis veya tedavi önerisi üretmez. Onaylı açıklama da orijinal raporun yerini almaz; hasta sorularını doktoruna yöneltmelidir.
+
 ### Hasta belirti günlüğü
 
-Hasta `POST /api/telecare/patients/{patientId}/symptoms` ile kendi belirti bildirimini kaydeder. Gövde `symptom`, 1–10 aralığında `severity`, isteğe bağlı `notes` ve ISO-8601 `reportedAtUtc` alanlarını taşır. Hasta kendi kayıtlarını oluşturabilir, güncelleyebilir ve geri alınabilir biçimde silebilir; atanmış doktor kayıtları okuyabilir. Liste, özet, eğilim, takvim, sıklık, şiddet dağılımı ve CSV dışa aktarım sorguları en fazla 90 günlük aralığı destekler. CSV formül enjeksiyonu karakterleri güvenli biçimde etkisizleştirilir. Özetler yalnızca hasta beyanlarını toplar; tanı, tedavi önerisi veya acil triyaj kararı üretmez.
+Hasta `POST /api/telecare/patients/{patientId}/symptoms` ile kendi belirti bildirimini kaydeder. Gövde `symptom`, 1–10 aralığında `severity`, isteğe bağlı `notes` ve ISO-8601 `reportedAtUtc` alanlarını taşır. Hasta kendi kayıtlarını oluşturabilir, güncelleyebilir ve geri alınabilir biçimde silebilir; atanmış doktor kayıtları okuyabilir. Her kayda bağlı isteğe bağlı `episode-profile` hasta beyanı olarak başlangıç zamanı, süre (en fazla 7 gün), vücut bölgesi, olası tetikleyici, rahatlatan etken, eşlik eden belirtiler ve günlük aktivite etkisini yapılandırılmış alanlarda saklar. Alanların boş bırakılması desteklenir; `activityImpact` JSON'da `None`, `Mild`, `Moderate` veya `Severe` dizgelerinden biridir. Bu ayrıntılar klinisyen tarafından değerlendirilmek üzere sunulur ve sistem tarafından tanı veya nedensellik çıkarımı yapılmaz. Liste, özet, eğilim, takvim, sıklık, şiddet dağılımı ve CSV dışa aktarım sorguları en fazla 90 günlük aralığı destekler. `symptoms/consultation-brief`, her belirti kaydını önceki 1–24 saatte alınmış/gecikmiş olarak kaydedilen en yakın doz olayıyla ve ±1–720 dakikalık pencere içindeki her ölçüm türünün en yakın kaydıyla birleştirir. Yanıt kaynak kayıt kimliklerini, zaman farklarını, sayfalama ve kesilme göstergelerini içerir; atlanan dozları eşleştirmez, ölçüm eşikleri uygulamaz ve nedensellik/tedavi etkisi iddiasında bulunmaz. İlaç olayları veya ölçümler 2.000 kaydı aşarsa ilgili `...Truncated` alanı bunu belirtir. CSV formül enjeksiyonu karakterleri güvenli biçimde etkisizleştirilir. Özetler yalnızca hasta beyanlarını toplar; tanı, tedavi önerisi veya acil triyaj kararı üretmez.
 
 ### Kaynak bağlantılı sağlık zaman çizelgesi
 

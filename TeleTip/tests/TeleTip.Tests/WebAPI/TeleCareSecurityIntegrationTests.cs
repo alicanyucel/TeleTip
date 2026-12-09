@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -16,6 +18,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MyProject.Application.Abstractions.MultiTenancy;
+using MyProject.Application.Features.TeleCare;
+using MyProject.Domain.Abstractions;
 using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
 using MyProject.WebAPI.Controllers;
@@ -35,6 +39,248 @@ public sealed class TeleCareSecurityIntegrationTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         content.RootElement.GetProperty("totalEndpoints").GetInt32().Should().BeGreaterThanOrEqualTo(300);
+    }
+
+    [Fact]
+    public async Task SymptomMedicationContext_MatchesNearestPriorRecordedDose()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Test", "Doctor", "General", "LIC-CONTEXT").Value;
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow).Value;
+        var now = DateTime.UtcNow;
+        var prescription = Prescription.Create(patient.Id, doctor.Id, "Medicine A", "1 tablet", "As prescribed").Value;
+        var olderPrescription = Prescription.Create(patient.Id, doctor.Id, "Medicine B", "1 tablet", "As prescribed").Value;
+        var dose = MedicationAdherenceEntry.Create(patient.Id, prescription.Id, MedicationAdherenceStatus.Taken,
+            now.AddHours(-2), now.AddHours(-2), null).Value;
+        var olderDose = MedicationAdherenceEntry.Create(patient.Id, olderPrescription.Id, MedicationAdherenceStatus.Delayed,
+            now.AddHours(-8), now.AddHours(-8), null).Value;
+        var symptom = PatientSymptomEntry.Create(patient.Id, "Headache", 5, null, now.AddMinutes(-30)).Value;
+        var episodeProfile = PatientSymptomEpisodeProfile.Create(symptom.Id, patient.Id, now.AddHours(-1),
+            30, "Left temple", "Bright light", "Rest", "Mild nausea", SymptomActivityImpact.Mild).Value;
+        var nearbyMeasurement = HealthMeasurement.Create(patient.Id, MeasurementType.BloodPressure, 118, "mmHg",
+            now.AddMinutes(-35)).Value;
+        var fartherMeasurement = HealthMeasurement.Create(patient.Id, MeasurementType.BloodPressure, 140, "mmHg",
+            now.AddMinutes(-90)).Value;
+        await application.SeedAsync(doctor, patient, consultation, prescription, olderPrescription, dose, olderDose,
+            symptom, episodeProfile, nearbyMeasurement, fartherMeasurement);
+        application.AuthenticateAs("Doctor", doctor.Id);
+
+        var response = await application.Client.GetAsync(
+            $"/api/telecare/patients/{patient.Id}/symptoms/consultation-brief?fromUtc={Uri.EscapeDataString(now.AddDays(-1).ToString("O"))}&toUtc={Uri.EscapeDataString(now.ToString("O"))}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var item = content.RootElement.GetProperty("items").EnumerateArray().Should().ContainSingle().Which;
+        item.GetProperty("episodeProfile").GetProperty("bodyLocation").GetString().Should().Be("Left temple");
+        item.GetProperty("episodeProfile").GetProperty("activityImpact").GetString().Should().Be("Mild");
+        item.GetProperty("nearestPriorMedicationEvent").GetProperty("medicationName").GetString().Should().Be("Medicine A");
+        item.GetProperty("nearestPriorMedicationEvent").GetProperty("minutesBeforeSymptom").GetDouble().Should().Be(90);
+        var measurement = item.GetProperty("nearbyMeasurements").EnumerateArray().Should().ContainSingle().Which;
+        measurement.GetProperty("value").GetDecimal().Should().Be(118);
+        measurement.GetProperty("minutesFromSymptom").GetDouble().Should().Be(-5);
+        content.RootElement.GetProperty("disclaimer").GetString().Should().Contain("nedensellik");
+    }
+
+    [Fact]
+    public async Task Patient_CanSaveEpisodeProfileAndAssignedDoctorCanReadIt()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Test", "Doctor", "General", "LIC-EPISODE").Value;
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow).Value;
+        var symptom = PatientSymptomEntry.Create(patient.Id, "Headache", 5, null, DateTime.UtcNow).Value;
+        await application.SeedAsync(doctor, patient, consultation, symptom);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var path = $"/api/telecare/patients/{patient.Id}/symptoms/{symptom.Id}/episode-profile";
+        var saveResponse = await application.Client.PutAsJsonAsync(path, new
+        {
+            onsetAtUtc = DateTimeOffset.UtcNow.AddHours(-2),
+            durationMinutes = 45,
+            bodyLocation = "Left temple",
+            patientReportedTrigger = "Bright light",
+            patientReportedRelief = "Rest",
+            associatedSymptoms = "Mild nausea",
+            activityImpact = "Moderate"
+        });
+
+        saveResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        application.AuthenticateAs("Doctor", doctor.Id);
+        var readResponse = await application.Client.GetAsync(path);
+
+        readResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var content = JsonDocument.Parse(await readResponse.Content.ReadAsStringAsync());
+        content.RootElement.GetProperty("bodyLocation").GetString().Should().Be("Left temple");
+        content.RootElement.GetProperty("durationMinutes").GetInt32().Should().Be(45);
+        content.RootElement.GetProperty("activityImpact").GetString().Should().Be("Moderate");
+    }
+
+    [Fact]
+    public async Task Patient_CanRequestRoutineReviewForSelf()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        await application.SeedAsync(patient);
+        var analysis = AiAnalysis.Create(patient.Id, AnalysisType.NutritionAndSleepRoutineReview,
+            "Gönderdiğiniz iki günlük kayıtta öğün saatleri değişken görünüyor. Uyku saatleri girilmediği için uyku düzeni değerlendirilemedi.").Value;
+        await application.SeedAsync(analysis);
+        application.Sender.Send(Arg.Any<GenerateAiAnalysisCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success(analysis.Id)));
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var response = await application.Client.PostAsJsonAsync(
+            $"/api/telecare/patients/{patient.Id}/routine-review", new
+            {
+                daysRepresented = 2,
+                meals = new[]
+                {
+                    new { mealName = "Kahvaltı", time = "08:30:00", description = "Yumurta ve ekmek" },
+                    new { mealName = "Akşam", time = "20:00:00", description = "Sebze yemeği" }
+                },
+                typicalBedtime = (string?)null,
+                typicalWakeTime = (string?)null,
+                reportedSleepHours = (decimal?)null,
+                sleepQuality = (int?)null,
+                nightAwakenings = (int?)null,
+                routineNotes = (string?)null,
+                consultationId = (Guid?)null
+            });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        content.RootElement.GetProperty("analysis").GetProperty("summary").GetString()
+            .Should().Contain("öğün saatleri değişken");
+        content.RootElement.GetProperty("analysis").GetProperty("daysRepresented").GetInt32().Should().Be(2);
+        content.RootElement.GetProperty("disclaimer").GetString().Should().Contain("tanısı koymaz");
+        await application.Sender.Received(1).Send(Arg.Is<GenerateAiAnalysisCommand>(command =>
+            command.PatientId == patient.Id && command.Type == AnalysisType.NutritionAndSleepRoutineReview &&
+            command.AdditionalContext!.Contains("mealName")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Patient_CannotSubmitAnotherPatientsRoutineReview()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var currentPatient = Patient.Create("Current", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var otherPatient = Patient.Create("Other", "Patient", new DateOnly(1991, 1, 1)).Value;
+        await application.SeedAsync(currentPatient, otherPatient);
+        application.AuthenticateAs("Patient", currentPatient.Id);
+
+        var response = await application.Client.PostAsJsonAsync(
+            $"/api/telecare/patients/{otherPatient.Id}/routine-review", new
+            {
+                daysRepresented = 1,
+                meals = new[] { new { mealName = "Lunch", time = "12:00:00", description = "Meal" } }
+            });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await application.Sender.DidNotReceive().Send(
+            Arg.Any<GenerateAiAnalysisCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RoutineReview_RejectsOutOfRangeDuration()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        await application.SeedAsync(patient);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var response = await application.Client.PostAsJsonAsync(
+            $"/api/telecare/patients/{patient.Id}/routine-review", new
+            {
+                daysRepresented = 15,
+                meals = new[] { new { mealName = "Lunch", time = "12:00:00", description = "Meal" } }
+            });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await application.Sender.DidNotReceive().Send(
+            Arg.Any<GenerateAiAnalysisCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Patient_CanReadApprovedCurrentPlainLanguageReport()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Test", "Doctor", "General", "LIC-REPORT-LANGUAGE").Value;
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow).Value;
+        var report = MedicalReport.Create(patient.Id, doctor.Id, "Lab report",
+            "Mild inflammation is noted. No fracture is identified.", consultation.Id).Value;
+        var aiAnalysis = AiAnalysis.Create(patient.Id, AnalysisType.DoctorNoteTranslation,
+            "Rapor, hafif bir iltihap bulgusu olduğunu ve kırık görülmediğini söylüyor.", consultationId: consultation.Id).Value;
+        var sourceHash = Convert.ToHexString(SHA256.HashData(
+            Encoding.UTF8.GetBytes($"{report.Title}\0{report.Content}")));
+        var explanation = PatientReportPlainLanguageVersion.Create(report.Id, aiAnalysis.Id, patient.Id,
+            doctor.Id, sourceHash, aiAnalysis.AnalysisResult, DateTime.UtcNow).Value;
+        explanation.Approve(doctor.Id, sourceHash, DateTime.UtcNow).IsSuccess.Should().BeTrue();
+        await application.SeedAsync(doctor, patient, consultation, report, aiAnalysis, explanation);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var response = await application.Client.GetAsync(
+            $"/api/telecare/reports/{report.Id}/plain-language-explanation");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        content.RootElement.GetProperty("plainLanguageText").GetString()
+            .Should().Contain("kırık görülmediğini");
+        content.RootElement.GetProperty("status").GetString().Should().Be("Approved");
+    }
+
+    [Fact]
+    public async Task DoctorCanGenerateApproveAndSharePlainLanguageReport()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Test", "Doctor", "General", "LIC-REPORT-WORKFLOW").Value;
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow).Value;
+        var report = MedicalReport.Create(patient.Id, doctor.Id, "Lab report",
+            "No fracture is identified.", consultation.Id).Value;
+        var aiAnalysis = AiAnalysis.Create(patient.Id, AnalysisType.DoctorNoteTranslation,
+            "Kırık görülmediği yazıyor.", consultationId: consultation.Id).Value;
+        await application.SeedAsync(doctor, patient, consultation, report, aiAnalysis);
+        application.Sender.Send(Arg.Any<GenerateAiAnalysisCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success(aiAnalysis.Id)));
+        var path = $"/api/telecare/reports/{report.Id}/plain-language-explanation";
+        application.AuthenticateAs("Doctor", doctor.Id);
+
+        var draftResponse = await application.Client.PostAsync(path, content: null);
+        draftResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var draftContent = JsonDocument.Parse(await draftResponse.Content.ReadAsStringAsync()))
+            draftContent.RootElement.GetProperty("status").GetString().Should().Be("Draft");
+
+        var approvalResponse = await application.Client.PostAsync($"{path}/approve", content: null);
+        approvalResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        application.AuthenticateAs("Patient", patient.Id);
+        var patientResponse = await application.Client.GetAsync(path);
+
+        patientResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var patientContent = JsonDocument.Parse(await patientResponse.Content.ReadAsStringAsync());
+        patientContent.RootElement.GetProperty("plainLanguageText").GetString().Should().Be("Kırık görülmediği yazıyor.");
+    }
+
+    [Fact]
+    public async Task Patient_CannotReadUnapprovedPlainLanguageReport()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Test", "Doctor", "General", "LIC-REPORT-DRAFT").Value;
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow).Value;
+        var report = MedicalReport.Create(patient.Id, doctor.Id, "Lab report", "Doctor-authored source.", consultation.Id).Value;
+        var aiAnalysis = AiAnalysis.Create(patient.Id, AnalysisType.DoctorNoteTranslation,
+            "Unapproved draft", consultationId: consultation.Id).Value;
+        var sourceHash = Convert.ToHexString(SHA256.HashData(
+            Encoding.UTF8.GetBytes($"{report.Title}\0{report.Content}")));
+        var explanation = PatientReportPlainLanguageVersion.Create(report.Id, aiAnalysis.Id, patient.Id,
+            doctor.Id, sourceHash, aiAnalysis.AnalysisResult, DateTime.UtcNow).Value;
+        await application.SeedAsync(doctor, patient, consultation, report, aiAnalysis, explanation);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var response = await application.Client.GetAsync(
+            $"/api/telecare/reports/{report.Id}/plain-language-explanation");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -370,13 +616,15 @@ public sealed class TeleCareSecurityIntegrationTests
     {
         private readonly WebApplication _application;
 
-        private SecurityTestApplication(WebApplication application)
+        private SecurityTestApplication(WebApplication application, ISender sender)
         {
             _application = application;
+            Sender = sender;
             Client = application.GetTestClient();
         }
 
         public HttpClient Client { get; }
+        public ISender Sender { get; }
 
         public static async Task<SecurityTestApplication> StartAsync()
         {
@@ -389,7 +637,8 @@ public sealed class TeleCareSecurityIntegrationTests
             builder.Services.AddSingleton<IPublisher>(Substitute.For<IPublisher>());
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<ITenantService, TestTenantService>();
-            builder.Services.AddSingleton(Substitute.For<ISender>());
+            var sender = Substitute.For<ISender>();
+            builder.Services.AddSingleton(sender);
             builder.Services.AddAuthentication("Test")
                 .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>("Test", _ => { });
             builder.Services.AddAuthorization(options =>
@@ -404,7 +653,7 @@ public sealed class TeleCareSecurityIntegrationTests
             application.UseAuthorization();
             application.MapControllers();
             await application.StartAsync();
-            return new SecurityTestApplication(application);
+            return new SecurityTestApplication(application, sender);
         }
 
         public void AuthenticateAs(string role, Guid userId, string? tenantId = "test-tenant")

@@ -73,6 +73,8 @@ namespace MyProject.Domain.Entities
         DicomMetadataReview,
         SoapPreConsultationSummary,
         SpecialtyRoutingSuggestion,
-        CulturalSymptomInterpretation
+        CulturalSymptomInterpretation,
+        DoctorNoteTranslation,
+        NutritionAndSleepRoutineReview
     }
 }
