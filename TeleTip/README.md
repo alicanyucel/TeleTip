@@ -27,6 +27,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [KVKK ve GDPR](#kvkk-ve-gdpr)
 - [Proje Yapısı](#proje-yapısı)
 - [Test ve Codecov Coverage](#test-ve-codecov-coverage)
+- [Angular 22 FrontEnd](#Angular22-FrontEnd)
 - [Lisans](#lisans)
 
 ## Teknolojiler
