@@ -124,47 +124,98 @@ class MainActivity : ComponentActivity() {
 	}
 
 	private fun buildScreen() {
+		val mutedText = android.graphics.Color.parseColor("#A9C0CA")
 		val content = LinearLayout(this).apply {
 			orientation = LinearLayout.VERTICAL
-			val sidePadding = if (resources.configuration.isScreenRound) 24 else 12
-			setPadding(dp(sidePadding), dp(12), dp(sidePadding), dp(12))
+			val sidePadding = if (resources.configuration.isScreenRound) 22 else 14
+			setPadding(dp(sidePadding), dp(14), dp(sidePadding), dp(24))
+			setBackgroundColor(android.graphics.Color.parseColor("#081923"))
 		}
 		content.addView(TextView(this).apply {
 			text = "TeleTip Watch"
-			textSize = 16f
+			textSize = 21f
+			setTextColor(android.graphics.Color.WHITE)
+			setTypeface(typeface, android.graphics.Typeface.BOLD)
 			gravity = android.view.Gravity.CENTER
+			setPadding(0, dp(4), 0, dp(2))
 		})
 		content.addView(TextView(this).apply {
-			text = "Ali Can Yücel tarafından yazılmıştır"
-			textSize = 10f
+			text = "Sağlık ve acil destek"
+			textSize = 12f
+			setTextColor(mutedText)
 			gravity = android.view.Gravity.CENTER
+			setPadding(0, 0, 0, dp(12))
 		})
 		status = TextView(this).apply {
-			text = "Ayarları kaydedin."
+			text = "Ayarlarınızı kaydedin veya bir özellik seçin."
 			textSize = 12f
-			maxLines = 3
+			setTextColor(android.graphics.Color.WHITE)
+			setTypeface(typeface, android.graphics.Typeface.BOLD)
+			maxLines = 4
 			gravity = android.view.Gravity.CENTER
-			setPadding(0, dp(4), 0, dp(4))
+			background = roundedBackground(android.graphics.Color.parseColor("#153B43"), 14)
+			setPadding(dp(12), dp(10), dp(12), dp(10))
 		}
-		content.addView(status)
+		content.addView(status, sectionSpacing())
+
 		deviceIdentityText = TextView(this).apply {
-			text = "Cihaz kayıt kimliği (API'de deviceId olarak kullanın): $deviceId"
-			textSize = 10f
+			text = "Cihaz kayıt kimliği\n$deviceId"
+			textSize = 11f
+			setTextColor(mutedText)
 			gravity = android.view.Gravity.CENTER
-			setPadding(0, dp(4), 0, dp(4))
+			setTextIsSelectable(true)
+			background = roundedBackground(android.graphics.Color.parseColor("#102833"), 14)
+			setPadding(dp(10), dp(8), dp(10), dp(8))
 		}
-		content.addView(deviceIdentityText)
+		content.addView(deviceIdentityText, sectionSpacing())
+
+		addSectionTitle(content, "SAĞLIK ÖZETİ")
 		healthSummaryText = TextView(this).apply {
-			text = "Sağlık paneli için izin verdiğiniz Health Connect verilerini görüntüleyin."
+			text = "Health Connect izni verdiğiniz veriler burada görünür."
 			textSize = 12f
+			setTextColor(android.graphics.Color.WHITE)
 			gravity = android.view.Gravity.START
-			setPadding(dp(8), dp(8), dp(8), dp(8))
+			background = roundedBackground(android.graphics.Color.parseColor("#102833"), 14)
+			setPadding(dp(12), dp(12), dp(12), dp(12))
 		}
-		content.addView(healthSummaryText)
+		content.addView(healthSummaryText, sectionSpacing())
+
+		addSectionTitle(content, "BAĞLANTI AYARLARI")
+		brokerInput = addInput(content, "MQTT sunucu adresi")
+		tenantInput = addInput(content, "Kurum kodu")
+		patientInput = addInput(content, "Hasta kimliği (UUID)")
+		usernameInput = addInput(content, "MQTT kullanıcı adı")
+		passwordInput = addInput(content, "MQTT şifresi", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+		apiUrlInput = addInput(content, "TeleTip sunucu adresi")
+		accessTokenInput = addInput(content, "Hasta erişim anahtarı", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+		incidentIdInput = addInput(content, "Acil çağrı kimliği (UUID)")
+		addActionButton(content, "Ayarları kaydet", primary = true) { saveConfiguration() }
+		addActionButton(content, "Sunucu bağlantısını dene") { testMqttConnection() }
+
+		addSectionTitle(content, "SAĞLIK ÖLÇÜMLERİ")
+		addActionButton(content, "Nabız ve adım ölçümünü başlat", primary = true) { requestMonitoringPermissions() }
+		addActionButton(content, "Ölçümü durdur") {
+			startService(Intent(this, HealthMonitoringService::class.java).setAction(HealthMonitoringService.ACTION_STOP))
+			showStatus("Ölçüm servisine durdurma isteği gönderildi.")
+		}
+		addActionButton(content, "Sağlık verilerini yenile ve aktar") { requestHealthConnectPermissions() }
+		addActionButton(content, "Samsung sağlık uygulamasını aç") { openSamsungHealthMonitor() }
+
+		addSectionTitle(content, "ACİL DURUM")
+		addActionButton(content, "112 arama ekranını aç", danger = true) { open112Dialer() }
+		addActionButton(content, "Sinyalsiz acil aktarımı başlat", danger = true) { requestOfflineRelayPermissions() }
+		addActionButton(content, "Acil aktarımı durdur") {
+			startService(Intent(this, OfflineEmergencyRelayService::class.java).setAction(OfflineEmergencyRelayService.ACTION_STOP))
+			showStatus("Çevrimdışı acil aktarım durduruldu.")
+		}
+
+		addSectionTitle(content, "VİDEO")
 		phoneVideoTransferStatus = TextView(this).apply {
-			textSize = 12f
+			textSize = 11f
 			maxLines = 2
 			gravity = android.view.Gravity.CENTER
+			setTextColor(mutedText)
+			setPadding(0, dp(2), 0, dp(4))
 		}
 		content.addView(phoneVideoTransferStatus)
 		phoneVideoTransferProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -175,90 +226,70 @@ class MainActivity : ComponentActivity() {
 		content.addView(phoneVideoTransferProgress, LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT,
 			dp(8)
-		))
-		content.addView(Button(this).apply {
-			text = "Telifsiz slow klibi oluştur ve izle"
-			setOnClickListener { createAndPlaySampleVideo() }
-		})
-		brokerInput = addInput(content, "MQTT sunucu adresi")
-		tenantInput = addInput(content, "Kurum kodu")
-		patientInput = addInput(content, "Hasta kimliği (UUID)")
-		usernameInput = addInput(content, "MQTT kullanıcı adı")
-		passwordInput = addInput(content, "MQTT şifresi", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-		apiUrlInput = addInput(content, "TeleTip sunucu adresi")
-		accessTokenInput = addInput(content, "Hasta erişim anahtarı", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-		incidentIdInput = addInput(content, "Acil çağrı kimliği (UUID)")
+		).apply { bottomMargin = dp(6) })
+		addActionButton(content, "Örnek klip oluştur ve izle") { createAndPlaySampleVideo() }
+		addActionButton(content, "Telefondaki videoyu aç") { launchPhoneVideoPicker() }
+		addActionButton(content, "Saatten video seç ve izle") { watchVideoPickerLauncher.launch(arrayOf("video/*")) }
+		addActionButton(content, "Aktarılan videoyu izle") { playLatestPhoneVideo() }
 
-		content.addView(Button(this).apply {
-			text = "Ayarları kaydet"
-			setOnClickListener { saveConfiguration() }
-		})
-		content.addView(Button(this).apply {
-			text = "Sunucu bağlantısını dene"
-			setOnClickListener { testMqttConnection() }
-		})
-		content.addView(Button(this).apply {
-			text = "Nabız ve adım ölçümünü başlat"
-			setOnClickListener { requestMonitoringPermissions() }
-		})
-		content.addView(Button(this).apply {
-			text = "Ölçümü durdur"
-			setOnClickListener {
-				startService(Intent(this@MainActivity, HealthMonitoringService::class.java).setAction(HealthMonitoringService.ACTION_STOP))
-				showStatus("Ölçüm servisine durdurma isteği gönderildi.")
-			}
-		})
-		content.addView(Button(this).apply {
-			text = "Sağlık panelini yenile ve yeni kayıtları aktar"
-			setOnClickListener { requestHealthConnectPermissions() }
-		})
-		content.addView(Button(this).apply {
-			text = "Samsung EKG / tansiyon uygulamasını aç"
-			setOnClickListener { openSamsungHealthMonitor() }
-		})
-		content.addView(Button(this).apply {
-			text = "112 Acil'i ara"
-			setOnClickListener { open112Dialer() }
-		})
-		content.addView(Button(this).apply {
-			text = "Sinyalsiz acil çağrı başlat"
-			setOnClickListener { requestOfflineRelayPermissions() }
-		})
-		content.addView(Button(this).apply {
-			text = "Acil aktarımı durdur"
-			setOnClickListener {
-				startService(Intent(this@MainActivity, OfflineEmergencyRelayService::class.java).setAction(OfflineEmergencyRelayService.ACTION_STOP))
-				showStatus("Çevrimdışı acil aktarım durduruldu.")
-			}
-		})
-		content.addView(Button(this).apply {
-			text = "Telefondaki videoyu aç"
-			setOnClickListener { launchPhoneVideoPicker() }
-		})
-		content.addView(Button(this).apply {
-			text = "Saatten video seç ve izle"
-			setOnClickListener { watchVideoPickerLauncher.launch(arrayOf("video/*")) }
-		})
-		content.addView(Button(this).apply {
-			text = "Aktarılan videoyu izle"
-			setOnClickListener { playLatestPhoneVideo() }
-		})
-		for (index in 0 until content.childCount) {
-			(content.getChildAt(index) as? Button)?.apply {
-				backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.BLACK)
-				setTextColor(android.graphics.Color.WHITE)
-				setTypeface(typeface, android.graphics.Typeface.BOLD)
-				setAllCaps(false)
-				textSize = 12f
-				maxLines = 2
-				gravity = android.view.Gravity.CENTER
-			}
-		}
 		setContentView(ScrollView(this).apply {
 			isFillViewport = true
+			clipToPadding = false
 			addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 		})
 	}
+
+	private fun addSectionTitle(parent: LinearLayout, title: String) {
+		parent.addView(TextView(this).apply {
+			text = title
+			textSize = 11f
+			setTextColor(android.graphics.Color.parseColor("#69D7C6"))
+			setTypeface(typeface, android.graphics.Typeface.BOLD)
+			setPadding(dp(2), dp(10), dp(2), dp(5))
+		}, sectionSpacing())
+	}
+
+	private fun addActionButton(
+		parent: LinearLayout,
+		label: String,
+		primary: Boolean = false,
+		danger: Boolean = false,
+		onClick: () -> Unit
+	) {
+		parent.addView(Button(this).apply {
+			text = label
+			setOnClickListener { onClick() }
+			backgroundTintList = android.content.res.ColorStateList.valueOf(
+				when {
+					danger -> android.graphics.Color.parseColor("#A83D4A")
+					primary -> android.graphics.Color.parseColor("#147D78")
+					else -> android.graphics.Color.parseColor("#203B48")
+				}
+			)
+			setTextColor(android.graphics.Color.WHITE)
+			setTypeface(typeface, android.graphics.Typeface.BOLD)
+			setAllCaps(false)
+			textSize = 12f
+			minHeight = dp(46)
+			maxLines = 2
+			gravity = android.view.Gravity.CENTER
+			setPadding(dp(8), dp(4), dp(8), dp(4))
+		}, sectionSpacing())
+	}
+
+	private fun roundedBackground(color: Int, radiusDp: Int) =
+		android.graphics.drawable.GradientDrawable().apply {
+			setColor(color)
+			cornerRadius = dp(radiusDp).toFloat()
+		}
+
+	private fun sectionSpacing() = LinearLayout.LayoutParams(
+		ViewGroup.LayoutParams.MATCH_PARENT,
+		ViewGroup.LayoutParams.WRAP_CONTENT
+	).apply {
+		bottomMargin = dp(6)
+	}
+
 
 	private fun openSamsungHealthMonitor() {
 		val packages = listOf("com.samsung.android.shealthmonitor", "com.samsung.android.shealth", "com.sec.android.app.shealth")
@@ -443,8 +474,14 @@ class MainActivity : ComponentActivity() {
 			hint = hintText
 			this.inputType = inputType
 			textSize = 12f
+			setTextColor(android.graphics.Color.WHITE)
+			setHintTextColor(android.graphics.Color.parseColor("#91AAB5"))
+			background = roundedBackground(android.graphics.Color.parseColor("#102833"), 12)
+			setPadding(dp(12), dp(10), dp(12), dp(10))
+			minHeight = dp(46)
 			maxLines = 1
-			parent.addView(this, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+			setSingleLine(true)
+			parent.addView(this, sectionSpacing())
 		}
 
 	private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
