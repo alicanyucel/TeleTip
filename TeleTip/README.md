@@ -28,6 +28,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [Proje Yapısı](#proje-yapısı)
 - [Test ve Codecov Coverage](#test-ve-codecov-coverage)
 - [Angular 22 FrontEnd](#Angular22-FrontEnd)
+- [Mobil Proje](Mobil-Proje)
 - [Lisans](#lisans)
 
 ## Teknolojiler
