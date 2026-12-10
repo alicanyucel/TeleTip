@@ -556,16 +556,66 @@ namespace MyProject.WebAPI.Controllers
                     }).ToListAsync(ct)
                 : [];
 
+            var patientSymptoms = analysisType == AnalysisType.SoapPreConsultationSummary
+                ? await db.PatientSymptomEntries.AsNoTracking()
+                    .Where(item => item.PatientId == request.PatientId && item.ReportedAtUtc >= DateTime.UtcNow.AddDays(-90))
+                    .OrderByDescending(item => item.ReportedAtUtc).Take(20).ToListAsync(ct)
+                : [];
+            var symptomIds = patientSymptoms.Select(item => item.Id).ToArray();
+            var episodeProfiles = symptomIds.Length > 0
+                ? await db.PatientSymptomEpisodeProfiles.AsNoTracking()
+                    .Where(item => item.PatientId == request.PatientId && symptomIds.Contains(item.PatientSymptomEntryId))
+                    .ToListAsync(ct)
+                : [];
+            var episodeProfilesBySymptom = episodeProfiles.ToDictionary(item => item.PatientSymptomEntryId);
+            var patientAgenda = analysisType == AnalysisType.SoapPreConsultationSummary && request.ConsultationId is Guid agendaConsultationId
+                ? await db.PatientConsultationAgendaItems.AsNoTracking()
+                    .Where(item => item.ConsultationId == agendaConsultationId && item.PatientId == request.PatientId)
+                    .OrderBy(item => item.Status).ThenByDescending(item => item.Priority).ThenBy(item => item.CreatedAt)
+                    .Take(30).ToListAsync(ct)
+                : [];
+            var patientSymptomContext = patientSymptoms.Select(item => new
+            {
+                source = $"patient-symptom:{item.Id}",
+                item.Symptom,
+                item.Severity,
+                item.ReportedAtUtc,
+                notes = LimitContextText(item.Notes, 500),
+                episodeProfile = episodeProfilesBySymptom.TryGetValue(item.Id, out var profile)
+                    ? new
+                    {
+                        profile.OnsetAtUtc,
+                        profile.DurationMinutes,
+                        profile.BodyLocation,
+                        profile.PatientReportedTrigger,
+                        profile.PatientReportedRelief,
+                        profile.AssociatedSymptoms,
+                        profile.ActivityImpact
+                    }
+                    : null
+            }).ToArray();
+            var patientAgendaContext = patientAgenda.Select(item => new
+            {
+                source = $"patient-agenda:{item.Id}",
+                item.Text,
+                item.Category,
+                item.Priority,
+                item.Status,
+                item.ClinicianNote
+            }).ToArray();
+            var hasPatientReportedContext = patientSymptoms.Count > 0 || patientAgenda.Count > 0;
             var hasMeasurements = analysisType is not (AnalysisType.SpecialtyRoutingSuggestion or AnalysisType.CulturalSymptomInterpretation) &&
                 await db.HealthMeasurements.AsNoTracking().AnyAsync(item => item.PatientId == request.PatientId, ct);
             var hasEmergencyProfile = profileContext is not null &&
                 (profileContext.allergies is not null || profileContext.medications is not null || profileContext.conditions is not null);
-            if (!hasMeasurements && !hasEmergencyProfile && consultationNotes.All(item => item.notes is null) && emergencyEvents.Count == 0 && messages.Count == 0 && medicalReports.Count == 0 && prescriptions.Count == 0 && string.IsNullOrWhiteSpace(reportedSymptoms))
+            if (!hasMeasurements && !hasEmergencyProfile && !hasPatientReportedContext && consultationNotes.All(item => item.notes is null) && emergencyEvents.Count == 0 && messages.Count == 0 && medicalReports.Count == 0 && prescriptions.Count == 0 && string.IsNullOrWhiteSpace(reportedSymptoms))
                 return BadRequest("AI analizi için hastaya ait kayıtlı sağlık verisi bulunamadı.");
 
             var additionalContext = JsonSerializer.Serialize(new
             {
                 patientReportedSymptoms = LimitContextText(reportedSymptoms, 3000),
+                patientSymptomJournal = patientSymptomContext,
+                patientAgenda = patientAgendaContext,
                 emergencyProfile = profileContext,
                 consultationNotes,
                 medicalReports,

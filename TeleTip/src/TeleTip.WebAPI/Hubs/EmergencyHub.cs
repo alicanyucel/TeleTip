@@ -12,6 +12,7 @@ namespace MyProject.WebAPI.Hubs;
 [Authorize]
 public sealed class EmergencyHub(AppDbContext db) : Hub
 {
+    /// <summary>Yetkili hasta, doktor veya operatörü ilgili acil durumun gerçek zamanlı odasına bağlar.</summary>
     public async Task JoinEmergency(Guid incidentId)
     {
         if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity))
@@ -36,6 +37,7 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
         }, Context.ConnectionAborted);
     }
 
+    /// <summary>Yetkili doktor veya operatörü gerçek zamanlı acil olay kuyruğuna ekler.</summary>
     public async Task JoinOperatorQueue()
     {
         if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||
@@ -45,6 +47,7 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, "emergency-operators", Context.ConnectionAborted);
     }
 
+    /// <summary>Olayı yöneten yetkili operatörü kendisine atanmış ambulansın konum güncellemelerine bağlar.</summary>
     public async Task JoinAssignedAmbulance(Guid incidentId)
     {
         if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||
@@ -59,6 +62,7 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, AmbulanceGroupName(ambulanceId), Context.ConnectionAborted);
     }
 
+    /// <summary>Hastanın kendi acil olayına ait konumunu kaydeder ve yetkili olay katılımcılarına iletir.</summary>
     public async Task UpdatePatientLocation(Guid incidentId, double latitude, double longitude, double? accuracyMeters)
     {
         if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) || identity.Role != ApiParticipantRole.Patient)
@@ -94,6 +98,7 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
         }, Context.ConnectionAborted);
     }
 
+    /// <summary>Olay için atanmış ambulansın konumunu yetkili operatör adına kaydeder ve katılımcılara iletir.</summary>
     public async Task UpdateAmbulanceLocation(Guid incidentId, Guid ambulanceId, double latitude, double longitude)
     {
         if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||
@@ -136,6 +141,7 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
         }, Context.ConnectionAborted);
     }
 
+    /// <summary>Yetkili operatörü ambulans takip güncellemeleri grubuna bağlar.</summary>
     public async Task JoinAmbulanceTracking()
     {
         if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||

@@ -96,6 +96,98 @@ public sealed class TeleCareSecurityIntegrationTests
     }
 
     [Fact]
+    public async Task PatientAgenda_IsSharedWithAssignedDoctorAndTracksFollowUp()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Test", "Doctor", "General", "LIC-AGENDA").Value;
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var otherDoctor = Doctor.Create("Other", "Doctor", "General", "LIC-OTHER-AGENDA").Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow.AddDays(1)).Value;
+        await application.SeedAsync(doctor, patient, otherDoctor, consultation);
+
+        application.AuthenticateAs("Patient", patient.Id);
+        var createResponse = await application.Client.PostAsJsonAsync(
+            $"/api/telecare/consultations/{consultation.Id}/patient-agenda", new
+            {
+                text = "Ask about recurring headaches",
+                category = PatientConsultationAgendaCategory.Symptom,
+                priority = PatientConsultationAgendaPriority.Important
+            });
+        createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        using var created = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
+        var itemId = created.RootElement.GetProperty("id").GetGuid();
+        created.RootElement.GetProperty("status").GetString().Should().Be("Open");
+
+        application.AuthenticateAs("Doctor", otherDoctor.Id);
+        var deniedResponse = await application.Client.GetAsync(
+            $"/api/telecare/consultations/{consultation.Id}/patient-agenda");
+        deniedResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        application.AuthenticateAs("Doctor", doctor.Id);
+        var listResponse = await application.Client.GetAsync(
+            $"/api/telecare/consultations/{consultation.Id}/patient-agenda");
+        listResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var list = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
+        list.RootElement.GetArrayLength().Should().Be(1);
+        list.RootElement[0].GetProperty("text").GetString().Should().Be("Ask about recurring headaches");
+        var reviewResponse = await application.Client.PostAsJsonAsync(
+            $"/api/telecare/consultations/{consultation.Id}/patient-agenda/{itemId}/review", new
+            {
+                status = PatientConsultationAgendaStatus.FollowUpNeeded,
+                clinicianNote = "Discuss symptom diary at follow-up"
+            });
+        reviewResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var reviewed = JsonDocument.Parse(await reviewResponse.Content.ReadAsStringAsync());
+        reviewed.RootElement.GetProperty("status").GetString().Should().Be("FollowUpNeeded");
+        reviewed.RootElement.GetProperty("clinicianNote").GetString().Should().Be("Discuss symptom diary at follow-up");
+
+        application.AuthenticateAs("Patient", patient.Id);
+        var editResponse = await application.Client.PutAsJsonAsync(
+            $"/api/telecare/consultations/{consultation.Id}/patient-agenda/{itemId}", new
+            {
+                text = "Edit after review",
+                category = PatientConsultationAgendaCategory.Question,
+                priority = PatientConsultationAgendaPriority.Standard
+            });
+        editResponse.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task PreConsultationSummary_IncludesPatientSymptomJournalAndAgenda()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var doctor = Doctor.Create("Test", "Doctor", "General", "LIC-SOAP-AGENDA").Value;
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var consultation = TelemedicineConsultation.Create(patient.Id, doctor.Id, DateTime.UtcNow.AddDays(1)).Value;
+        var symptom = PatientSymptomEntry.Create(patient.Id, "Dizziness after exercise", 4,
+            "Started this week", DateTime.UtcNow.AddHours(-2)).Value;
+        var episode = PatientSymptomEpisodeProfile.Create(symptom.Id, patient.Id, DateTime.UtcNow.AddHours(-3),
+            15, "Head", "Exercise", "Sitting down", "None noted", SymptomActivityImpact.Mild).Value;
+        var agenda = PatientConsultationAgendaItem.Create(consultation.Id, patient.Id,
+            "Ask whether I should track these episodes", PatientConsultationAgendaCategory.Question,
+            PatientConsultationAgendaPriority.Important).Value;
+        var analysis = AiAnalysis.Create(patient.Id, AnalysisType.SoapPreConsultationSummary,
+            "SOAP draft", null, consultation.Id).Value;
+        await application.SeedAsync(doctor, patient, consultation, symptom, episode, agenda, analysis);
+        application.Sender.Send(Arg.Any<GenerateAiAnalysisCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(analysis.Id));
+        application.AuthenticateAs("Doctor", doctor.Id);
+
+        var response = await application.Client.PostAsJsonAsync("/api/telecare/analyses/pre-consultation-summary", new
+        {
+            patientId = patient.Id,
+            consultationId = consultation.Id
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        await application.Sender.Received(1).Send(Arg.Is<GenerateAiAnalysisCommand>(command =>
+            command.Type == AnalysisType.SoapPreConsultationSummary &&
+            command.AdditionalContext!.Contains("Dizziness after exercise") &&
+            command.AdditionalContext.Contains("Ask whether I should track these episodes") &&
+            command.AdditionalContext.Contains("Sitting down")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SymptomMedicationContext_MatchesNearestPriorRecordedDose()
     {
         await using var application = await SecurityTestApplication.StartAsync();

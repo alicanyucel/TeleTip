@@ -18,6 +18,7 @@ namespace MyProject.WebAPI.Hubs
             _db = db;
         }
 
+        /// <summary>Kimliği doğrulanmış görüşme katılımcısını yetkili olduğu danışma odasına bağlar.</summary>
         public async Task JoinConsultation(JoinConsultationRequest request)
         {
             if (request.ConsultationId == Guid.Empty)
@@ -55,6 +56,7 @@ namespace MyProject.WebAPI.Hubs
                 .SendAsync("ParticipantJoined", identity.Role.ToString(), connectionId);
         }
 
+        /// <summary>Görüşme odasındaki katılımcının sohbet mesajını kaydedip diğer katılımcılara iletir.</summary>
         public async Task SendChatMessage(Guid consultationId, string message)
         {
             EnsureJoined(consultationId);
@@ -87,6 +89,7 @@ namespace MyProject.WebAPI.Hubs
             await Clients.Group(GroupName(consultationId)).SendAsync("ChatMessageReceived", chatMessage);
         }
 
+        /// <summary>Görüşme katılımcısının WebRTC oturum teklifini karşı tarafa iletir.</summary>
         public async Task SendOffer(Guid consultationId, string sdp)
         {
             EnsureJoined(consultationId);
@@ -95,6 +98,7 @@ namespace MyProject.WebAPI.Hubs
                 new WebRtcOffer(consultationId, Context.ConnectionId, sdp));
         }
 
+        /// <summary>Görüşme katılımcısının WebRTC oturum yanıtını karşı tarafa iletir.</summary>
         public async Task SendAnswer(Guid consultationId, string sdp)
         {
             EnsureJoined(consultationId);
@@ -103,6 +107,7 @@ namespace MyProject.WebAPI.Hubs
                 new WebRtcAnswer(consultationId, Context.ConnectionId, sdp));
         }
 
+        /// <summary>WebRTC bağlantı kurulumu için ICE adayını diğer görüşme katılımcısına iletir.</summary>
         public async Task SendIceCandidate(
             Guid consultationId,
             string candidate,

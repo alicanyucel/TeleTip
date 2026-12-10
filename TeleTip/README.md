@@ -3,9 +3,9 @@
 [![CI/CD](https://github.com/alicanyucel/TeleTip/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/alicanyucel/TeleTip/actions/workflows/ci-cd.yml)
 [![codecov](https://codecov.io/gh/alicanyucel/TeleTip/branch/master/graph/badge.svg)](https://codecov.io/gh/alicanyucel/TeleTip)
 
-TeleTip, yapay zekâ destekli uzaktan sağlık hizmetleri için geliştirilen bir .NET Web API projesidir. Sistem; hasta ve doktor yönetimi, görüntülü görüşme, gerçek zamanlı chat, IoT sağlık verileri, DICOM görüntüleri, AI analiz modeli ve blockchain üzerinde sağlık kaydı doğrulama altyapısı içerir.
+TeleTip, yapay zekâ destekli uzaktan sağlık hizmetleri için geliştirilen bir .NET Web API projesidir. Sistem; hasta ve doktor yönetimi, görüntülü görüşme, gerçek zamanlı chat, IoT sağlık verileri, DICOM görüntüleri, AI analiz modeli ve blockchain üzerinde sağlık kaydı doğrulama altyapısı içerir. Hastalar ayrıca yaklaşan görüşmeleri için kendi sorularını, belirtilerini ve hedeflerini gündem maddesi olarak hazırlayabilir; doktor görüşme sonrasında her maddeyi ele alındı veya takip gerekli olarak işaretleyebilir.
 
-Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, doktorların bu verilere erişmesini kolaylaştırmak ve uzaktan sağlık hizmetlerini tek bir platformda sunmaktır.
+Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, doktorların bu verilere erişmesini kolaylaştırmak ve uzaktan sağlık hizmetlerini tek bir platformda sunmaktır. AI çıktıları ve ölçüm eğilimleri tanı veya doğrulanmış klinik risk skoru değildir; gerçek acil kararlar sağlık profesyonellerine aittir.
 
 ## İçindekiler
 
@@ -280,6 +280,15 @@ Ana API adresi:
 
 Aşağıdaki envanter, WebAPI controller’larında tanımlı HTTP uçlarının tamamını ve çalışma zamanı altyapı uçlarını listeler. `{id}` ve `{recordType}` yol parametrelerini gerçek değerlerle değiştirin. JWT ile korunan uçlarda Swagger’daki **Authorize** alanını kullanın; kaynak erişimi ayrıca kullanıcı rolü ve hasta/doktor/görüşme ilişkisine göre denetlenir. `Doctor` ve `DoctorOrPatient` ifadeleri ilgili JWT rol politikasını belirtir.
 
+#### Çalışma zamanı ve gerçek zamanlı bağlantılar
+
+| Method / transport | Path | Özet |
+|---|---|---|
+| GET | `/health` | Veritabanı ve kayıtlı servis sağlık kontrollerinin durumunu JSON olarak döndürür. |
+| GET | `/metrics` | Prometheus tarafından kazınabilir uygulama metriklerini sunar; yalnızca güvenilir izleme ağına açılmalıdır. |
+| WebSocket / SignalR | `/hubs/consultation` | Görüşme katılımcılarının gerçek zamanlı tele-tıp iletişimini sağlar. İstemci metotları: `JoinConsultation` (yetkili odaya katılma), `SendChatMessage` (sohbeti kaydetme/iletme), `SendOffer` ve `SendAnswer` (WebRTC sinyalleşmesi), `SendIceCandidate` (ICE aktarımı). Hub kimlik doğrulaması ve katılımcı kontrolü uygular. |
+| WebSocket / SignalR | `/hubs/emergency` | İstemci metotları: `JoinEmergency` (yetkili olay odasına katılma), `JoinOperatorQueue` (operatör kuyruğuna katılma), `JoinAssignedAmbulance` ve `JoinAmbulanceTracking` (yetkili takip gruplarına katılma), `UpdatePatientLocation` (hasta konumu), `UpdateAmbulanceLocation` (atanmış ambulans konumu). Her metot rol ve olay ilişkisini doğrular. |
+
 #### IoT cihazları — `/api/iot/devices` (DoctorOrPatient)
 
 Cihazı hasta JWT'siyle `/api/iot/devices` veya `/api/telecare/devices` üzerinden kaydedin. Yeni kayıt için hastanın kendi kaydı veya doktorun atanmış hastası olmalı; dönen `id` ölçümlerde kullanılacak cihaz kimliğidir. IoT uçları yetkili cihazları ve cihaz ölçümlerini yönetir; ölçümde hasta kimliği istek gövdesinden değil, kayıtlı cihazdan alınır.
@@ -335,6 +344,11 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 | GET | `/api/telecare/consultations` | Kullanıcının katılımcısı olduğu görüşmeleri listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/consultations/{id}` | Görüşme katılımcısına görüşme ayrıntılarını döndürür. (DoctorOrPatient) |
 | POST | `/api/telecare/consultations` | Yeni tele-tıp görüşmesi planlar. (DoctorOrPatient) |
+| GET | `/api/telecare/consultations/{consultationId}/patient-agenda` | Görüşme katılımcılarına hastanın sorularını, belirti başlıklarını ve hedeflerini öncelik sırasıyla gösterir. (DoctorOrPatient) |
+| POST | `/api/telecare/consultations/{consultationId}/patient-agenda` | Hastanın planlı veya devam eden görüşmeye gündem maddesi eklemesini sağlar; `text`, `category` (`Question`, `Symptom`, `Goal`) ve `priority` (`Standard`, `Important`) alır. (Patient) |
+| PUT | `/api/telecare/consultations/{consultationId}/patient-agenda/{itemId}` | Hastanın henüz ele alınmamış kendi gündem maddesini düzenlemesini sağlar. (Patient) |
+| DELETE | `/api/telecare/consultations/{consultationId}/patient-agenda/{itemId}` | Hastanın henüz ele alınmamış kendi gündem maddesini geri alınabilir biçimde kaldırır. (Patient) |
+| POST | `/api/telecare/consultations/{consultationId}/patient-agenda/{itemId}/review` | Atanmış doktor gündem maddesini `Discussed` veya `FollowUpNeeded` olarak işaretleyip not ekler. (Doctor) |
 | GET | `/api/telecare/devices` | Erişilebilir hastalara bağlı sağlık cihazlarını listeler. (DoctorOrPatient) |
 | GET | `/api/telecare/devices/{id}` | Sağlık cihazı ayrıntılarını döndürür. (DoctorOrPatient) |
 | POST | `/api/telecare/devices` | Hasta için sağlık cihazı kaydeder. (DoctorOrPatient) |
@@ -401,7 +415,9 @@ Geçerli ölçüm türleri: `HeartRate`, `BloodPressure`, `BloodGlucose`, `Oxyge
 
 #### Demo bakım iş akışları
 
-Controller'larda toplam **301 açık HTTP action route'u** bulunur; çalışma anındaki kesin sayı için `GET /api/endpoints/count` kullanılır. Bu sayı kalite veya klinik kapsam ölçüsü değildir; aşağıdaki yeni aileler gerçek kayıt, yetki ve durum geçişleri sağlar.
+Controller'larda toplam **306 açık HTTP action route'u** bulunur; çalışma anındaki kesin sayı için `GET /api/endpoints/count` kullanılır. Bu sayı kalite veya klinik kapsam ölçüsü değildir; aşağıdaki aileler gerçek kayıt, yetki ve durum geçişleri sağlar.
+
+**Özellik sınırları:** Pre-consultation SOAP taslağı, kayıtlara dayalı AI dikkat analizi, Health Connect veri aktarımı, reçeteye bağlı hasta doz günlüğü ve blockchain hash doğrulaması mevcuttur. Saatte Health Services ile canlı nabız/adım takibi yapılır; SpO₂ ve uyku kayıtları sağlayıcı Health Connect'e eşitledikten sonra okunabilir, bunlar saatten sürekli canlı akış değildir. AI skoru doğrulanmış kalp krizi/hipertansiyon tahmini değildir. İlaç günlük kaydı tek başına otomatik doz planı/hatırlatıcısı oluşturmaz. Sensör değerlerinden otomatik acil çağrı veya yakına bildirim tetiklenmez; klinik olarak doğrulanmış ölçüm eşikleri, cihaz doğrulaması ve kurum protokolü olmadan böyle bir alarm güvenli değildir. Üretim bulutuna gerçek deployment ayrıca bulut hesabı, secret'lar, veritabanı ve operasyonel doğrulama gerektirir; Compose dosyaları deployment altyapı şablonudur.
 
 | Route family | Kapsam |
 |---|---|
@@ -409,6 +425,7 @@ Controller'larda toplam **301 açık HTTP action route'u** bulunur; çalışma a
 | `/api/telecare/patients/{patientId}/medication-adherence/**` | Hasta reçetesine bağlı alınan/geciken/atlanan doz olayını kaydeder; tarihe göre günlüğü ve kayıt dağılımını görür. Yokluğu atlanan doz sayılmaz. |
 | `/api/telecare/patients/{patientId}/measurement-insights/**` | Ölçümlerin zaman aralığı, eğilim, kaynak cihaz ve betimleyici dağılım görünümlerini sağlar; tanı üretmez. |
 | `/api/telecare/agenda/**` ve `/api/telecare/consultations/{id}/...` | Katılımcı ajandası, onay, görüşme başlatma/tamamlama/iptal ve süre bilgilerini yönetir. |
+| `/api/telecare/consultations/{id}/patient-agenda/**` | Hastanın görüşme öncesi kendi soru, belirti ve hedeflerini hazırlamasını; doktorun görüşme sonrası ele alınanları ve takip gerekenleri not etmesini sağlar. |
 | `/api/telecare/notifications/inbox/**` | Bildirim kutusunu okundu durumu ve türe göre filtreler; tekil ve toplu okundu işlemleri sunar. |
 | `/api/care-action-items/**` | Bakım konferansından çıkan doktor takip görevlerini atar, son tarih ve durumlarını izler. |
 | `/api/telecare/patients/{patientId}/symptoms/**` | Belirti günlüğü için takvim, sıklık, dağılım ve CSV dışa aktarım görünümleri sunar; yüksek şiddet filtresi triyaj değildir. |
