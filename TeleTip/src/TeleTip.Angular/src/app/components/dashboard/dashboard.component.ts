@@ -9,7 +9,7 @@ import { TelecareService } from '../../services/telecare.service';
   selector: 'app-dashboard',
   imports: [DatePipe, RouterLink],
   template: `
-    <h1>Merhaba, {{ auth.session()?.firstName }}</h1>
+    <h1>Merhaba{{ auth.session()?.firstName ? ', ' + auth.session()?.firstName : '' }}</h1>
     @if (auth.session()?.role === 'Operator') {
       <p>Operatör hesabınızla giriş yaptınız.</p>
       <div class="links">
@@ -35,7 +35,7 @@ import { TelecareService } from '../../services/telecare.service';
         <a routerLink="/profile"><i class="fa-solid fa-user" aria-hidden="true"></i> Profilim</a>
         <a routerLink="/emergency"><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Acil durum kayıtları</a>
         <a routerLink="/doctors"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Doktorlar</a>
-        @if (auth.session()?.role === 'Doctor') {
+        @if (!auth.session() || auth.session()?.role === 'Doctor') {
           <a routerLink="/patients"><i class="fa-solid fa-user" aria-hidden="true"></i> Hastalarım</a>
         }
         <a routerLink="/consultations"><i class="fa-solid fa-calendar" aria-hidden="true"></i> Görüşmeler</a>
@@ -56,7 +56,7 @@ import { TelecareService } from '../../services/telecare.service';
         <a routerLink="/privacy"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Kişisel verilerim</a>
         <a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> Ürünler</a>
         <a routerLink="/subscriptions"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Aboneliğim</a>
-        @if (auth.session()?.role === 'Patient') {
+        @if (!auth.session() || auth.session()?.role === 'Patient') {
           <a routerLink="/symptoms"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Belirtilerim</a>
         }
       </div>

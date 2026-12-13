@@ -7,8 +7,6 @@ import { authInterceptor } from '../interceptors/auth.interceptor';
 import { AuthResponse } from '../models/auth.model';
 import { AuthService } from './auth.service';
 import { ErrorService } from './error.service';
-import { authGuard } from '../guard/auth.guard';
-import { provideRouter, Router } from '@angular/router';
 
 function response(expiresIn: number): AuthResponse {
   const exp = Math.floor(Date.now() / 1000) + expiresIn;
@@ -35,7 +33,6 @@ describe('AuthService', () => {
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
         { provide: ErrorService, useValue: { show: vi.fn() } }
       ]
     });
@@ -117,7 +114,7 @@ describe('AuthService', () => {
     }
   });
 
-  it('allows demo navigation without a token and blocks HTTP requests', () => {
+  it('blocks HTTP requests in a demo session without a token', () => {
     const availability = vi.spyOn(AuthService.prototype, 'demoAvailable', 'get').mockReturnValue(true);
     service.startDemo();
     expect(service.getToken()).toBeNull();
@@ -125,10 +122,6 @@ describe('AuthService', () => {
     const restored = new AuthService(TestBed.inject(HttpClient));
     expect(restored.isDemo()).toBe(true);
     expect(restored.getToken()).toBeNull();
-    const state = TestBed.inject(Router).routerState.snapshot;
-    const route = state.root;
-    route.data = { roles: ['Doctor'] };
-    expect(TestBed.runInInjectionContext(() => authGuard(route, state))).toBe(true);
     let error: unknown;
     TestBed.inject(HttpClient).get(`${environment.apiUrl}/dashboard/summary`).subscribe({ error: e => error = e });
     expect(error).toBeInstanceOf(HttpErrorResponse);

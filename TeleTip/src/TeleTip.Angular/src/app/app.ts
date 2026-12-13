@@ -10,8 +10,8 @@ import { ThemeService } from './services/theme.service';
   template: '<header class="topbar">' +
     '<a routerLink="/" class="brand"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Teletıp</a>' +
     '<nav aria-label="Ana menü">' +
-    '@if (auth.session(); as user) {' +
     '<a routerLink="/dashboard">Genel bakış</a>' +
+    '@if (auth.session(); as user) {' +
     '<span>{{ user.firstName }} {{ user.lastName }}</span>' +
     '<button type="button" class="link-button" (click)="logout()">Çıkış</button>' +
     '} @else {' +
@@ -24,6 +24,7 @@ import { ThemeService } from './services/theme.service';
     '</nav>' +
     '</header>' +
     '@if (auth.isDemo()) { <p class="theme-warning" role="status">Yerel demo: Gerçek oturum yoktur; veriler ve API işlemleri kullanılamaz.</p> }' +
+    '@if (!auth.session()) { <p class="theme-warning" role="status">Oturum açılmadı. Yetki gerektiren veriler ve işlemler için giriş yapmanız gerekir.</p> }' +
     '@if (theme.persistenceUnavailable()) { <p class="theme-warning" role="status">Tema tercihi bu tarayıcıda kaydedilemiyor; sayfa yenilenince sıfırlanabilir.</p> }' +
     '<main class="container"><router-outlet /></main>' +
     '<app-footer />',

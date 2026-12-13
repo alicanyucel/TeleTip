@@ -28,7 +28,7 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | Abonelik | `/subscriptions`, `/subscriptions/success`, `/subscriptions/failure` | Hasta ve doktor; abonelik ve ödeme dönüşü. |
 | Sayfa bulunamadı | `/not-found` | Bilinmeyen adresler bu sayfaya yönlendirilir. |
 
-Roller ön yüz rotalarını sınırlar; kayıt bazında nihai yetki kontrolünü backend yapar. Sayfaların varlığı, bütün backend endpointlerinin veya harici entegrasyonların tamamlandığı anlamına gelmez.
+Ön yüz rotaları oturum açmadan erişilebilir. Tablodaki roller, ilgili işlemlerin amaçlanan kullanıcılarını belirtir; gerçek veri ve işlemlerde yetki kontrolünü backend yapar ve giriş gerekebilir. Bazı ekran kontrolleri oturumdaki role göre gösterilir. Sayfaların varlığı, bütün backend endpointlerinin veya harici entegrasyonların tamamlandığı anlamına gelmez.
 
 Üst menüden açık ve koyu tema arasında geçiş yapılabilir. Tercih tarayıcıda saklanır; saklama engelliyse seçim yalnızca mevcut sayfada geçerli olur.
 
