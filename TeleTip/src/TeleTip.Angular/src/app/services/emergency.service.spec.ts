@@ -40,4 +40,34 @@ describe('EmergencyService', () => {
     expect(update.request.method).toBe('PUT');
     update.flush({});
   });
+
+  it('uses the status, histories and fleet endpoint contracts', () => {
+    service.updateIncidentStatus('id/one', 5).subscribe();
+    const status = http.expectOne('/api/emergency/incidents/id%2Fone/status');
+    expect(status.request.method).toBe('PUT');
+    expect(status.request.body).toEqual({ status: 5 });
+    status.flush({});
+    service.locations('id').subscribe();
+    http.expectOne('/api/emergency/incidents/id/locations').flush([]);
+    service.events('id').subscribe();
+    http.expectOne('/api/emergency/incidents/id/events').flush([]);
+    service.ambulances().subscribe();
+    http.expectOne('/api/emergency/ambulances').flush([]);
+    service.updateAmbulanceStatus('id', 4).subscribe();
+    const ambulance = http.expectOne('/api/emergency/ambulances/id/status');
+    expect(ambulance.request.method).toBe('PUT');
+    expect(ambulance.request.body).toEqual({ status: 4 });
+    ambulance.flush({});
+  });
+
+  it('preserves explicit consent for emergency sharing', () => {
+    service.shareHandoff('id', false).subscribe();
+    const share = http.expectOne('/api/emergency/incidents/id/share-handoff');
+    expect(share.request.body).toEqual({ confirmed: false });
+    share.flush({});
+    service.recommendation('id', ['AED', 'Oxygen']).subscribe();
+    const recommendation = http.expectOne(request => request.url === '/api/emergency/incidents/id/response-recommendation');
+    expect(recommendation.request.params.getAll('requiredCapabilities')).toEqual(['AED', 'Oxygen']);
+    recommendation.flush({});
+  });
 });

@@ -8,6 +8,8 @@ Hasta ve doktorlar profillerini güncelleyebilir veya pasife alabilir. Profil de
 
 Acil durum ekranındaki kayıtlar uygulama içindir; resmi 112 entegrasyonu değildir. Gerçek acil durumlarda 112 aranmalıdır. Bu ekran otomatik güncellenmez, gösterilen durum ve konum bilgileri eski olabilir. Uçtan uca doğrulama yapılmadan gerçek acil durum operasyonlarında kullanılmamalıdır.
 
+Acil durum servislerinde harita rotası ve tahmin işlemleri konumları sunucuda yapılandırılan harita sağlayıcısına gönderebilir; bu işlemler canlı trafik veya resmi acil araç yönlendirmesi sağlamaz. Ambulans cihaz anahtarları ve tek kullanımlık paylaşım kapsülleri için servis metotları mevcuttur; bunlara yönelik ekran henüz yoktur. Bu belirteçler gizlidir, saklanmamalı veya URL'ye eklenmemelidir. Kapsülü elinde bulunduran kişi, kapsül geçerliyken izin verilen sağlık özetini görebilir.
+
 DICOM ekranı dosya yükleme/indirme ve metadata işlemlerini sunar; görüntüleyici veya tanı aracı değildir. İsteğe bağlı metadata yorumu için sağlık bilgileri içerebilen metadata sunucuda yapılandırılan yapay zekâ servisine gönderilir; piksel verisi analiz edilmez.
 
 ## Bağımlılıklar ve API

@@ -6,10 +6,13 @@ import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
 import { AuthService } from '../../services/auth.service';
 import { EmergencyIncident, EmergencyService } from '../../services/emergency.service';
+import { EmergencyIncidentDetailsComponent } from '../emergency-incident-details/emergency-incident-details.component';
+import { EmergencyProfileComponent } from '../emergency-profile/emergency-profile.component';
+import { EmergencyFleetComponent } from '../emergency-fleet/emergency-fleet.component';
 
 @Component({
   selector: 'app-emergency',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, EmergencyIncidentDetailsComponent, EmergencyProfileComponent, EmergencyFleetComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Acil durum</h1>
@@ -30,6 +33,7 @@ import { EmergencyIncident, EmergencyService } from '../../services/emergency.se
           <p role="alert">Kayıt sonucunun durumu doğrulanamadı. 112'yi arayın; tekrar göndermeden önce yetkiliyle kontrol edin.</p>
         }
       </section>
+      <app-emergency-profile />
       <section class="form-card">
         <h2>Kayıt durumu</h2>
         <label>Kayıt numarası<input name="incidentId" [(ngModel)]="incidentId"></label>
@@ -40,6 +44,7 @@ import { EmergencyIncident, EmergencyService } from '../../services/emergency.se
           <p>Durum: {{ status(item.status) }}</p>
           <p>Oluşturulma: {{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</p>
           <p>Bu durum 112'ye ulaşıldığını veya yardımın yola çıktığını garanti etmez.</p>
+          <app-emergency-incident-details [incident]="item" (changed)="loadIncident()" />
         }
       </section>
     } @else {
@@ -56,17 +61,22 @@ import { EmergencyIncident, EmergencyService } from '../../services/emergency.se
           <button type="button" [disabled]="busy" (click)="claim(item)">Kaydı üstlen</button>
         </article>
       }
+      @if (selected; as item) {
+        <app-emergency-incident-details [incident]="item" (changed)="loadQueues()" />
+      }
       <h2>Üstlendiğim kayıtlar</h2>
       @if (!loading && !failed && mine.length === 0) { <p>Üstlenilmiş kayıt bulunamadı.</p> }
       @for (item of mine; track item.id) {
         <article class="card">
           <p>Numara: {{ item.id }} · {{ status(item.status) }}</p>
           <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.addressHint || 'Adres tarifi yok' }}</p>
+          <button type="button" [disabled]="busy" (click)="selected = item">Ayrıntılar</button>
           @if (item.status === 1) {
             <button type="button" [disabled]="busy" (click)="dispatch(item)">Uygulamada ambulans ata</button>
           }
         </article>
       }
+      <app-emergency-fleet />
     }
   `
 })
@@ -76,6 +86,7 @@ export class EmergencyComponent implements OnInit {
   addressHint = '';
   incidentId = '';
   incident: EmergencyIncident | null = null;
+  selected: EmergencyIncident | null = null;
   open: EmergencyIncident[] = [];
   mine: EmergencyIncident[] = [];
   loading = false;
@@ -126,16 +137,22 @@ export class EmergencyComponent implements OnInit {
     });
   }
   loadQueues(): void {
+    const selectedId = this.selected?.id;
+    this.selected = null;
     this.loading = true; this.failed = false; this.open = []; this.mine = [];
     this.api.openIncidents().subscribe({
       next: items => {
         this.open = items;
         this.api.myIncidents().subscribe({
-          next: mine => { this.mine = mine; this.loading = false; this.changeDetector.markForCheck(); },
-          error: () => { this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
+          next: mine => {
+            this.mine = mine;
+            if (selectedId) this.selected = mine.find(item => item.id === selectedId) ?? null;
+            this.loading = false; this.changeDetector.markForCheck();
+          },
+          error: () => { this.selected = null; this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
         });
       },
-      error: () => { this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
+      error: () => { this.selected = null; this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
     });
   }
   claim(item: EmergencyIncident): void {
