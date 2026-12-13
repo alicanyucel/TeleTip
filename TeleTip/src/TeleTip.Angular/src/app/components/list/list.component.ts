@@ -6,18 +6,22 @@ import { TelecareService } from '../../services/telecare.service';
 import { AuthService } from '../../services/auth.service';
 import { BlockchainRecordType } from '../../services/blockchain.service';
 import { BlockchainRecordComponent } from '../blockchain-record/blockchain-record.component';
+import { DocumentSignatureComponent } from '../document-signature/document-signature.component';
+import { SignableDocument } from '../../services/telecare-mutations.service';
+import { ClinicalRecord, ClinicalRecordActionsComponent } from '../clinical-record-actions/clinical-record-actions.component';
 
 interface ListRow {
   id: string;
   title: string;
   detail: string;
   date?: string;
+  clinical?: ClinicalRecord;
 }
 
 @Component({
   selector: 'app-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, BlockchainRecordComponent],
+  imports: [CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>{{ title }}</h1>
@@ -38,8 +42,14 @@ interface ListRow {
         @if (route.snapshot.data['resource'] === 'consultations') {
           <a [routerLink]="['/consultations', row.id]">Görüşme ayrıntıları</a>
         }
+        @if (signableResource; as resource) {
+          <app-document-signature [resource]="resource" [recordId]="row.id" [revision]="revision" />
+        }
+        @if (row.clinical && canEdit(row.clinical)) {
+          <app-clinical-record-actions [record]="row.clinical" (changed)="load()" />
+        }
         @if (auth.session()?.role === 'Doctor' && blockchainType; as type) {
-          <app-blockchain-record [recordType]="type" [recordId]="row.id" />
+          <app-blockchain-record [recordType]="type" [recordId]="row.id" [revision]="revision" />
         }
       </article>
     }
@@ -50,6 +60,7 @@ export class ListComponent implements OnInit {
   rows: ListRow[] = [];
   loading = false;
   failed = false;
+  revision = 0;
 
   constructor(public readonly route: ActivatedRoute, public readonly auth: AuthService, private readonly telecare: TelecareService, private readonly changeDetector: ChangeDetectorRef) {}
 
@@ -63,12 +74,24 @@ export class ListComponent implements OnInit {
     }
   }
 
+  get signableResource(): SignableDocument | null {
+    const resource = this.route.snapshot.data['resource'];
+    return resource === 'prescriptions' || resource === 'reports' ? resource : null;
+  }
+
+  canEdit(record: ClinicalRecord): boolean {
+    const session = this.auth.session();
+    if (session?.role !== 'Doctor') return false;
+    return record.kind !== 'prescriptions' && record.kind !== 'reports' || record.value.doctorId === session.userId;
+  }
+
   ngOnInit(): void {
     this.title = this.route.snapshot.data['title'];
     this.load();
   }
 
   load(): void {
+    this.revision++;
     this.loading = true;
     this.failed = false;
     this.rows = [];
@@ -96,22 +119,22 @@ export class ListComponent implements OnInit {
         break;
       case 'measurements':
         request = this.telecare.measurements().pipe(map(items => items.map(item => ({
-          id: item.id, title: `${item.value} ${item.unit}`, detail: ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'][item.type] ?? `Ölçüm türü: ${item.type}`, date: item.measuredAt
+          id: item.id, title: `${item.value} ${item.unit}`, detail: ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'][item.type] ?? `Ölçüm türü: ${item.type}`, date: item.measuredAt, clinical: { kind: 'measurements', value: item }
         }))));
         break;
       case 'prescriptions':
         request = this.telecare.prescriptions().pipe(map(items => items.map(item => ({
-          id: item.id, title: item.medicationName, detail: `${item.dosage} · ${item.instructions}`, date: item.issuedAt
+          id: item.id, title: item.medicationName, detail: `${item.dosage} · ${item.instructions}`, date: item.issuedAt, clinical: { kind: 'prescriptions', value: item }
         }))));
         break;
       case 'reports':
         request = this.telecare.reports().pipe(map(items => items.map(item => ({
-          id: item.id, title: item.title, detail: item.content, date: item.issuedAt
+          id: item.id, title: item.title, detail: item.content, date: item.issuedAt, clinical: { kind: 'reports', value: item }
         }))));
         break;
       case 'analyses':
         request = this.telecare.analyses().pipe(map(items => items.map(item => ({
-          id: item.id, title: 'Yapay zekâ analizi', detail: item.analysisResult, date: item.analyzedAt
+          id: item.id, title: 'Yapay zekâ analizi', detail: item.analysisResult, date: item.analyzedAt, clinical: { kind: 'analyses', value: item }
         }))));
         break;
       default:

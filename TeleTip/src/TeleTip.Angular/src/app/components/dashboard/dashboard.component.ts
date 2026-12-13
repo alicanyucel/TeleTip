@@ -11,8 +11,11 @@ import { TelecareService } from '../../services/telecare.service';
   template: `
     <h1>Merhaba, {{ auth.session()?.firstName }}</h1>
     @if (auth.session()?.role === 'Operator') {
-      <p>Operatör hesabınızla giriş yaptınız. Acil durum iş akışları henüz bu arayüzde sunulmuyor.</p>
-      <div class="links"><a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> Ürünler</a></div>
+      <p>Operatör hesabınızla giriş yaptınız.</p>
+      <div class="links">
+        <a routerLink="/emergency"><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Acil durum kayıtları</a>
+        <a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> Ürünler</a>
+      </div>
     } @else {
       <p>Sağlık hizmetlerinize genel bakış.</p>
       @if (loading) { <p>Özet yükleniyor…</p> }
@@ -28,6 +31,8 @@ import { TelecareService } from '../../services/telecare.service';
       }
       <h2>İşlemler</h2>
       <div class="links">
+        <a routerLink="/profile"><i class="fa-solid fa-user" aria-hidden="true"></i> Profilim</a>
+        <a routerLink="/emergency"><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Acil durum kayıtları</a>
         <a routerLink="/doctors"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Doktorlar</a>
         @if (auth.session()?.role === 'Doctor') {
           <a routerLink="/patients"><i class="fa-solid fa-user" aria-hidden="true"></i> Hastalarım</a>
@@ -39,6 +44,7 @@ import { TelecareService } from '../../services/telecare.service';
         <a routerLink="/measurements"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Ölçümler</a>
         <a routerLink="/prescriptions"><i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i> Reçeteler</a>
         <a routerLink="/reports"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Raporlar</a>
+        <a routerLink="/dicom"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> DICOM kayıtları</a>
         <a routerLink="/analyses"><i class="fa-solid fa-microscope" aria-hidden="true"></i> Analizler</a>
         <a routerLink="/notifications"><i class="fa-solid fa-bell" aria-hidden="true"></i> Bildirimler</a>
         <a routerLink="/care-tasks"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Takip görevleri</a>

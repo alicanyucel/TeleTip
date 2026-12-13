@@ -1,8 +1,14 @@
 # TeleTip Angular
 
-Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Backend'deki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Özellikle operatör acil durum iş akışları ve canlı görüşme ekranları henüz mevcut değildir.
+Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Backend'deki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Canlı görüntülü görüşme ekranları henüz mevcut değildir.
 
 Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk aralığıyla listeye katılır, doktor saat teklif eder ve hasta teklifi kabul ederek görüşme oluşturabilir veya kaydını iptal edebilir.
+
+Hasta ve doktorlar profillerini güncelleyebilir veya pasife alabilir. Profil değişiklikleri giriş hesabı bilgilerini değiştirmez; profilin pasife alınması giriş hesabını silmez. Doktorlar yetkili oldukları klinik kayıtları düzenleyebilir. Reçete ve rapor değişiklikleri mevcut sunucu bütünlük imzasını kaldırır; bu imza resmi e-imza veya e-reçete değildir.
+
+Acil durum ekranındaki kayıtlar uygulama içindir; resmi 112 entegrasyonu değildir. Gerçek acil durumlarda 112 aranmalıdır. Bu ekran otomatik güncellenmez, gösterilen durum ve konum bilgileri eski olabilir. Uçtan uca doğrulama yapılmadan gerçek acil durum operasyonlarında kullanılmamalıdır.
+
+DICOM ekranı dosya yükleme/indirme ve metadata işlemlerini sunar; görüntüleyici veya tanı aracı değildir. İsteğe bağlı metadata yorumu için sağlık bilgileri içerebilen metadata sunucuda yapılandırılan yapay zekâ servisine gönderilir; piksel verisi analiz edilmez.
 
 ## Bağımlılıklar ve API
 

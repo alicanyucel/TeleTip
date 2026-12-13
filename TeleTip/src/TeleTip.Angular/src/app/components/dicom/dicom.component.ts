@@ -1,0 +1,188 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
+import Swal from 'sweetalert2';
+import { AiAnalysis, Patient } from '../../models/telecare.model';
+import { AuthService } from '../../services/auth.service';
+import { DicomService, DicomStudy } from '../../services/dicom.service';
+import { TelecareService } from '../../services/telecare.service';
+
+@Component({
+  selector: 'app-dicom',
+  imports: [DatePipe, FormsModule, RouterLink],
+  template: `
+    <a routerLink="/dashboard">← Genel bakış</a>
+    <h1>DICOM kayıtları</h1>
+    <p>Bu ekran görüntüleyici veya tanı aracı değildir.</p>
+    <form class="form-card" #uploadForm="ngForm" (ngSubmit)="uploadForm.valid && upload()">
+      <h2>DICOM dosyası yükle</h2>
+      @if (auth.session()?.role === 'Doctor') {
+        @if (patientsFailed) { <p role="alert">Hasta listesi yüklenemedi. <button type="button" (click)="loadPatients()">Tekrar dene</button></p> }
+        <label>Hasta<select name="patientId" [(ngModel)]="patientId" required>
+          <option value="">Hasta seçin</option>
+          @for (patient of patients; track patient.id) {
+            <option [value]="patient.id">{{ patient.firstName }} {{ patient.lastName }}</option>
+          }
+        </select></label>
+      }
+      <label>DICOM dosyası<input #fileInput type="file" accept=".dcm,application/dicom" (change)="chooseFile($event)"></label>
+      <p>En fazla 100 MiB; sunucu dosya biçimini doğrular.</p>
+      <button type="submit" [disabled]="busy || !file || uploadForm.invalid || patientsFailed">Yükle</button>
+    </form>
+    @if (loading) { <p>Kayıtlar yükleniyor…</p> }
+    @if (failed) { <p role="alert">Kayıtlar yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
+    @if (!loading && !failed && studies.length === 0) { <p>DICOM kaydı bulunamadı.</p> }
+    @for (study of studies; track study.id) {
+      <article class="card list-item">
+        <strong>{{ study.originalFileName }}</strong>
+        <span>{{ study.modality || 'Modalite belirtilmemiş' }} · {{ study.status }}</span>
+        <span>{{ study.studyDescription || 'Çalışma açıklaması yok' }}</span>
+        <time>{{ study.createdAt | date:'dd.MM.yyyy HH:mm' }}</time>
+        @if (study.clinicalNotes) { <p>Doktor notu: {{ study.clinicalNotes }}</p> }
+        <div class="toolbar">
+          <button type="button" [disabled]="busy" (click)="showDetails(study)">Ayrıntıları getir</button>
+          <button type="button" [disabled]="busy" (click)="download(study)">Dosyayı indir</button>
+          @if (auth.session()?.role === 'Doctor') {
+            <button type="button" [disabled]="busy" (click)="editNotes(study)">Notu düzenle</button>
+          }
+          <button type="button" [disabled]="busy" (click)="analyze(study)">Metadata yorumunu iste</button>
+          <button type="button" [disabled]="busy" (click)="remove(study)">Kaydı sil</button>
+        </div>
+        @if (detail?.id === study.id && detail; as item) {
+          <div>
+            <p>Çalışma UID: {{ item.studyInstanceUid || 'Belirtilmemiş' }}</p>
+            <p>Seri UID: {{ item.seriesInstanceUid || 'Belirtilmemiş' }}</p>
+            <p>SOP UID: {{ item.sopInstanceUid || 'Belirtilmemiş' }}</p>
+            <p>Çalışma tarihi: {{ item.studyDate || 'Belirtilmemiş' }}</p>
+            <p>Seri açıklaması: {{ item.seriesDescription || 'Belirtilmemiş' }}</p>
+          </div>
+        }
+        @if (analysisStudyId === study.id && analysis; as result) {
+          <div role="status">
+            <strong>Metadata yorumu (tanı değildir)</strong>
+            <p>Görüntü/piksel verisi analiz edilmemiştir; bir uzman değerlendirmesi gerekir.</p>
+            <p>{{ result.analysisResult }}</p>
+          </div>
+        }
+      </article>
+    }
+  `
+})
+export class DicomComponent implements OnInit {
+  @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
+  patients: Patient[] = [];
+  studies: DicomStudy[] = [];
+  patientId = '';
+  file: File | null = null;
+  analysis: AiAnalysis | null = null;
+  analysisStudyId: string | null = null;
+  detail: DicomStudy | null = null;
+  loading = false;
+  patientsFailed = false;
+  failed = false;
+  busy = false;
+
+  constructor(
+    public readonly auth: AuthService,
+    private readonly api: DicomService,
+    private readonly telecare: TelecareService,
+    private readonly toastr: ToastrService,
+    private readonly changeDetector: ChangeDetectorRef,
+  ) {}
+
+  ngOnInit(): void {
+    if (this.auth.session()?.role === 'Patient') this.patientId = this.auth.session()?.userId ?? '';
+    else this.loadPatients();
+    this.load();
+  }
+  load(): void {
+    this.loading = true; this.failed = false;
+    this.api.list().subscribe({
+      next: items => { this.studies = items; this.loading = false; this.changeDetector.markForCheck(); },
+      error: () => { this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+  loadPatients(): void {
+    this.patientsFailed = false;
+    this.telecare.patients().subscribe({
+      next: items => { this.patients = items; this.changeDetector.markForCheck(); },
+      error: () => { this.patientsFailed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+  chooseFile(event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) this.file = target.files?.item(0) ?? null;
+  }
+  upload(): void {
+    if (this.busy || !this.file || !this.patientId) return;
+    if (this.file.size === 0 || this.file.size > 100 * 1024 * 1024) {
+      this.toastr.error('Dosya boş olmamalı ve 100 MiB boyutunu aşmamalıdır.');
+      return;
+    }
+    this.busy = true;
+    this.api.upload(this.patientId, this.file).subscribe({
+      next: () => {
+        this.busy = false; this.file = null;
+        if (this.fileInput) this.fileInput.nativeElement.value = '';
+        this.toastr.success('DICOM kaydı yüklendi.'); this.load();
+      },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  showDetails(study: DicomStudy): void {
+    if (this.busy) return;
+    this.busy = true; this.detail = null;
+    this.api.get(study.id).subscribe({
+      next: item => { this.detail = item; this.busy = false; this.changeDetector.markForCheck(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  download(study: DicomStudy): void {
+    if (this.busy) return;
+    this.busy = true;
+    this.api.download(study.id).subscribe({
+      next: file => {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url; link.download = study.originalFileName; link.click();
+        URL.revokeObjectURL(url);
+        this.busy = false; this.changeDetector.markForCheck();
+      },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  async editNotes(study: DicomStudy): Promise<void> {
+    const result = await Swal.fire({ title: 'Doktor notu', input: 'textarea', inputValue: study.clinicalNotes ?? '',
+      showCancelButton: true, confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç' });
+    if (!result.isConfirmed || this.busy) return;
+    const notes = typeof result.value === 'string' ? result.value.trim() : '';
+    this.busy = true;
+    this.api.update(study.id, notes || null).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Doktor notu kaydedildi.'); this.load(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  async remove(study: DicomStudy): Promise<void> {
+    const result = await Swal.fire({ title: 'DICOM kaydı silinsin mi?', text: 'Radyoloji siparişine bağlı kayıtlar silinemez.',
+      icon: 'warning', showCancelButton: true, confirmButtonText: 'Sil', cancelButtonText: 'Vazgeç' });
+    if (!result.isConfirmed || this.busy) return;
+    this.busy = true;
+    this.api.delete(study.id).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Kayıt silindi.'); this.load(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  async analyze(study: DicomStudy): Promise<void> {
+    const result = await Swal.fire({ title: 'Metadata yorumu istensin mi?',
+      text: 'Sağlık bilgileri içerebilen DICOM metadata, sunucuda yapılandırılan yapay zekâ servisine gönderilir. Görüntü analiz edilmez; sonuç tanı değildir.',
+      icon: 'warning', showCancelButton: true, confirmButtonText: 'Gönder', cancelButtonText: 'Vazgeç' });
+    if (!result.isConfirmed || this.busy) return;
+    this.busy = true; this.analysis = null; this.analysisStudyId = null;
+    this.api.analyze(study.id).subscribe({
+      next: value => { this.analysis = value; this.analysisStudyId = study.id; this.busy = false; this.changeDetector.markForCheck(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+}

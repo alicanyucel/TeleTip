@@ -1,13 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
 import { AgendaItem, AgendaRequest, ChatMessage, Consultation } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { TelecareService } from '../../services/telecare.service';
 import { ConsultationConnectionState, ConsultationRealtimeService } from '../../services/consultation-realtime.service';
+import { TelecareMutationsService } from '../../services/telecare-mutations.service';
 
 @Component({
   selector: 'app-consultation-detail',
@@ -25,12 +26,18 @@ import { ConsultationConnectionState, ConsultationRealtimeService } from '../../
           @if (c.status === 0) {
             <button type="button" [disabled]="busy" (click)="confirmAttendance()">Katılımı onayla</button>
             @if (auth.session()?.role === 'Doctor') { <button type="button" [disabled]="busy" (click)="start()">Görüşmeyi başlat</button> }
+            @if (auth.session()?.role === 'Doctor' && c.doctorId === auth.session()?.userId) {
+              <button type="button" [disabled]="busy" (click)="reschedule()">Yeniden planla</button>
+            }
           }
           @if (c.status === 1 && auth.session()?.role === 'Doctor') {
             <button type="button" [disabled]="busy" (click)="complete()">Görüşmeyi tamamla</button>
           }
           @if (c.status === 0 || c.status === 1) {
             <button type="button" [disabled]="busy" (click)="cancel()">Görüşmeyi iptal et</button>
+          }
+          @if (auth.session()?.role === 'Doctor' && c.doctorId === auth.session()?.userId) {
+            <button type="button" [disabled]="busy" (click)="deleteConsultation()">Kaydı sil</button>
           }
         </div>
       </section>
@@ -87,6 +94,12 @@ import { ConsultationConnectionState, ConsultationRealtimeService } from '../../
           <article class="card list-item">
             <strong>{{ item.senderId === auth.session()?.userId ? 'Siz' : 'Diğer katılımcı' }}</strong>
             <span>{{ item.message }}</span><time>{{ item.sentAt | date:'dd.MM.yyyy HH:mm' }}</time>
+            @if (item.senderId === auth.session()?.userId) {
+              <div class="toolbar">
+                <button type="button" [disabled]="busy" (click)="editMessage(item)">Düzenle</button>
+                <button type="button" [disabled]="busy" (click)="deleteMessage(item)">Sil</button>
+              </div>
+            }
           </article>
         }
         <div class="toolbar">
@@ -130,6 +143,8 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
     private readonly toastr: ToastrService,
     private readonly changeDetector: ChangeDetectorRef,
     private readonly realtime: ConsultationRealtimeService,
+    private readonly mutations: TelecareMutationsService,
+    private readonly router: Router,
   ) { this.id = route.snapshot.paramMap.get('id') ?? ''; }
 
   ngOnInit(): void { this.loadConsultation(); this.loadAgenda(); this.loadMessages(); this.connectRealtime(); }
@@ -184,6 +199,62 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
   async cancel(): Promise<void> {
     const result = await Swal.fire({ title: 'Görüşmeyi iptal et', input: 'textarea', inputLabel: 'İptal nedeni', showCancelButton: true, confirmButtonText: 'İptal et', cancelButtonText: 'Vazgeç' });
     if (result.isConfirmed) this.runAction('cancel', { reason: result.value || null });
+  }
+  async reschedule(): Promise<void> {
+    const result = await Swal.fire({
+      title: 'Görüşmeyi yeniden planla', input: 'datetime-local',
+      inputLabel: 'Yeni tarih ve saat', showCancelButton: true,
+      confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç'
+    });
+    if (!result.isConfirmed || this.busy) return;
+    const date = new Date(result.value);
+    if (!result.value || !Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
+      this.toastr.error('Gelecekte geçerli bir tarih ve saat seçin.');
+      return;
+    }
+    this.busy = true;
+    this.mutations.update('consultations', this.id, { scheduledAt: date.toISOString() }).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Görüşme yeniden planlandı.'); this.loadConsultation(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  async deleteConsultation(): Promise<void> {
+    const result = await Swal.fire({
+      title: 'Görüşme kaydı silinsin mi?', text: 'Kayıt ve hatırlatmaları pasife alınır.',
+      icon: 'warning', showCancelButton: true, confirmButtonText: 'Kaydı sil', cancelButtonText: 'Vazgeç'
+    });
+    if (!result.isConfirmed || this.busy) return;
+    this.busy = true;
+    this.mutations.delete('consultations', this.id).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Görüşme kaydı silindi.'); void this.router.navigate(['/consultations']); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  async editMessage(item: ChatMessage): Promise<void> {
+    const result = await Swal.fire({
+      title: 'Mesajı düzenle', input: 'textarea', inputValue: item.message,
+      showCancelButton: true, confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç'
+    });
+    if (!result.isConfirmed || this.busy) return;
+    const message = typeof result.value === 'string' ? result.value.trim() : '';
+    if (!message) { this.toastr.error('Mesaj boş olamaz.'); return; }
+    this.busy = true;
+    this.mutations.update('chat-messages', item.id, { message }).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Mesaj güncellendi.'); this.loadMessages(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  async deleteMessage(item: ChatMessage): Promise<void> {
+    const result = await Swal.fire({
+      title: 'Mesaj silinsin mi?', icon: 'warning', showCancelButton: true,
+      confirmButtonText: 'Sil', cancelButtonText: 'Vazgeç'
+    });
+    if (!result.isConfirmed || this.busy) return;
+    this.busy = true;
+    this.mutations.delete('chat-messages', item.id).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Mesaj silindi.'); this.loadMessages(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
   }
   private runAction(action: 'patient-confirmation' | 'doctor-confirmation' | 'start' | 'complete' | 'cancel', body: { notes?: string | null; reason?: string | null } = {}): void {
     this.busy = true;

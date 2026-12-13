@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, Input } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, OnChanges } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
 import { BlockchainNotarization, BlockchainRecordType, BlockchainRegistration, BlockchainService } from '../../services/blockchain.service';
@@ -25,22 +25,26 @@ import { BlockchainNotarization, BlockchainRecordType, BlockchainRegistration, B
     }
   `
 })
-export class BlockchainRecordComponent {
+export class BlockchainRecordComponent implements OnChanges {
   @Input({ required: true }) recordType!: BlockchainRecordType;
   @Input({ required: true }) recordId!: string;
+  @Input() revision = 0;
   registration: BlockchainRegistration | null = null;
   notarization: BlockchainNotarization | null = null;
   busy = false;
 
   constructor(private readonly api: BlockchainService, private readonly toastr: ToastrService, private readonly changeDetector: ChangeDetectorRef) {}
 
+  ngOnChanges(): void { this.registration = null; this.notarization = null; }
+
   load(): void {
     if (this.busy) return;
     this.busy = true;
     this.registration = null;
     this.notarization = null;
+    const revision = this.revision;
     this.api.registration(this.recordType, this.recordId).subscribe({
-      next: value => { this.registration = value; this.busy = false; this.changeDetector.markForCheck(); },
+      next: value => { if (revision === this.revision) this.registration = value; this.busy = false; this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
@@ -51,8 +55,9 @@ export class BlockchainRecordComponent {
     this.busy = true;
     this.registration = null;
     this.notarization = null;
+    const revision = this.revision;
     this.api.notarize(this.recordType, this.recordId).subscribe({
-      next: value => { this.notarization = value; this.busy = false; this.toastr.success('Zincir işlemi tamamlandı.'); this.changeDetector.markForCheck(); },
+      next: value => { if (revision === this.revision) this.notarization = value; this.busy = false; this.toastr.success('Zincir işlemi tamamlandı.'); this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
@@ -63,8 +68,9 @@ export class BlockchainRecordComponent {
     this.busy = true;
     this.registration = null;
     this.notarization = null;
+    const revision = this.revision;
     this.api.revoke(this.recordType, this.recordId).subscribe({
-      next: value => { this.registration = value; this.busy = false; this.toastr.success('Zincir kaydı iptal edildi.'); this.changeDetector.markForCheck(); },
+      next: value => { if (revision === this.revision) this.registration = value; this.busy = false; this.toastr.success('Zincir kaydı iptal edildi.'); this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }

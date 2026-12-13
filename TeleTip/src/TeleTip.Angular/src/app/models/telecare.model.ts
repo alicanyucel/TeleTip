@@ -52,6 +52,7 @@ export interface Device {
 
 export interface HealthMeasurement {
   id: string;
+  deviceId: string | null;
   type: number;
   value: number;
   unit: string;
@@ -60,14 +61,17 @@ export interface HealthMeasurement {
 
 export interface Prescription {
   id: string;
+  doctorId: string;
   medicationName: string;
   dosage: string;
   instructions: string;
   issuedAt: string;
+  expiresAt: string | null;
 }
 
 export interface MedicalReport {
   id: string;
+  doctorId: string;
   title: string;
   content: string;
   issuedAt: string;
@@ -75,12 +79,16 @@ export interface MedicalReport {
 
 export interface AiAnalysis {
   id: string;
+  type: number;
   analysisResult: string;
+  riskScore: number | null;
   analyzedAt: string;
 }
 
 export interface NotificationItem {
   id: string;
+  doctorId: string | null;
+  type: number;
   title: string;
   message: string;
   isRead: boolean;

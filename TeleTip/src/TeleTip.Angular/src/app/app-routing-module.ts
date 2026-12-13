@@ -17,12 +17,18 @@ import { ProductsComponent } from './components/products/products.component';
 import { SubscriptionsComponent } from './components/subscriptions/subscriptions.component';
 import { WaitlistComponent } from './components/waitlist/waitlist.component';
 import { IoTDevicesComponent } from './components/iot-devices/iot-devices.component';
+import { ProfileComponent } from './components/profile/profile.component';
+import { EmergencyComponent } from './components/emergency/emergency.component';
+import { DicomComponent } from './components/dicom/dicom.component';
 
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
   { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
+  { path: 'profile', component: ProfileComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
+  { path: 'emergency', component: EmergencyComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor', 'Operator'] } },
+  { path: 'dicom', component: DicomComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'patients', component: ListComponent, canActivate: [authGuard], data: { title: 'Hastalarım', resource: 'patients', roles: ['Doctor'] } },
   { path: 'doctors', component: ListComponent, canActivate: [authGuard], data: { title: 'Doktorlar', resource: 'doctors', roles: ['Patient', 'Doctor'] } },
   { path: 'consultations/new', component: ConsultationCreateComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
