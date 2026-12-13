@@ -7,14 +7,17 @@ import { NotificationItem, NotificationPreferences } from '../../models/telecare
 import { AuthService } from '../../services/auth.service';
 import { TelecareService } from '../../services/telecare.service';
 import { TelecareMutationsService } from '../../services/telecare-mutations.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchPipe, SearchBoxComponent],
   template: `
     <a href="/dashboard">← Genel bakış</a>
     <h1>Bildirimler</h1>
+    <app-search-box [(query)]="query" [pageOnly]="true" [count]="(items | search:query:['title', 'message']).length" />
     <div class="toolbar">
       <button type="button" (click)="select(false)" [attr.aria-pressed]="!read">Okunmamış</button>
       <button type="button" (click)="select(true)" [attr.aria-pressed]="read">Okunmuş</button>
@@ -23,7 +26,7 @@ import { TelecareMutationsService } from '../../services/telecare-mutations.serv
     <p *ngIf="loading">Bildirimler yükleniyor…</p>
     <p *ngIf="failed" role="alert">Bildirimler yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p>
     <p *ngIf="!loading && !failed && items.length === 0">Bildirim bulunamadı.</p>
-    <ng-container *ngFor="let item of items; trackBy: trackById">
+    <ng-container *ngFor="let item of (items | search:query:['title', 'message']); trackBy: trackById">
       <article class="card list-item">
         <strong>{{ item.title }}</strong>
         <span>{{ item.message }}</span>
@@ -48,6 +51,7 @@ import { TelecareMutationsService } from '../../services/telecare-mutations.serv
 })
 export class NotificationsComponent implements OnInit {
   items: NotificationItem[] = [];
+  query = '';
   preferences: NotificationPreferences | null = null;
   read = false;
   page = 1;

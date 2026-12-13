@@ -27,6 +27,10 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 
 Roller ön yüz rotalarını sınırlar; kayıt bazında nihai yetki kontrolünü backend yapar. Sayfaların varlığı, bütün backend endpointlerinin veya harici entegrasyonların tamamlandığı anlamına gelmez.
 
+Üst menüden açık ve koyu tema arasında geçiş yapılabilir. Tercih tarayıcıda saklanır; saklama engelliyse seçim yalnızca mevcut sayfada geçerli olur.
+
+Kayıt listelerindeki arama, seçili metin alanlarında Türkçe büyük/küçük harf ayrımı yapmadan çalışır. İstemcide yüklenen listeler 10'ar kayıtla sayfalanır. Sunucudan zaten sayfalı gelen mesajlar, belirtiler, bildirimler ve görevlerde arama yalnızca görüntülenen sayfayı kapsar; diğer sonuçlar için sayfa değiştirilmelidir. Açılır seçimler sayfalanmaz.
+
 Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk aralığıyla listeye katılır, doktor saat teklif eder ve hasta teklifi kabul ederek görüşme oluşturabilir veya kaydını iptal edebilir.
 
 Görüşme ajandasında yaklaşan, UTC günündeki, onayı eksik, tarih aralığındaki ve geçmiş görüşmeler ile durum özeti görüntülenebilir. Tarih aralığı yerel saatle girilir ve en fazla 90 gündür; yaklaşan ve onaysız listeler en fazla 50 kayıt gösterir. Görüşme ayrıntılarında katılım onay zamanları görüntülenebilir. Atanmış doktor hazırlık kontrolü kaydedebilir ve geçmişini görebilir. Bu kontrol hukuki onam veya klinik değerlendirmenin kanıtı değildir; işaretli maddeler doktorun beyanıdır.

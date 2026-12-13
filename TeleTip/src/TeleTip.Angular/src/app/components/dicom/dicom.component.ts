@@ -8,10 +8,13 @@ import { AiAnalysis, Patient } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { DicomService, DicomStudy } from '../../services/dicom.service';
 import { TelecareService } from '../../services/telecare.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-dicom',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>DICOM kayıtları</h1>
@@ -32,9 +35,10 @@ import { TelecareService } from '../../services/telecare.service';
       <button type="submit" [disabled]="busy || !file || uploadForm.invalid || patientsFailed">Yükle</button>
     </form>
     @if (loading) { <p>Kayıtlar yükleniyor…</p> }
+    <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes']).length" />
     @if (failed) { <p role="alert">Kayıtlar yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
     @if (!loading && !failed && studies.length === 0) { <p>DICOM kaydı bulunamadı.</p> }
-    @for (study of studies; track study.id) {
+    @for (study of (studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes'] | paginate:searchPage); track study.id) {
       <article class="card list-item">
         <strong>{{ study.originalFileName }}</strong>
         <span>{{ study.modality || 'Modalite belirtilmemiş' }} · {{ study.status }}</span>
@@ -74,6 +78,8 @@ export class DicomComponent implements OnInit {
   @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
   patients: Patient[] = [];
   studies: DicomStudy[] = [];
+  query = '';
+  searchPage = 1;
   patientId = '';
   file: File | null = null;
   analysis: AiAnalysis | null = null;

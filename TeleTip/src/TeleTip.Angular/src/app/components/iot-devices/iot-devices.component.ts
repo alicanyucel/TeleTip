@@ -9,10 +9,13 @@ import { HealthMeasurement, Patient } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { IoTDevice, IoTDeviceDetails, IoTService } from '../../services/iot.service';
 import { TelecareService } from '../../services/telecare.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-iot-devices',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>IoT cihazları</h1>
@@ -38,7 +41,9 @@ import { TelecareService } from '../../services/telecare.service';
     </form>
     @if (loading) { <p>Cihazlar yükleniyor…</p> }
     @if (!loading && !failed && devices.length === 0) { <p>Cihaz bulunamadı.</p> }
-    @for (device of devices; track device.id) {
+    <app-search-box label="Cihazlarda ara" [(query)]="deviceQuery" [(page)]="devicePage" [paginate]="true"
+      [count]="(devices | search:deviceQuery:['name', 'serialNumber']).length" />
+    @for (device of (devices | search:deviceQuery:['name', 'serialNumber'] | paginate:devicePage); track device.id) {
       <article class="card list-item">
         <strong>{{ device.name }}</strong>
         <span>{{ device.serialNumber }} · {{ deviceTypes[device.type] ?? device.type }} · {{ device.isActive ? 'Aktif' : 'Pasif' }}</span>
@@ -68,7 +73,9 @@ import { TelecareService } from '../../services/telecare.service';
           </form>
         }
         @if (!measurementsFailed && measurements.length === 0) { <p>Ölçüm bulunamadı.</p> }
-        @for (item of measurements; track item.id) {
+        <app-search-box label="Ölçümlerde ara" [(query)]="measurementQuery" [pageOnly]="true"
+          [count]="(measurements | search:measurementQuery:['value', 'unit']).length" />
+        @for (item of (measurements | search:measurementQuery:['value', 'unit']); track item.id) {
           <article class="card list-item">
             <span>{{ measurementTypes[item.type] ?? item.type }}: {{ item.value }} {{ item.unit }}</span>
             <time>{{ item.measuredAt | date:'dd.MM.yyyy HH:mm' }}</time>
@@ -87,6 +94,9 @@ export class IoTDevicesComponent implements OnInit {
   readonly deviceTypes = ['Akıllı saat', 'Tansiyon ölçer', 'Şeker ölçer'];
   readonly measurementTypes = ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'];
   devices: IoTDevice[] = [];
+  deviceQuery = '';
+  devicePage = 1;
+  measurementQuery = '';
   patients: Patient[] = [];
   selected: IoTDevice | null = null;
   measurements: HealthMeasurement[] = [];

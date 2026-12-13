@@ -10,6 +10,9 @@ import { DocumentSignatureComponent } from '../document-signature/document-signa
 import { SignableDocument } from '../../services/telecare-mutations.service';
 import { ClinicalRecord, ClinicalRecordActionsComponent } from '../clinical-record-actions/clinical-record-actions.component';
 import { ConsultationAgendaComponent } from '../consultation-agenda/consultation-agenda.component';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 interface ListRow {
   id: string;
@@ -22,7 +25,7 @@ interface ListRow {
 @Component({
   selector: 'app-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent, ConsultationAgendaComponent],
+  imports: [CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent, ConsultationAgendaComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>{{ title }}</h1>
@@ -36,7 +39,8 @@ interface ListRow {
     @if (loading) { <p>Yükleniyor…</p> }
     @if (failed) { <p role="alert">Kayıtlar yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
     @if (!loading && !failed && rows.length === 0) { <p>Kayıt bulunamadı.</p> }
-    @for (row of rows; track row.id) {
+    <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(rows | search:query:['title', 'detail']).length" />
+    @for (row of (rows | search:query:['title', 'detail'] | paginate:searchPage); track row.id) {
       <article class="card list-item">
         <strong>{{ row.title }}</strong>
         <span>{{ row.detail }}</span>
@@ -63,6 +67,8 @@ export class ListComponent implements OnInit {
   loading = false;
   failed = false;
   revision = 0;
+  query = '';
+  searchPage = 1;
 
   constructor(public readonly route: ActivatedRoute, public readonly auth: AuthService, private readonly telecare: TelecareService, private readonly changeDetector: ChangeDetectorRef) {}
 

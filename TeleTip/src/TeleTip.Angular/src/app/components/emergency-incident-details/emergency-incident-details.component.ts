@@ -6,10 +6,13 @@ import { forkJoin } from 'rxjs';
 import Swal from 'sweetalert2';
 import { AuthService } from '../../services/auth.service';
 import { EmergencyEvent, EmergencyIncident, EmergencyLocationHistory, EmergencyPatientProfile, EmergencyService } from '../../services/emergency.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-emergency-incident-details',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <section class="card">
       <h3>Olay ayrıntıları: {{ incident.id }}</h3>
@@ -57,13 +60,17 @@ import { EmergencyEvent, EmergencyIncident, EmergencyLocationHistory, EmergencyP
       @if (historyFailed) { <p role="alert">Geçmiş yüklenemedi. Tekrar deneyin.</p> }
       @if (historyLoaded) {
         <h4>Konum geçmişi</h4>
+        <app-search-box label="Konum geçmişinde ara" [(query)]="locationQuery" [(page)]="locationPage" [paginate]="true"
+          [count]="(locations | search:locationQuery:['latitude', 'longitude', 'createdAt']).length" />
         @if (locations.length === 0) { <p>Konum kaydı yok.</p> }
-        @for (item of locations; track item.id) {
+        @for (item of (locations | search:locationQuery:['latitude', 'longitude', 'createdAt'] | paginate:locationPage); track item.id) {
           <p>{{ item.source === 0 ? 'Hasta' : 'Ambulans' }}: {{ item.latitude }}, {{ item.longitude }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }}</p>
         }
         <h4>İşlem geçmişi</h4>
+        <app-search-box label="İşlem geçmişinde ara" [(query)]="eventQuery" [(page)]="eventPage" [paginate]="true"
+          [count]="(events | search:eventQuery:['details', 'createdAt']).length" />
         @if (events.length === 0) { <p>İşlem kaydı yok.</p> }
-        @for (item of events; track item.id) {
+        @for (item of (events | search:eventQuery:['details', 'createdAt'] | paginate:eventPage); track item.id) {
           <p>{{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }} · {{ item.details || 'Olay türü: ' + item.type }}</p>
         }
       }
@@ -78,6 +85,10 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
   accuracy: number | null = null;
   locations: EmergencyLocationHistory[] = [];
   events: EmergencyEvent[] = [];
+  locationQuery = '';
+  locationPage = 1;
+  eventQuery = '';
+  eventPage = 1;
   profile: EmergencyPatientProfile | null = null;
   busy = false;
   loading = false;

@@ -11,10 +11,13 @@ import { ConsultationConnectionState, ConsultationRealtimeService } from '../../
 import { TelecareMutationsService } from '../../services/telecare-mutations.service';
 import { ConsultationWorkflowService, ConsultationWorkflowStatus } from '../../services/consultation-workflow.service';
 import { ConsultationReadinessComponent } from '../consultation-readiness/consultation-readiness.component';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-consultation-detail',
-  imports: [DatePipe, FormsModule, RouterLink, ConsultationReadinessComponent],
+  imports: [DatePipe, FormsModule, RouterLink, ConsultationReadinessComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
   providers: [ConsultationRealtimeService],
   template: `
     <a routerLink="/consultations">← Görüşmeler</a>
@@ -57,6 +60,8 @@ import { ConsultationReadinessComponent } from '../consultation-readiness/consul
       }
       <section>
         <h2>Hasta gündemi</h2>
+        <app-search-box label="Gündemde ara" [(query)]="agendaQuery" [(page)]="agendaPage" [paginate]="true"
+          [count]="(agenda | search:agendaQuery:['text', 'clinicianNote']).length" />
         @if (agendaFailed) { <p role="alert">Gündem yüklenemedi. <button type="button" (click)="loadAgenda()">Tekrar dene</button></p> }
         @if (auth.session()?.role === 'Patient' && (c.status === 0 || c.status === 1)) {
           <form class="form-card" #agendaForm="ngForm" (ngSubmit)="agendaForm.valid && saveAgenda()">
@@ -74,7 +79,7 @@ import { ConsultationReadinessComponent } from '../consultation-readiness/consul
           </form>
         }
         @if (!agendaFailed && agenda.length === 0) { <p>Henüz gündem maddesi yok.</p> }
-        @for (item of agenda; track item.id) {
+        @for (item of (agenda | search:agendaQuery:['text', 'clinicianNote'] | paginate:agendaPage); track item.id) {
           <article class="card list-item">
             <strong>{{ item.text }}</strong>
             <span>{{ categoryLabels[item.category] }} · {{ item.priority === 'Important' ? 'Önemli' : 'Normal' }} · {{ agendaStatusLabels[item.status] }}</span>
@@ -96,6 +101,8 @@ import { ConsultationReadinessComponent } from '../consultation-readiness/consul
       </section>
       <section>
         <h2>Mesajlar</h2>
+        <app-search-box label="Mesajlarda ara" [(query)]="messageQuery" [pageOnly]="true"
+          [count]="(messages | search:messageQuery:['message']).length" />
         @if (connectionState === 'connecting') { <p>Canlı bağlantı kuruluyor…</p> }
         @if (connectionState === 'connected') { <p>Canlı mesajlaşma bağlı.</p> }
         @if (connectionState === 'disconnected') {
@@ -104,7 +111,7 @@ import { ConsultationReadinessComponent } from '../consultation-readiness/consul
         }
         <button type="button" (click)="loadMessages()">Mesajları yenile</button>
         @if (messagesFailed) { <p role="alert">Mesajlar yüklenemedi.</p> }
-        @for (item of messages; track item.id) {
+        @for (item of (messages | search:messageQuery:['message']); track item.id) {
           <article class="card list-item">
             <strong>{{ item.senderId === auth.session()?.userId ? 'Siz' : 'Diğer katılımcı' }}</strong>
             <span>{{ item.message }}</span><time>{{ item.sentAt | date:'dd.MM.yyyy HH:mm' }}</time>
@@ -136,6 +143,9 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
   readonly agendaStatusLabels = { Open: 'Açık', Discussed: 'Görüşüldü', FollowUpNeeded: 'Takip gerekli' };
   consultation: Consultation | null = null;
   agenda: AgendaItem[] = [];
+  agendaQuery = '';
+  agendaPage = 1;
+  messageQuery = '';
   agendaRequest: AgendaRequest = { text: '', category: 'Question', priority: 'Standard' };
   editingId: string | null = null;
   messages: ChatMessage[] = [];

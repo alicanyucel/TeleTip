@@ -7,10 +7,13 @@ import { Observable } from 'rxjs';
 import { Doctor, WaitlistEntry } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { TelecareService } from '../../services/telecare.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-waitlist',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Görüşme bekleme listesi</h1>
@@ -36,9 +39,10 @@ import { TelecareService } from '../../services/telecare.service';
       </section>
     }
     @if (loading) { <p>Liste yükleniyor…</p> }
+    <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(entries | search:query:['patientId', 'doctorId']).length" />
     @if (failed) { <p role="alert">Liste yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
     @if (!loading && !failed && entries.length === 0) { <p>Bekleme listesinde kayıt bulunmuyor.</p> }
-    @for (entry of entries; track entry.id) {
+    @for (entry of (entries | search:query:['patientId', 'doctorId'] | paginate:searchPage); track entry.id) {
       <article class="card">
         <p>{{ auth.session()?.role === 'Patient' ? 'Doktor' : 'Hasta' }}: {{ auth.session()?.role === 'Patient' ? entry.doctorId : entry.patientId }}</p>
         <p>Uygunluk: {{ entry.availableFromUtc | date:'dd.MM.yyyy HH:mm' }} – {{ entry.availableUntilUtc | date:'dd.MM.yyyy HH:mm' }}</p>
@@ -65,6 +69,8 @@ import { TelecareService } from '../../services/telecare.service';
 })
 export class WaitlistComponent implements OnInit {
   entries: WaitlistEntry[] = [];
+  query = '';
+  searchPage = 1;
   doctors: Doctor[] = [];
   doctorId = '';
   availableFrom = '';

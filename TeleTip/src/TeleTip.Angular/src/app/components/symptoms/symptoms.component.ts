@@ -7,11 +7,13 @@ import Swal from 'sweetalert2';
 import { Symptom, SymptomRequest } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { TelecareService } from '../../services/telecare.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-symptoms',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchPipe, SearchBoxComponent],
   template: `
     <a href="/dashboard">← Genel bakış</a>
     <h1>Belirtilerim</h1>
@@ -30,10 +32,11 @@ import { TelecareService } from '../../services/telecare.service';
       </form>
     </section>
     <h2>Son 30 gün</h2>
+    <app-search-box [(query)]="query" [pageOnly]="true" [count]="(items | search:query:['symptom', 'notes']).length" />
     <p *ngIf="loading">Belirtiler yükleniyor…</p>
     <p *ngIf="failed" role="alert">Belirtiler yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p>
     <p *ngIf="!loading && !failed && items.length === 0">Kayıt bulunamadı.</p>
-    <article class="card list-item" *ngFor="let item of items">
+    <article class="card list-item" *ngFor="let item of (items | search:query:['symptom', 'notes'])">
       <strong>{{ item.symptom }}</strong>
       <span>Şiddet: {{ item.severity }}/10</span>
       <span *ngIf="item.notes">{{ item.notes }}</span>
@@ -52,6 +55,7 @@ import { TelecareService } from '../../services/telecare.service';
 })
 export class SymptomsComponent implements OnInit {
   items: Symptom[] = [];
+  query = '';
   symptom = '';
   severity = 1;
   notes = '';

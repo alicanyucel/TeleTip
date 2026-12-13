@@ -9,19 +9,24 @@ import { Patient } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { CareConference, CareConferenceDetails, CareConferenceService } from '../../services/care-conference.service';
 import { TelecareService } from '../../services/telecare.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-care-conferences',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Bakım toplantıları</h1>
     <p>Bu ekran toplantı kayıtlarını yönetir; görüntülü görüşme veya bildirim teslimini garanti etmez.</p>
+    <app-search-box label="Toplantılarda ara" [(query)]="conferenceQuery" [(page)]="conferencePage" [paginate]="true"
+      [count]="(conferences | search:conferenceQuery:['title', 'id']).length" />
     <button type="button" [disabled]="loading || detailLoading || busy" (click)="loadList()">Listeyi yenile</button>
     @if (loading) { <p>Toplantılar yükleniyor…</p> }
     @if (listFailed) { <p role="alert">Toplantılar yüklenemedi.</p> }
     @if (!loading && !listFailed && conferences.length === 0) { <p>Erişilebilir toplantı bulunamadı.</p> }
-    @for (item of conferences; track item.id) {
+    @for (item of (conferences | search:conferenceQuery:['title', 'id'] | paginate:conferencePage); track item.id) {
       <article class="card list-item">
         <strong>{{ item.title }}</strong>
         <span>{{ item.scheduledAt | date:'dd.MM.yyyy HH:mm' }} · {{ conferenceStatus(item.status) }}</span>
@@ -77,18 +82,24 @@ import { TelecareService } from '../../services/telecare.service';
         <button type="button" [disabled]="busy || detailLoading" (click)="open(data.conference.id)">Ayrıntıları yenile</button>
         @if (detailUncertain) { <p role="alert">İşlem sonucu doğrulanamadı. Tekrar denemeden önce ayrıntıları yenileyip kontrol edin.</p> }
         <h3>Katılımcılar</h3>
+        <app-search-box label="Katılımcılarda ara" [(query)]="participantQuery" [(page)]="participantPage" [paginate]="true"
+          [count]="(data.participants | search:participantQuery:['doctorId']).length" />
         @if (data.participants.length === 0) { <p>Ek katılımcı yok.</p> }
-        @for (participant of data.participants; track participant.id) {
+        @for (participant of (data.participants | search:participantQuery:['doctorId'] | paginate:participantPage); track participant.id) {
           <p>Doktor: {{ participant.doctorId }} · {{ participantStatus(participant.status) }}</p>
         }
         <h3>Notlar</h3>
-        @for (item of data.notes; track item.id) { <p>{{ item.content }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</p> }
+        <app-search-box label="Notlarda ara" [(query)]="noteQuery" [(page)]="notePage" [paginate]="true"
+          [count]="(data.notes | search:noteQuery:['content']).length" />
+        @for (item of (data.notes | search:noteQuery:['content'] | paginate:notePage); track item.id) { <p>{{ item.content }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</p> }
         <form #noteForm="ngForm" (ngSubmit)="noteForm.valid && addNote()">
           <label>Not<textarea name="note" [(ngModel)]="note" maxlength="4000" required></textarea></label>
           <button type="submit" [disabled]="busy || detailUncertain || noteForm.invalid">Not ekle</button>
         </form>
         <h3>Kararlar</h3>
-        @for (item of data.decisions; track item.id) { <p>{{ item.decision }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</p> }
+        <app-search-box label="Kararlarda ara" [(query)]="decisionQuery" [(page)]="decisionPage" [paginate]="true"
+          [count]="(data.decisions | search:decisionQuery:['decision']).length" />
+        @for (item of (data.decisions | search:decisionQuery:['decision'] | paginate:decisionPage); track item.id) { <p>{{ item.decision }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</p> }
         @if (auth.session()?.role === 'Doctor') {
           <form #decisionForm="ngForm" (ngSubmit)="decisionForm.valid && addDecision()">
             <label>Karar<textarea name="decision" [(ngModel)]="decision" maxlength="4000" required></textarea></label>
@@ -96,7 +107,9 @@ import { TelecareService } from '../../services/telecare.service';
           </form>
         }
         <h3>Takip görevleri</h3>
-        @for (item of data.actionItems; track item.id) {
+        <app-search-box label="Görevlerde ara" [(query)]="taskQuery" [(page)]="taskPage" [paginate]="true"
+          [count]="(data.actionItems | search:taskQuery:['description', 'assignedDoctorId']).length" />
+        @for (item of (data.actionItems | search:taskQuery:['description', 'assignedDoctorId'] | paginate:taskPage); track item.id) {
           <p>{{ item.description }} · Doktor: {{ item.assignedDoctorId }} · {{ taskStatus(item.status) }}
             @if (item.dueAt) { · Son tarih: {{ item.dueAt | date:'dd.MM.yyyy HH:mm' }} }
           </p>
@@ -130,6 +143,16 @@ import { TelecareService } from '../../services/telecare.service';
 })
 export class CareConferencesComponent implements OnInit {
   conferences: CareConference[] = [];
+  conferenceQuery = '';
+  conferencePage = 1;
+  participantQuery = '';
+  participantPage = 1;
+  noteQuery = '';
+  notePage = 1;
+  decisionQuery = '';
+  decisionPage = 1;
+  taskQuery = '';
+  taskPage = 1;
   patients: Patient[] = [];
   details: CareConferenceDetails | null = null;
   loading = false;
@@ -197,6 +220,8 @@ export class CareConferencesComponent implements OnInit {
     if (this.busy || this.loading || this.detailLoading) return;
     if (this.openId !== id) {
       this.doctorId = ''; this.note = ''; this.decision = ''; this.assignedDoctorId = ''; this.task = ''; this.dueAt = '';
+      this.participantQuery = ''; this.noteQuery = ''; this.decisionQuery = ''; this.taskQuery = '';
+      this.participantPage = 1; this.notePage = 1; this.decisionPage = 1; this.taskPage = 1;
       this.openId = id;
     }
     this.details = null; this.detailLoading = true; this.detailFailed = false;

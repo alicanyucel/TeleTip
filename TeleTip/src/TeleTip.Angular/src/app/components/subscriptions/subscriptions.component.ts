@@ -5,10 +5,13 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
 import { CurrentSubscription, SubscriptionPlan, SubscriptionService } from '../../services/subscription.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-subscriptions',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Abonelik</h1>
@@ -34,11 +37,12 @@ import { CurrentSubscription, SubscriptionPlan, SubscriptionService } from '../.
       }
     </section>
     <h2>Planlar</h2>
+    <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(plans | search:query:['name', 'description']).length" />
     @if (loadingPlans) { <p>Planlar yükleniyor…</p> }
     @if (plansFailed) { <p role="alert">Planlar yüklenemedi. <button type="button" (click)="loadPlans()">Tekrar dene</button></p> }
     @if (!loadingPlans && !plansFailed && plans.length === 0) { <p>Şu anda aktif plan bulunmuyor.</p> }
     <div class="stats">
-      @for (plan of plans; track plan.id) {
+      @for (plan of (plans | search:query:['name', 'description'] | paginate:searchPage); track plan.id) {
         <article class="card">
           <strong>{{ plan.name }}</strong>
           <span>{{ plan.description }}</span>
@@ -68,6 +72,8 @@ import { CurrentSubscription, SubscriptionPlan, SubscriptionService } from '../.
 })
 export class SubscriptionsComponent implements OnInit {
   plans: SubscriptionPlan[] = [];
+  query = '';
+  searchPage = 1;
   current: CurrentSubscription | null = null;
   selectedPlan: SubscriptionPlan | null = null;
   identityNumber = '';

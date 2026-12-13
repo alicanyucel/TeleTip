@@ -6,10 +6,13 @@ import { ToastrService } from 'ngx-toastr';
 import { Observable } from 'rxjs';
 import Swal from 'sweetalert2';
 import { Product, ProductInput, ProductsService } from '../../services/products.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-products',
-  imports: [DecimalPipe, FormsModule, RouterLink],
+  imports: [DecimalPipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Ürünler</h1>
@@ -28,10 +31,11 @@ import { Product, ProductInput, ProductsService } from '../../services/products.
       </form>
     </section>
     <h2>Ürün listesi</h2>
+    <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(products | search:query:['name', 'description']).length" />
     @if (loading) { <p>Ürünler yükleniyor…</p> }
     @if (failed) { <p role="alert">Ürünler yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
     @if (!loading && !failed && products.length === 0) { <p>Ürün bulunamadı.</p> }
-    @for (product of products; track product.id) {
+    @for (product of (products | search:query:['name', 'description'] | paginate:searchPage); track product.id) {
       <article class="card list-item">
         <strong>{{ product.name }}</strong>
         @if (product.description) { <span>{{ product.description }}</span> }
@@ -46,6 +50,8 @@ import { Product, ProductInput, ProductsService } from '../../services/products.
 })
 export class ProductsComponent implements OnInit {
   products: Product[] = [];
+  query = '';
+  searchPage = 1;
   name = '';
   description = '';
   price: number | null = null;

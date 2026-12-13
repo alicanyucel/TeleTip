@@ -3,6 +3,9 @@ import { ChangeDetectorRef, Component, Input, OnChanges, SimpleChanges } from '@
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { ConsultationWorkflowService, ReadinessChecklist, ReadinessRequest } from '../../services/consultation-workflow.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 const EMPTY_CHECKLIST: ReadinessRequest = {
   patientIdentityConfirmed: false,
@@ -15,7 +18,7 @@ const EMPTY_CHECKLIST: ReadinessRequest = {
 
 @Component({
   selector: 'app-consultation-readiness',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <section>
       <h2>Görüşme hazırlık kontrolü</h2>
@@ -36,7 +39,11 @@ const EMPTY_CHECKLIST: ReadinessRequest = {
       @if (loading) { <p>Geçmiş yükleniyor…</p> }
       @if (failed) { <p role="alert">Kontrol geçmişi yüklenemedi.</p> }
       @if (loaded && history.length === 0) { <p>Kontrol kaydı yok.</p> }
-      @for (item of history; track item.id) {
+      @if (loaded) {
+        <app-search-box label="Kontrol geçmişinde ara" [(query)]="query" [(page)]="searchPage" [paginate]="true"
+          [count]="(history | search:query:['reviewedAtUtc']).length" />
+      }
+      @for (item of (history | search:query:['reviewedAtUtc'] | paginate:searchPage); track item.id) {
         <article class="card">
           <p>{{ item.reviewedAtUtc | date:'dd.MM.yyyy HH:mm' }} · Sürüm {{ item.checklistVersion }}</p>
           <p>Kimlik: {{ answer(item.patientIdentityConfirmed) }} · Konum: {{ answer(item.patientLocationConfirmed) }}</p>
@@ -52,6 +59,8 @@ export class ConsultationReadinessComponent implements OnChanges {
   @Input({ required: true }) status = 0;
   checklist: ReadinessRequest = { ...EMPTY_CHECKLIST };
   history: ReadinessChecklist[] = [];
+  query = '';
+  searchPage = 1;
   loading = false;
   saving = false;
   loaded = false;

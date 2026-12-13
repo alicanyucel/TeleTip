@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import Swal from 'sweetalert2';
 import { AuthService } from './services/auth.service';
+import { ThemeService } from './services/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -17,13 +18,17 @@ import { AuthService } from './services/auth.service';
     '<a routerLink="/login">Giriş</a>' +
     '<a routerLink="/register">Kayıt ol</a>' +
     '}' +
+    '<button type="button" class="theme-toggle" aria-label="Koyu tema" [attr.aria-pressed]="theme.theme() === \'dark\'" (click)="theme.toggle()">' +
+    '<i class="fa-solid" [class.fa-moon]="theme.theme() === \'light\'" [class.fa-sun]="theme.theme() === \'dark\'" aria-hidden="true"></i> ' +
+    'Koyu tema <span aria-hidden="true">{{ theme.theme() === "dark" ? "açık" : "kapalı" }}</span></button>' +
     '</nav>' +
     '</header>' +
+    '@if (theme.persistenceUnavailable()) { <p class="theme-warning" role="status">Tema tercihi bu tarayıcıda kaydedilemiyor; sayfa yenilenince sıfırlanabilir.</p> }' +
     '<main class="container"><router-outlet /></main>' +
     '<app-footer />',
 })
 export class App {
-  constructor(public readonly auth: AuthService) {}
+  constructor(public readonly auth: AuthService, public readonly theme: ThemeService) {}
 
   async logout(): Promise<void> {
     const result = await Swal.fire({

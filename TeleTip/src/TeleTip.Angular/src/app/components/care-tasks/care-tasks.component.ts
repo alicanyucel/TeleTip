@@ -6,19 +6,22 @@ import Swal from 'sweetalert2';
 import { CareActionItem } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { TelecareService } from '../../services/telecare.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-care-tasks',
   standalone: true,
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, SearchPipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Takip görevleri</h1>
     <p>Bakım toplantılarından oluşturulan takip görevleri.</p>
+    <app-search-box [(query)]="query" [pageOnly]="true" [count]="(items | search:query:['description']).length" />
     @if (loading) { <p>Görevler yükleniyor…</p> }
     @if (failed) { <p role="alert">Görevler yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
     @if (!loading && !failed && items.length === 0) { <p>Görev bulunamadı.</p> }
-    @for (item of items; track item.id) {
+    @for (item of (items | search:query:['description']); track item.id) {
       <article class="card list-item">
         <strong>{{ item.description }}</strong>
         <span>{{ statuses[item.status] ?? item.status }}</span>
@@ -48,6 +51,7 @@ import { TelecareService } from '../../services/telecare.service';
 export class CareTasksComponent implements OnInit {
   readonly statuses = ['Açık', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'];
   items: CareActionItem[] = [];
+  query = '';
   page = 1;
   pageSize = 50;
   total = 0;

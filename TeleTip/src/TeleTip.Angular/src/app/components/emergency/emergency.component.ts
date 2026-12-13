@@ -9,10 +9,13 @@ import { EmergencyIncident, EmergencyService } from '../../services/emergency.se
 import { EmergencyIncidentDetailsComponent } from '../emergency-incident-details/emergency-incident-details.component';
 import { EmergencyProfileComponent } from '../emergency-profile/emergency-profile.component';
 import { EmergencyFleetComponent } from '../emergency-fleet/emergency-fleet.component';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-emergency',
-  imports: [DatePipe, FormsModule, RouterLink, EmergencyIncidentDetailsComponent, EmergencyProfileComponent, EmergencyFleetComponent],
+  imports: [DatePipe, FormsModule, RouterLink, EmergencyIncidentDetailsComponent, EmergencyProfileComponent, EmergencyFleetComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Acil durum</h1>
@@ -52,8 +55,11 @@ import { EmergencyFleetComponent } from '../emergency-fleet/emergency-fleet.comp
       @if (loading) { <p>Kayıtlar yükleniyor…</p> }
       @if (failed) { <p role="alert">Kayıtlar yüklenemedi. Listelerin güncel olduğunu varsaymayın.</p> }
       <h2>Bekleyen kayıtlar</h2>
+      <p>Bu listeler sayfalıdır; filtreler diğer kayıtları gizleyebilir. Tüm sayfaları ve filtreleri kontrol edin.</p>
+      <app-search-box label="Bekleyen kayıtlarda ara" [(query)]="openQuery" [(page)]="openPage" [paginate]="true"
+        [count]="(open | search:openQuery:['id', 'addressHint']).length" />
       @if (!loading && !failed && open.length === 0) { <p>Bekleyen kayıt bulunamadı.</p> }
-      @for (item of open; track item.id) {
+      @for (item of (open | search:openQuery:['id', 'addressHint'] | paginate:openPage); track item.id) {
         <article class="card">
           <p>Numara: {{ item.id }} · {{ status(item.status) }}</p>
           <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.addressHint || 'Adres tarifi yok' }}</p>
@@ -65,8 +71,10 @@ import { EmergencyFleetComponent } from '../emergency-fleet/emergency-fleet.comp
         <app-emergency-incident-details [incident]="item" (changed)="loadQueues()" />
       }
       <h2>Üstlendiğim kayıtlar</h2>
+      <app-search-box label="Üstlenilen kayıtlarda ara" [(query)]="mineQuery" [(page)]="minePage" [paginate]="true"
+        [count]="(mine | search:mineQuery:['id', 'addressHint']).length" />
       @if (!loading && !failed && mine.length === 0) { <p>Üstlenilmiş kayıt bulunamadı.</p> }
-      @for (item of mine; track item.id) {
+      @for (item of (mine | search:mineQuery:['id', 'addressHint'] | paginate:minePage); track item.id) {
         <article class="card">
           <p>Numara: {{ item.id }} · {{ status(item.status) }}</p>
           <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.addressHint || 'Adres tarifi yok' }}</p>
@@ -89,6 +97,10 @@ export class EmergencyComponent implements OnInit {
   selected: EmergencyIncident | null = null;
   open: EmergencyIncident[] = [];
   mine: EmergencyIncident[] = [];
+  openQuery = '';
+  openPage = 1;
+  mineQuery = '';
+  minePage = 1;
   loading = false;
   failed = false;
   busy = false;

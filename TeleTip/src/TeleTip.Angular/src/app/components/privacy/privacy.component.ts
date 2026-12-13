@@ -3,11 +3,14 @@ import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
 import { PrivacyRequest, PrivacyRequestType, PrivacyService } from '../../services/privacy.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-privacy',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a href="/dashboard">← Genel bakış</a>
     <h1>Kişisel verilerim</h1>
@@ -37,6 +40,7 @@ import { PrivacyRequest, PrivacyRequestType, PrivacyService } from '../../servic
       </form>
     </section>
     <h2>Başvurularım</h2>
+    <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(items | search:query:['details', 'status']).length" />
     @if (loading) {
       <p>Başvurular yükleniyor…</p>
     }
@@ -46,7 +50,7 @@ import { PrivacyRequest, PrivacyRequestType, PrivacyService } from '../../servic
     @if (!loading && !failed && items.length === 0) {
       <p>Henüz başvurunuz yok.</p>
     }
-    @for (item of items; track item.id) {
+    @for (item of (items | search:query:['details', 'status'] | paginate:searchPage); track item.id) {
       <article class="card list-item">
         <strong>{{ typeLabel(item.type) }}</strong>
         <span>{{ item.details }}</span>
@@ -58,6 +62,8 @@ import { PrivacyRequest, PrivacyRequestType, PrivacyService } from '../../servic
 })
 export class PrivacyComponent implements OnInit {
   items: PrivacyRequest[] = [];
+  query = '';
+  searchPage = 1;
   type: PrivacyRequestType = 'Access';
   details = '';
   loading = false;

@@ -5,13 +5,16 @@ import { FormsModule } from '@angular/forms';
 import { map, Observable } from 'rxjs';
 import { Consultation } from '../../models/telecare.model';
 import { ConsultationAgendaSummary, ConsultationWorkflowService } from '../../services/consultation-workflow.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 type AgendaFilter = 'upcoming' | 'today' | 'unconfirmed' | 'history' | 'calendar';
 type AgendaResult = { items: Consultation[]; page: number; pageSize: number; totalCount: number };
 
 @Component({
   selector: 'app-consultation-agenda',
-  imports: [DatePipe, RouterLink, FormsModule],
+  imports: [DatePipe, RouterLink, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <section>
       <h2>Görüşme ajandası</h2>
@@ -41,7 +44,11 @@ type AgendaResult = { items: Consultation[]; page: number; pageSize: number; tot
       @if (loading) { <p>Ajanda yükleniyor…</p> }
       @if (failed) { <p role="alert">Ajanda yüklenemedi. Yeniden deneyin.</p> }
       @if (loaded && items.length === 0) { <p>Bu filtrede görüşme bulunamadı.</p> }
-      @for (item of items; track item.id) {
+      @if (loaded) {
+        <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="filter !== 'history'" [pageOnly]="filter === 'history'"
+          [count]="(items | search:query:['id', 'scheduledAt']).length" />
+      }
+      @for (item of (items | search:query:['id', 'scheduledAt'] | paginate:searchPage:filter !== 'history'); track item.id) {
         <article class="card list-item">
           <span>{{ item.scheduledAt | date:'dd.MM.yyyy HH:mm' }} · {{ statusLabel(item.status) }}</span>
           <a [routerLink]="['/consultations', item.id]">Görüşme ayrıntıları</a>
@@ -59,6 +66,8 @@ type AgendaResult = { items: Consultation[]; page: number; pageSize: number; tot
 })
 export class ConsultationAgendaComponent {
   items: Consultation[] = [];
+  query = '';
+  searchPage = 1;
   filter: AgendaFilter = 'upcoming';
   page = 1;
   pageSize = 25;

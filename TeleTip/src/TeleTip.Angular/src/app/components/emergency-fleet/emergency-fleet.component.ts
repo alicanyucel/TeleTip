@@ -6,19 +6,24 @@ import { Observable } from 'rxjs';
 import Swal from 'sweetalert2';
 import { AuthService } from '../../services/auth.service';
 import { EmergencyAmbulance, EmergencyService } from '../../services/emergency.service';
+import { SearchPipe } from '../../pipe/search.pipe';
+import { PaginatePipe } from '../../pipe/paginate.pipe';
+import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-emergency-fleet',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <section>
       <h2>Ambulans filosu</h2>
       <p>Bu liste elle yenilenir ve yalnızca çevrimdışı olmayan araçları gösterir. Konum ve durum güncel olmayabilir.</p>
+      <app-search-box label="Filoda ara" [(query)]="query" [(page)]="searchPage" [paginate]="true"
+        [count]="(items | search:query:['name', 'plateNumber']).length" />
       <button type="button" [disabled]="loading || busy" (click)="load()">Filoyu yenile</button>
       @if (loading) { <p>Filo yükleniyor…</p> }
       @if (failed) { <p role="alert">Filo yüklenemedi; önceki bilgileri güncel varsaymayın.</p> }
       @if (!loading && !failed && items.length === 0) { <p>Çevrimiçi araç bulunamadı.</p> }
-      @for (item of items; track item.id) {
+      @for (item of (items | search:query:['name', 'plateNumber'] | paginate:searchPage); track item.id) {
         <article class="card">
           <strong>{{ item.name }} · {{ item.plateNumber }}</strong>
           <p>Durum: {{ labels[item.status] ?? item.status }}</p>
@@ -69,6 +74,8 @@ import { EmergencyAmbulance, EmergencyService } from '../../services/emergency.s
 export class EmergencyFleetComponent implements OnInit {
   readonly labels = ['Müsait', 'Görevlendirildi', 'Olay yerinde', 'Dönüyor', 'Çevrimdışı'];
   items: EmergencyAmbulance[] = [];
+  query = '';
+  searchPage = 1;
   selected: EmergencyAmbulance | null = null;
   name = '';
   plateNumber = '';
