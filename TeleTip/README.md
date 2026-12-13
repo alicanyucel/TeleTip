@@ -33,7 +33,9 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 
 ## Teknolojiler
 
-- .NET 10
+- .NET 10  (Backend)
+- Angular 22 (Önyüz)
+- Capasitor (Mobll Proje)
 - ASP.NET Core Web API
 - Entity Framework Core 10
 - SQL Server
