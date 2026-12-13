@@ -1,0 +1,213 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
+import Swal from 'sweetalert2';
+import { AgendaItem, AgendaRequest, ChatMessage, Consultation } from '../../models/telecare.model';
+import { AuthService } from '../../services/auth.service';
+import { TelecareService } from '../../services/telecare.service';
+
+@Component({
+  selector: 'app-consultation-detail',
+  imports: [DatePipe, FormsModule, RouterLink],
+  template: `
+    <a routerLink="/consultations">← Görüşmeler</a>
+    <h1>Görüşme ayrıntıları</h1>
+    @if (failed) { <p role="alert">Görüşme yüklenemedi. <button type="button" (click)="loadConsultation()">Tekrar dene</button></p> }
+    @if (consultation; as c) {
+      <section class="card">
+        <p><strong>Tarih:</strong> {{ c.scheduledAt | date:'dd.MM.yyyy HH:mm' }}</p>
+        <p><strong>Durum:</strong> {{ statusLabels[c.status] ?? c.status }}</p>
+        <div class="toolbar">
+          @if (c.status === 0) {
+            <button type="button" [disabled]="busy" (click)="confirmAttendance()">Katılımı onayla</button>
+            @if (auth.session()?.role === 'Doctor') { <button type="button" [disabled]="busy" (click)="start()">Görüşmeyi başlat</button> }
+          }
+          @if (c.status === 1 && auth.session()?.role === 'Doctor') {
+            <button type="button" [disabled]="busy" (click)="complete()">Görüşmeyi tamamla</button>
+          }
+          @if (c.status === 0 || c.status === 1) {
+            <button type="button" [disabled]="busy" (click)="cancel()">Görüşmeyi iptal et</button>
+          }
+        </div>
+      </section>
+      <section>
+        <h2>Hasta gündemi</h2>
+        @if (agendaFailed) { <p role="alert">Gündem yüklenemedi. <button type="button" (click)="loadAgenda()">Tekrar dene</button></p> }
+        @if (auth.session()?.role === 'Patient' && (c.status === 0 || c.status === 1)) {
+          <form class="form-card" #agendaForm="ngForm" (ngSubmit)="agendaForm.valid && saveAgenda()">
+            <label>Gündem maddesi<textarea name="text" [(ngModel)]="agendaRequest.text" maxlength="500" required></textarea></label>
+            <label>Kategori<select name="category" [(ngModel)]="agendaRequest.category">
+              <option value="Question">Soru</option><option value="Symptom">Belirti</option><option value="Goal">Hedef</option>
+            </select></label>
+            <label>Öncelik<select name="priority" [(ngModel)]="agendaRequest.priority">
+              <option value="Standard">Normal</option><option value="Important">Önemli</option>
+            </select></label>
+            <div class="toolbar">
+              <button class="primary" type="submit" [disabled]="busy || agendaForm.invalid">{{ editingId ? 'Güncelle' : 'Ekle' }}</button>
+              @if (editingId) { <button type="button" (click)="resetAgenda()">Vazgeç</button> }
+            </div>
+          </form>
+        }
+        @if (!agendaFailed && agenda.length === 0) { <p>Henüz gündem maddesi yok.</p> }
+        @for (item of agenda; track item.id) {
+          <article class="card list-item">
+            <strong>{{ item.text }}</strong>
+            <span>{{ categoryLabels[item.category] }} · {{ item.priority === 'Important' ? 'Önemli' : 'Normal' }} · {{ agendaStatusLabels[item.status] }}</span>
+            @if (item.clinicianNote) { <span>Doktor notu: {{ item.clinicianNote }}</span> }
+            @if (item.status === 'Open') {
+              <div class="toolbar">
+                @if (auth.session()?.role === 'Patient' && (c.status === 0 || c.status === 1)) {
+                  <button type="button" (click)="editAgenda(item)" [disabled]="busy">Düzenle</button>
+                  <button type="button" (click)="deleteAgenda(item)" [disabled]="busy">Sil</button>
+                }
+                @if (auth.session()?.role === 'Doctor') {
+                  <button type="button" (click)="review(item, 'Discussed')" [disabled]="busy">Görüşüldü</button>
+                  <button type="button" (click)="review(item, 'FollowUpNeeded')" [disabled]="busy">Takip gerekli</button>
+                }
+              </div>
+            }
+          </article>
+        }
+      </section>
+      <section>
+        <h2>Mesajlar</h2>
+        <p class="muted">Mesajları güncellemek için yenile düğmesini kullanın.</p>
+        <button type="button" (click)="loadMessages()">Mesajları yenile</button>
+        @if (messagesFailed) { <p role="alert">Mesajlar yüklenemedi.</p> }
+        @for (item of messages; track item.id) {
+          <article class="card list-item">
+            <strong>{{ item.senderId === auth.session()?.userId ? 'Siz' : 'Diğer katılımcı' }}</strong>
+            <span>{{ item.message }}</span><time>{{ item.sentAt | date:'dd.MM.yyyy HH:mm' }}</time>
+          </article>
+        }
+        <div class="toolbar">
+          <button type="button" (click)="messagePage = messagePage - 1; loadMessages()" [disabled]="messagePage <= 1">Önceki</button>
+          <span>Sayfa {{ messagePage }} · {{ messageTotal }} mesaj</span>
+          <button type="button" (click)="messagePage = messagePage + 1; loadMessages()" [disabled]="messagePage * messagePageSize >= messageTotal">Sonraki</button>
+        </div>
+        <form class="form-card" #messageForm="ngForm" (ngSubmit)="messageForm.valid && send()">
+          <label>Mesaj<textarea name="message" [(ngModel)]="message" required rows="3"></textarea></label>
+          <button class="primary" type="submit" [disabled]="busy || messageForm.invalid">Gönder</button>
+        </form>
+      </section>
+    }
+  `
+})
+export class ConsultationDetailComponent implements OnInit {
+  readonly id: string;
+  readonly statusLabels = ['Planlandı', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'];
+  readonly categoryLabels = { Question: 'Soru', Symptom: 'Belirti', Goal: 'Hedef' };
+  readonly agendaStatusLabels = { Open: 'Açık', Discussed: 'Görüşüldü', FollowUpNeeded: 'Takip gerekli' };
+  consultation: Consultation | null = null;
+  agenda: AgendaItem[] = [];
+  agendaRequest: AgendaRequest = { text: '', category: 'Question', priority: 'Standard' };
+  editingId: string | null = null;
+  messages: ChatMessage[] = [];
+  message = '';
+  messagePage = 1;
+  messagePageSize = 50;
+  messageTotal = 0;
+  busy = false;
+  failed = false;
+  agendaFailed = false;
+  messagesFailed = false;
+
+  constructor(
+    route: ActivatedRoute,
+    public readonly auth: AuthService,
+    private readonly api: TelecareService,
+    private readonly toastr: ToastrService,
+    private readonly changeDetector: ChangeDetectorRef,
+  ) { this.id = route.snapshot.paramMap.get('id') ?? ''; }
+
+  ngOnInit(): void { this.loadConsultation(); this.loadAgenda(); this.loadMessages(); }
+
+  loadConsultation(): void {
+    this.failed = false;
+    this.api.consultation(this.id).subscribe({
+      next: value => { this.consultation = value; this.changeDetector.markForCheck(); },
+      error: () => { this.failed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+  loadAgenda(): void {
+    this.agendaFailed = false;
+    this.api.agenda(this.id).subscribe({
+      next: value => { this.agenda = value; this.changeDetector.markForCheck(); },
+      error: () => { this.agendaFailed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+  loadMessages(): void {
+    this.messagesFailed = false;
+    this.api.chatMessages(this.id, this.messagePage).subscribe({
+      next: value => {
+        this.messages = value.items; this.messageTotal = value.totalCount; this.messagePageSize = value.pageSize;
+        this.changeDetector.markForCheck();
+      },
+      error: () => { this.messagesFailed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+  confirmAttendance(): void {
+    this.runAction(this.auth.session()?.role === 'Doctor' ? 'doctor-confirmation' : 'patient-confirmation');
+  }
+  start(): void { this.runAction('start'); }
+  async complete(): Promise<void> {
+    const result = await Swal.fire({ title: 'Görüşmeyi tamamla', input: 'textarea', inputLabel: 'Görüşme notu', showCancelButton: true, confirmButtonText: 'Tamamla', cancelButtonText: 'Vazgeç' });
+    if (result.isConfirmed) this.runAction('complete', { notes: result.value || null });
+  }
+  async cancel(): Promise<void> {
+    const result = await Swal.fire({ title: 'Görüşmeyi iptal et', input: 'textarea', inputLabel: 'İptal nedeni', showCancelButton: true, confirmButtonText: 'İptal et', cancelButtonText: 'Vazgeç' });
+    if (result.isConfirmed) this.runAction('cancel', { reason: result.value || null });
+  }
+  private runAction(action: 'patient-confirmation' | 'doctor-confirmation' | 'start' | 'complete' | 'cancel', body: { notes?: string | null; reason?: string | null } = {}): void {
+    this.busy = true;
+    this.api.consultationAction(this.id, action, body).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Görüşme güncellendi.'); this.loadConsultation(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  saveAgenda(): void {
+    if (!this.agendaRequest.text.trim() || this.busy) return;
+    this.busy = true;
+    this.api.saveAgenda(this.id, { ...this.agendaRequest, text: this.agendaRequest.text.trim() }, this.editingId ?? undefined).subscribe({
+      next: () => { this.busy = false; this.resetAgenda(); this.loadAgenda(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  editAgenda(item: AgendaItem): void {
+    this.editingId = item.id; this.agendaRequest = { text: item.text, category: item.category, priority: item.priority };
+  }
+  resetAgenda(): void { this.editingId = null; this.agendaRequest = { text: '', category: 'Question', priority: 'Standard' }; }
+  async deleteAgenda(item: AgendaItem): Promise<void> {
+    const result = await Swal.fire({ title: 'Gündem maddesi silinsin mi?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Sil', cancelButtonText: 'Vazgeç' });
+    if (!result.isConfirmed) return;
+    this.busy = true;
+    this.api.deleteAgenda(this.id, item.id).subscribe({
+      next: () => { this.busy = false; if (this.editingId === item.id) this.resetAgenda(); this.loadAgenda(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  async review(item: AgendaItem, status: 'Discussed' | 'FollowUpNeeded'): Promise<void> {
+    const result = await Swal.fire({ title: 'Gündem değerlendirmesi', input: 'textarea', inputLabel: 'Doktor notu (isteğe bağlı)', inputAttributes: { maxlength: '1000' }, showCancelButton: true, confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç' });
+    if (!result.isConfirmed) return;
+    this.busy = true;
+    this.api.reviewAgenda(this.id, item.id, status, result.value || null).subscribe({
+      next: () => { this.busy = false; this.loadAgenda(); },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  send(): void {
+    const message = this.message.trim();
+    if (!message || this.busy) return;
+    this.busy = true;
+    this.api.sendMessage(this.id, message).subscribe({
+      next: () => {
+        this.busy = false; this.message = '';
+        this.messagePage = Math.floor(this.messageTotal / this.messagePageSize) + 1;
+        this.loadMessages();
+      },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+}

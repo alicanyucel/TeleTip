@@ -1,1 +1,10 @@
-<p>login works!</p>
+<section class="auth-card">
+  <h1>Giriş yap</h1>
+  <p>Teletıp hesabınıza giriş yapın.</p>
+  <form #form="ngForm" (ngSubmit)="form.valid && submit()">
+    <label>E-posta<input type="email" name="email" [(ngModel)]="email" required email autocomplete="username"></label>
+    <label>Şifre<input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"></label>
+    <button class="primary" type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Giriş yapılıyor…' : 'Giriş yap' }}</button>
+  </form>
+  <p>Hesabınız yok mu? <a routerLink="/register">Kayıt olun</a></p>
+</section>

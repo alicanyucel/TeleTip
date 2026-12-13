@@ -1,1 +1,40 @@
-<p>footer works!</p>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-main">
+      <div class="footer-brand">
+        <a routerLink="/" class="brand">
+          <span class="brand-icon"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i></span>
+          <span>Teletıp</span>
+        </a>
+        <p>Sağlığınıza dair görüşmelerinizi ve kayıtlarınızı tek bir yerde takip edin.</p>
+      </div>
+
+      <nav class="footer-nav" aria-label="Alt bilgi menüsü">
+        <h2>Hızlı bağlantılar</h2>
+        <a routerLink="/dashboard">Genel bakış <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        @if (auth.session(); as user) {
+          @if (user.role !== 'Operator') {
+            <a routerLink="/consultations">Görüşmeler <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a routerLink="/notifications">Bildirimler <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          }
+        } @else {
+          <a routerLink="/login">Giriş yap <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a routerLink="/register">Hesap oluştur <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        }
+      </nav>
+
+      <div class="care-note">
+        <span class="note-icon"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></span>
+        <div>
+          <h2>Önemli hatırlatma</h2>
+          <p>Teletıp acil sağlık hizmetlerinin yerine geçmez. Acil durumlarda 112'yi arayın.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <span>© 2026 Teletıp</span>
+      <span>Ali Can Yücel tarafından yazılmıştır.</span>
+    </div>
+  </div>
+</footer>

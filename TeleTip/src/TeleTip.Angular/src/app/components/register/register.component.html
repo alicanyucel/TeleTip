@@ -1,1 +1,28 @@
-<p>register works!</p>
+<section class="auth-card">
+  <h1>Hesap oluştur</h1>
+  <form #form="ngForm" (ngSubmit)="form.valid && submit()">
+    <label>Rol
+      <select name="role" [(ngModel)]="request.role">
+        <option value="Patient">Hasta</option><option value="Doctor">Doktor</option><option value="Operator">Operatör</option>
+      </select>
+    </label>
+    <label>Ad<input name="firstName" [(ngModel)]="request.firstName" maxlength="100" required autocomplete="given-name"></label>
+    <label>Soyad<input name="lastName" [(ngModel)]="request.lastName" maxlength="100" required autocomplete="family-name"></label>
+    <label>E-posta<input type="email" name="email" [(ngModel)]="request.email" maxlength="320" required email autocomplete="email"></label>
+    <label>Şifre<input type="password" name="password" [(ngModel)]="request.password" minlength="12" maxlength="128" required autocomplete="new-password"><small>En az 12 karakter.</small></label>
+    <label>Telefon<input type="tel" name="phoneNumber" [(ngModel)]="request.phoneNumber" maxlength="30" autocomplete="tel"></label>
+    @if (request.role === 'Patient') {
+      <label>Doğum tarihi<input type="date" name="dateOfBirth" [(ngModel)]="request.dateOfBirth" required></label>
+    }
+    @if (request.role === 'Doctor') {
+      <label>Uzmanlık<input name="specialization" [(ngModel)]="request.specialization" maxlength="150" required></label>
+      <label>Diploma numarası<input name="licenseNumber" [(ngModel)]="request.licenseNumber" maxlength="100" required></label>
+      <label>Doktor kayıt anahtarı<input type="password" name="doctorRegistrationKey" [(ngModel)]="request.doctorRegistrationKey" maxlength="256" required></label>
+    }
+    @if (request.role === 'Operator') {
+      <label>Operatör kayıt anahtarı<input type="password" name="operatorRegistrationKey" [(ngModel)]="request.operatorRegistrationKey" maxlength="256" required></label>
+    }
+    <button class="primary" type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Kaydediliyor…' : 'Kayıt ol' }}</button>
+  </form>
+  <p>Zaten hesabınız var mı? <a routerLink="/login">Giriş yapın</a></p>
+</section>

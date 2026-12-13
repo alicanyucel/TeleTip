@@ -1,5 +1,22 @@
 import { HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, throwError } from 'rxjs';
+import { environment } from '../environments/environment';
+import { AuthService } from '../services/auth.service';
+import { ErrorService } from '../services/error.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  return next(req);
+  if (!req.url.startsWith(`${environment.apiUrl}/`)) return next(req);
+  const auth = inject(AuthService);
+  const errors = inject(ErrorService);
+  const token = auth.getToken();
+  const isAuthRequest = req.url.startsWith(`${environment.apiUrl}/auth/`);
+  const request = token && !isAuthRequest
+    ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+    : req;
+  return next(request).pipe(catchError(error => {
+    if (error.status === 401 && !isAuthRequest) auth.logout();
+    errors.show(error);
+    return throwError(() => error);
+  }));
 };

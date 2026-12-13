@@ -1,0 +1,72 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { DashboardSummary } from '../../models/telecare.model';
+import { AuthService } from '../../services/auth.service';
+import { TelecareService } from '../../services/telecare.service';
+
+@Component({
+  selector: 'app-dashboard',
+  imports: [DatePipe, RouterLink],
+  template: `
+    <h1>Merhaba, {{ auth.session()?.firstName }}</h1>
+    @if (auth.session()?.role === 'Operator') {
+      <p>Operatör hesabınızla giriş yaptınız. Acil durum iş akışları henüz bu arayüzde sunulmuyor.</p>
+      <div class="links"><a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> Ürünler</a></div>
+    } @else {
+      <p>Sağlık hizmetlerinize genel bakış.</p>
+      @if (loading) { <p>Özet yükleniyor…</p> }
+      @if (failed) { <p role="alert">Özet yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
+      @if (summary; as data) {
+        <div class="stats">
+          <div class="card"><strong>{{ data.upcomingConsultationCount }}</strong><span>Yaklaşan görüşme</span></div>
+          <div class="card"><strong>{{ data.upcomingConferenceCount }}</strong><span>Yaklaşan toplantı</span></div>
+          <div class="card"><strong>{{ data.openActionItemCount }}</strong><span>Açık takip görevi</span></div>
+          <div class="card"><strong>{{ data.activeEmergencyCount }}</strong><span>Aktif acil durum</span></div>
+        </div>
+        <p class="muted">Güncellenme: {{ data.asOfUtc | date:'dd.MM.yyyy HH:mm' }}</p>
+      }
+      <h2>İşlemler</h2>
+      <div class="links">
+        <a routerLink="/doctors"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Doktorlar</a>
+        @if (auth.session()?.role === 'Doctor') {
+          <a routerLink="/patients"><i class="fa-solid fa-user" aria-hidden="true"></i> Hastalarım</a>
+        }
+        <a routerLink="/consultations"><i class="fa-solid fa-calendar" aria-hidden="true"></i> Görüşmeler</a>
+        <a routerLink="/devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Cihazlar</a>
+        <a routerLink="/measurements"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Ölçümler</a>
+        <a routerLink="/prescriptions"><i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i> Reçeteler</a>
+        <a routerLink="/reports"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Raporlar</a>
+        <a routerLink="/analyses"><i class="fa-solid fa-microscope" aria-hidden="true"></i> Analizler</a>
+        <a routerLink="/notifications"><i class="fa-solid fa-bell" aria-hidden="true"></i> Bildirimler</a>
+        <a routerLink="/care-tasks"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Takip görevleri</a>
+        <a routerLink="/privacy"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Kişisel verilerim</a>
+        <a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> Ürünler</a>
+        <a routerLink="/subscriptions"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Aboneliğim</a>
+        @if (auth.session()?.role === 'Patient') {
+          <a routerLink="/symptoms"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Belirtilerim</a>
+        }
+      </div>
+    }
+  `
+})
+export class DashboardComponent implements OnInit {
+  summary: DashboardSummary | null = null;
+  loading = false;
+  failed = false;
+
+  constructor(public readonly auth: AuthService, private readonly telecare: TelecareService, private readonly changeDetector: ChangeDetectorRef) {}
+
+  ngOnInit(): void {
+    if (this.auth.session()?.role !== 'Operator') this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.failed = false;
+    this.telecare.dashboard().subscribe({
+      next: data => { this.summary = data; this.loading = false; this.changeDetector.markForCheck(); },
+      error: () => { this.failed = true; this.loading = false; this.changeDetector.markForCheck(); }
+    });
+  }
+}

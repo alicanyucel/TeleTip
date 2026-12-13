@@ -1,0 +1,135 @@
+export interface DashboardSummary {
+  asOfUtc: string;
+  role: string;
+  patientCount: number;
+  upcomingConsultationCount: number;
+  upcomingConferenceCount: number;
+  openActionItemCount: number;
+  overdueActionItemCount: number;
+  activeEmergencyCount: number;
+}
+
+export interface Patient {
+  id: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  phoneNumber: string | null;
+}
+
+export interface Doctor {
+  id: string;
+  firstName: string;
+  lastName: string;
+  specialization: string;
+}
+
+export interface Consultation {
+  id: string;
+  patientId: string;
+  doctorId: string;
+  scheduledAt: string;
+  status: number;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  serialNumber: string;
+  isActive: boolean;
+}
+
+export interface HealthMeasurement {
+  id: string;
+  type: number;
+  value: number;
+  unit: string;
+  measuredAt: string;
+}
+
+export interface Prescription {
+  id: string;
+  medicationName: string;
+  dosage: string;
+  instructions: string;
+  issuedAt: string;
+}
+
+export interface MedicalReport {
+  id: string;
+  title: string;
+  content: string;
+  issuedAt: string;
+}
+
+export interface AiAnalysis {
+  id: string;
+  analysisResult: string;
+  analyzedAt: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface Page<T> {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  items: T[];
+}
+
+export interface NotificationPreferences {
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+}
+
+export interface Symptom {
+  id: string;
+  symptom: string;
+  severity: number;
+  notes: string | null;
+  reportedAtUtc: string;
+}
+
+export interface SymptomRequest {
+  symptom: string;
+  severity: number;
+  notes: string | null;
+  reportedAtUtc: string;
+}
+
+export interface AgendaItem {
+  id: string;
+  text: string;
+  category: 'Question' | 'Symptom' | 'Goal';
+  priority: 'Standard' | 'Important';
+  status: 'Open' | 'Discussed' | 'FollowUpNeeded';
+  clinicianNote: string | null;
+}
+
+export interface AgendaRequest {
+  text: string;
+  category: AgendaItem['category'];
+  priority: AgendaItem['priority'];
+}
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  message: string;
+  sentAt: string;
+}
+
+export interface CareActionItem {
+  id: string;
+  description: string;
+  status: number;
+  dueAt: string | null;
+  createdByDoctorId: string;
+  assignedDoctorId: string;
+}
