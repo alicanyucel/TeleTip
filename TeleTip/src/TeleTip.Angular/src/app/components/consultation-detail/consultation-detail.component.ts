@@ -11,13 +11,14 @@ import { ConsultationConnectionState, ConsultationRealtimeService } from '../../
 import { TelecareMutationsService } from '../../services/telecare-mutations.service';
 import { ConsultationWorkflowService, ConsultationWorkflowStatus } from '../../services/consultation-workflow.service';
 import { ConsultationReadinessComponent } from '../consultation-readiness/consultation-readiness.component';
+import { ConsultationVideoComponent } from '../consultation-video/consultation-video.component';
 import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-consultation-detail',
-  imports: [DatePipe, FormsModule, RouterLink, ConsultationReadinessComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [DatePipe, FormsModule, RouterLink, ConsultationReadinessComponent, ConsultationVideoComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
   providers: [ConsultationRealtimeService],
   template: `
     <a routerLink="/consultations">← Görüşmeler</a>
@@ -57,6 +58,9 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
       </section>
       @if (auth.session()?.role === 'Doctor' && c.doctorId === auth.session()?.userId) {
         <app-consultation-readiness [consultationId]="c.id" [status]="c.status" />
+      }
+      @if (c.status === 1) {
+        <app-consultation-video [consultationId]="c.id" />
       }
       <section>
         <h2>Hasta gündemi</h2>

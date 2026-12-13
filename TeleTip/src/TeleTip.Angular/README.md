@@ -1,6 +1,6 @@
 # Teletıp Angular
 
-Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Backend'deki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Canlı görüntülü görüşme ekranları henüz mevcut değildir.
+Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Backend'deki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Görüşme ayrıntı sayfasında, görüşme devam ederken görüntülü görüşme paneli bulunur (doktor teklif başlatır, hasta yanıtlar; ICE sunucusu olarak yalnızca STUN kullanılır).
 
 ## Angular sayfaları
 

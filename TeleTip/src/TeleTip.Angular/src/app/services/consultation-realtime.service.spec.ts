@@ -4,7 +4,7 @@ import { AuthService } from './auth.service';
 import { CONSULTATION_HUB_FACTORY, ConsultationRealtimeService } from './consultation-realtime.service';
 
 describe('ConsultationRealtimeService', () => {
-  const callbacks: Record<string, () => unknown> = {};
+  const callbacks: Record<string, (...args: unknown[]) => unknown> = {};
   const connection = {
     on: vi.fn((name: string, callback: () => unknown) => { callbacks[name] = callback; }),
     onreconnecting: vi.fn((callback: () => unknown) => { callbacks['reconnecting'] = callback; }),
@@ -62,6 +62,35 @@ describe('ConsultationRealtimeService', () => {
     expect(onState).toHaveBeenLastCalledWith('disconnected');
     await service.connect('consultation', vi.fn(), onState);
     expect(connection.start).toHaveBeenCalledTimes(2);
+    await service.disconnect();
+  });
+
+  it('forwards WebRTC signals and participant events to the listener', async () => {
+    const service = TestBed.inject(ConsultationRealtimeService);
+    await service.connect('consultation', vi.fn(), vi.fn());
+    const listener = { joined: vi.fn(), participantJoined: vi.fn(), participantLeft: vi.fn(), offer: vi.fn(), answer: vi.fn(), iceCandidate: vi.fn() };
+    service.listenForSignals(listener);
+    callbacks['ParticipantJoined']('Patient');
+    callbacks['WebRtcOfferReceived']({ consultationId: 'consultation', senderId: 'x', sdp: 'offer-sdp' });
+    callbacks['IceCandidateReceived']({ consultationId: 'consultation', senderId: 'x', candidate: 'cand', sdpMid: '0', sdpMLineIndex: 0 });
+    expect(listener.participantJoined).toHaveBeenCalledWith('Patient');
+    expect(listener.offer).toHaveBeenCalledWith('offer-sdp');
+    expect(listener.iceCandidate).toHaveBeenCalledWith({ candidate: 'cand', sdpMid: '0', sdpMLineIndex: 0 });
+    service.listenForSignals(null);
+    callbacks['ParticipantLeft']('Patient');
+    expect(listener.participantLeft).not.toHaveBeenCalled();
+    await service.disconnect();
+  });
+
+  it('sends SDP and ICE candidates with the hub argument order', async () => {
+    const service = TestBed.inject(ConsultationRealtimeService);
+    await service.connect('consultation', vi.fn(), vi.fn());
+    await service.sendOffer('consultation', 'offer-sdp');
+    await service.sendAnswer('consultation', 'answer-sdp');
+    await service.sendIceCandidate('consultation', { candidate: 'cand', sdpMid: '1', sdpMLineIndex: 2 });
+    expect(connection.invoke).toHaveBeenCalledWith('SendOffer', 'consultation', 'offer-sdp');
+    expect(connection.invoke).toHaveBeenCalledWith('SendAnswer', 'consultation', 'answer-sdp');
+    expect(connection.invoke).toHaveBeenCalledWith('SendIceCandidate', 'consultation', 'cand', '1', 2);
     await service.disconnect();
   });
 });
