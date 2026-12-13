@@ -2,6 +2,8 @@
 
 Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Backend'deki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Özellikle operatör acil durum iş akışları ve canlı görüşme ekranları henüz mevcut değildir.
 
+Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk aralığıyla listeye katılır, doktor saat teklif eder ve hasta teklifi kabul ederek görüşme oluşturabilir veya kaydını iptal edebilir.
+
 ## Bağımlılıklar ve API
 
 Angular 22 ile `ngx-toastr` 20'nin peer bağımlılığı resmen uyumlu değildir. Bu nedenle paketleri aşağıdaki komutla yükleyin; bağımlılık değişikliklerinde uyumluluğu tekrar doğrulayın:
@@ -12,9 +14,13 @@ npm ci --legacy-peer-deps
 
 Geliştirme sırasında `/api` istekleri `proxy.conf.json` ile `http://localhost:5270` adresine yönlendirilir. Backend başka bir adreste çalışıyorsa proxy hedefini değiştirin. Production dağıtımında web sunucusu `/api` isteklerini backend'e yönlendirmelidir.
 
+Görüşme sohbetinde canlı güncellemeler için `/hubs/consultation` SignalR bağlantısı kullanılır; geliştirme proxy'sindeki `/hubs` hedefi de API ile aynı backend'e işaret etmelidir. Canlı bağlantı yoksa sohbet geçmişi elle yenilenebilir ve mesajlar HTTP üzerinden gönderilir. Sunucu ortamında `/hubs` için WebSocket destekli proxy gerekir.
+
+Hasta ve doktorlar IoT cihazlarını ve cihaz ölçümlerini yönetebilir. Doktorlar ölçüm, reçete, rapor ve analiz listelerinde ilgili kaydın blockchain kaydını görüntüleyebilir, özetini kaydedebilir veya kaydı iptal edebilir. Zincir kaydını görüntülemek tek başına güncel sağlık kaydının bütünlüğünü doğrulamaz. Blockchain işlemleri yapılandırılmış ve erişilebilir bir backend entegrasyonu gerektirir.
+
 ## Docker
 
-Bu klasörde `docker compose up --build` komutu Angular uygulamasını `http://localhost:4200` adresinde sunar. Container yalnızca ön yüzü çalıştırır; backend ayrıca çalışıyor olmalıdır. Varsayılan olarak `/api` istekleri ana makinedeki `5000` portuna yönlendirilir; bu, kökteki Docker Compose API portuyla eşleşir.
+Bu klasörde `docker compose up --build` komutu Angular uygulamasını `http://localhost:4200` adresinde sunar. Container yalnızca ön yüzü çalıştırır; backend ayrıca çalışıyor olmalıdır. Varsayılan olarak `/api` ve `/hubs` istekleri ana makinedeki `5000` portuna yönlendirilir; bu, kökteki Docker Compose API portuyla eşleşir.
 
 Backend farklı bir adresteyse container içinden erişilebilen adresi `API_UPSTREAM` ile belirtin. Örneğin Windows PowerShell'de yerel `5270` portu için:
 

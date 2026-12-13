@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
@@ -7,10 +7,12 @@ import Swal from 'sweetalert2';
 import { AgendaItem, AgendaRequest, ChatMessage, Consultation } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { TelecareService } from '../../services/telecare.service';
+import { ConsultationConnectionState, ConsultationRealtimeService } from '../../services/consultation-realtime.service';
 
 @Component({
   selector: 'app-consultation-detail',
   imports: [DatePipe, FormsModule, RouterLink],
+  providers: [ConsultationRealtimeService],
   template: `
     <a routerLink="/consultations">← Görüşmeler</a>
     <h1>Görüşme ayrıntıları</h1>
@@ -73,7 +75,12 @@ import { TelecareService } from '../../services/telecare.service';
       </section>
       <section>
         <h2>Mesajlar</h2>
-        <p class="muted">Mesajları güncellemek için yenile düğmesini kullanın.</p>
+        @if (connectionState === 'connecting') { <p>Canlı bağlantı kuruluyor…</p> }
+        @if (connectionState === 'connected') { <p>Canlı mesajlaşma bağlı.</p> }
+        @if (connectionState === 'disconnected') {
+          <p role="status">Canlı bağlantı yok. Mesajları görmek için yenileyin; gönderilen mesajlar canlı iletilmez.</p>
+          <button type="button" (click)="connectRealtime()">Canlı bağlantıyı tekrar dene</button>
+        }
         <button type="button" (click)="loadMessages()">Mesajları yenile</button>
         @if (messagesFailed) { <p role="alert">Mesajlar yüklenemedi.</p> }
         @for (item of messages; track item.id) {
@@ -95,7 +102,7 @@ import { TelecareService } from '../../services/telecare.service';
     }
   `
 })
-export class ConsultationDetailComponent implements OnInit {
+export class ConsultationDetailComponent implements OnInit, OnDestroy {
   readonly id: string;
   readonly statusLabels = ['Planlandı', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'];
   readonly categoryLabels = { Question: 'Soru', Symptom: 'Belirti', Goal: 'Hedef' };
@@ -113,6 +120,8 @@ export class ConsultationDetailComponent implements OnInit {
   failed = false;
   agendaFailed = false;
   messagesFailed = false;
+  connectionState: ConsultationConnectionState = 'disconnected';
+  private destroyed = false;
 
   constructor(
     route: ActivatedRoute,
@@ -120,9 +129,25 @@ export class ConsultationDetailComponent implements OnInit {
     private readonly api: TelecareService,
     private readonly toastr: ToastrService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly realtime: ConsultationRealtimeService,
   ) { this.id = route.snapshot.paramMap.get('id') ?? ''; }
 
-  ngOnInit(): void { this.loadConsultation(); this.loadAgenda(); this.loadMessages(); }
+  ngOnInit(): void { this.loadConsultation(); this.loadAgenda(); this.loadMessages(); this.connectRealtime(); }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    void this.realtime.disconnect().catch(() => console.error('Canlı bağlantı kapatılamadı.'));
+  }
+
+  connectRealtime(): void {
+    if (this.connectionState !== 'disconnected') return;
+    void this.realtime.connect(this.id,
+      () => { if (!this.destroyed) this.loadMessages(); },
+      state => { if (!this.destroyed) { this.connectionState = state; this.changeDetector.markForCheck(); } }
+    ).catch(() => {
+      if (!this.destroyed) this.toastr.error('Canlı mesaj bağlantısı kurulamadı.');
+    });
+  }
 
   loadConsultation(): void {
     this.failed = false;
@@ -201,6 +226,21 @@ export class ConsultationDetailComponent implements OnInit {
     const message = this.message.trim();
     if (!message || this.busy) return;
     this.busy = true;
+    if (this.connectionState === 'connected') {
+      void this.realtime.send(this.id, message).then(() => {
+        if (this.destroyed) return;
+        this.busy = false; this.message = '';
+        this.messagePage = Math.floor(this.messageTotal / this.messagePageSize) + 1;
+        this.loadMessages();
+        this.changeDetector.markForCheck();
+      }).catch(() => {
+        if (this.destroyed) return;
+        this.busy = false;
+        this.toastr.error('Mesaj gönderimi doğrulanamadı. Tekrar göndermeden önce mesajları yenileyin.');
+        this.changeDetector.markForCheck();
+      });
+      return;
+    }
     this.api.sendMessage(this.id, message).subscribe({
       next: () => {
         this.busy = false; this.message = '';

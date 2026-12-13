@@ -33,7 +33,9 @@ import { TelecareService } from '../../services/telecare.service';
           <a routerLink="/patients"><i class="fa-solid fa-user" aria-hidden="true"></i> Hastalarım</a>
         }
         <a routerLink="/consultations"><i class="fa-solid fa-calendar" aria-hidden="true"></i> Görüşmeler</a>
+        <a routerLink="/waitlist"><i class="fa-solid fa-clock" aria-hidden="true"></i> Görüşme bekleme listesi</a>
         <a routerLink="/devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Cihazlar</a>
+        <a routerLink="/iot-devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> IoT cihazlarını yönet</a>
         <a routerLink="/measurements"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Ölçümler</a>
         <a routerLink="/prescriptions"><i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i> Reçeteler</a>
         <a routerLink="/reports"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Raporlar</a>

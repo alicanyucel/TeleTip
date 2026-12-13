@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../environments/environment';
-import { AgendaItem, AgendaRequest, AiAnalysis, CareActionItem, ChatMessage, Consultation, DashboardSummary, Device, Doctor, HealthMeasurement, MedicalReport, NotificationItem, NotificationPreferences, Page, Patient, Prescription, Symptom, SymptomRequest } from '../models/telecare.model';
+import { AgendaItem, AgendaRequest, AiAnalysis, CareActionItem, ChatMessage, Consultation, DashboardSummary, Device, Doctor, HealthMeasurement, MedicalReport, NotificationItem, NotificationPreferences, Page, Patient, Prescription, Symptom, SymptomRequest, WaitlistEntry } from '../models/telecare.model';
 
 @Injectable({ providedIn: 'root' })
 export class TelecareService {
@@ -12,6 +12,19 @@ export class TelecareService {
   patients() { return this.http.get<Patient[]>(`${this.base}/telecare/patients`); }
   doctors() { return this.http.get<Doctor[]>(`${this.base}/telecare/doctors`); }
   consultations() { return this.http.get<Consultation[]>(`${this.base}/telecare/consultations`); }
+  waitlist() { return this.http.get<WaitlistEntry[]>(`${this.base}/telecare/waitlist`); }
+  joinWaitlist(request: { doctorId: string; availableFrom: string; availableUntil: string }) {
+    return this.http.post<WaitlistEntry>(`${this.base}/telecare/waitlist`, request);
+  }
+  offerWaitlistSlot(id: string, scheduledAt: string) {
+    return this.http.post<WaitlistEntry>(`${this.base}/telecare/waitlist/${encodeURIComponent(id)}/offer`, { scheduledAt });
+  }
+  acceptWaitlistOffer(id: string) {
+    return this.http.post<Consultation>(`${this.base}/telecare/waitlist/${encodeURIComponent(id)}/accept`, {});
+  }
+  cancelWaitlistEntry(id: string) {
+    return this.http.delete<void>(`${this.base}/telecare/waitlist/${encodeURIComponent(id)}`);
+  }
   devices() { return this.http.get<Device[]>(`${this.base}/telecare/devices`); }
   measurements() { return this.http.get<HealthMeasurement[]>(`${this.base}/telecare/measurements`); }
   prescriptions() { return this.http.get<Prescription[]>(`${this.base}/telecare/prescriptions`); }

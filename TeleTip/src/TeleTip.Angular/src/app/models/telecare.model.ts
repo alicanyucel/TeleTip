@@ -32,6 +32,17 @@ export interface Consultation {
   status: number;
 }
 
+export interface WaitlistEntry {
+  id: string;
+  patientId: string;
+  doctorId: string;
+  availableFromUtc: string;
+  availableUntilUtc: string;
+  status: number;
+  offeredScheduledAtUtc: string | null;
+  offerExpiresAtUtc: string | null;
+}
+
 export interface Device {
   id: string;
   name: string;

@@ -1,0 +1,200 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
+import { Observable } from 'rxjs';
+import Swal from 'sweetalert2';
+import { HealthMeasurement, Patient } from '../../models/telecare.model';
+import { AuthService } from '../../services/auth.service';
+import { IoTDevice, IoTDeviceDetails, IoTService } from '../../services/iot.service';
+import { TelecareService } from '../../services/telecare.service';
+
+@Component({
+  selector: 'app-iot-devices',
+  imports: [DatePipe, FormsModule, RouterLink],
+  template: `
+    <a routerLink="/dashboard">← Genel bakış</a>
+    <h1>IoT cihazları</h1>
+    @if (failed) { <p role="alert">Cihazlar yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
+    @if (patientsFailed) { <p role="alert">Hasta listesi yüklenemedi. <button type="button" (click)="loadPatients()">Tekrar dene</button></p> }
+    <form class="form-card" #deviceForm="ngForm" (ngSubmit)="deviceForm.valid && save()">
+      <h2>{{ editingId ? 'Cihazı düzenle' : 'Cihaz kaydet' }}</h2>
+      @if (auth.session()?.role === 'Doctor' && !editingId) {
+        <label>Hasta<select name="patientId" [(ngModel)]="patientId" required>
+          <option value="">Hasta seçin</option>
+          @for (patient of patients; track patient.id) {
+            <option [value]="patient.id">{{ patient.firstName }} {{ patient.lastName }}</option>
+          }
+        </select></label>
+      }
+      <label>Cihaz adı<input name="name" [(ngModel)]="form.name" maxlength="150" required></label>
+      <label>Seri numarası<input name="serialNumber" [(ngModel)]="form.serialNumber" maxlength="150" required></label>
+      <label>Cihaz türü<select name="type" [(ngModel)]="form.type">
+        <option [ngValue]="0">Akıllı saat</option><option [ngValue]="1">Tansiyon ölçer</option><option [ngValue]="2">Şeker ölçer</option>
+      </select></label>
+      <button type="submit" class="primary" [disabled]="deviceForm.invalid || saving || (auth.session()?.role === 'Doctor' && !editingId && patientsFailed)">Kaydet</button>
+      @if (editingId) { <button type="button" (click)="resetForm()">Vazgeç</button> }
+    </form>
+    @if (loading) { <p>Cihazlar yükleniyor…</p> }
+    @if (!loading && !failed && devices.length === 0) { <p>Cihaz bulunamadı.</p> }
+    @for (device of devices; track device.id) {
+      <article class="card list-item">
+        <strong>{{ device.name }}</strong>
+        <span>{{ device.serialNumber }} · {{ deviceTypes[device.type] ?? device.type }} · {{ device.isActive ? 'Aktif' : 'Pasif' }}</span>
+        <div class="toolbar">
+          <button type="button" (click)="select(device)">Ölçümler</button>
+          @if (device.isActive) {
+            <button type="button" (click)="edit(device)">Düzenle</button>
+            <button type="button" [disabled]="saving" (click)="remove(device)">Cihazı sil</button>
+          }
+        </div>
+      </article>
+    }
+    @if (selected; as device) {
+      <section>
+        <h2>{{ device.name }} ölçümleri</h2>
+        @if (measurementsFailed) { <p role="alert">Ölçümler yüklenemedi. <button type="button" (click)="loadMeasurements()">Tekrar dene</button></p> }
+        @if (device.isActive) {
+          <form class="form-card" #measurementForm="ngForm" (ngSubmit)="measurementForm.valid && addMeasurement()">
+            <label>Ölçüm türü<select name="measurementType" [(ngModel)]="measurementType">
+              <option [ngValue]="0">Nabız</option><option [ngValue]="1">Tansiyon</option><option [ngValue]="2">Kan şekeri</option>
+              <option [ngValue]="3">Oksijen satürasyonu</option><option [ngValue]="4">Vücut sıcaklığı</option><option [ngValue]="5">Adım</option>
+            </select></label>
+            <label>Değer<input type="number" name="value" [(ngModel)]="measurementValue" min="0" required></label>
+            <label>Birim<input name="unit" [(ngModel)]="unit" maxlength="30" required></label>
+            <label>Ölçüm zamanı<input type="datetime-local" name="measuredAt" [(ngModel)]="measuredAt" required></label>
+            <button type="submit" class="primary" [disabled]="measurementForm.invalid || saving">Ölçümü kaydet</button>
+          </form>
+        }
+        @if (!measurementsFailed && measurements.length === 0) { <p>Ölçüm bulunamadı.</p> }
+        @for (item of measurements; track item.id) {
+          <article class="card list-item">
+            <span>{{ measurementTypes[item.type] ?? item.type }}: {{ item.value }} {{ item.unit }}</span>
+            <time>{{ item.measuredAt | date:'dd.MM.yyyy HH:mm' }}</time>
+          </article>
+        }
+        <div class="toolbar">
+          <button type="button" [disabled]="page <= 1" (click)="page = page - 1; loadMeasurements()">Önceki</button>
+          <span>Sayfa {{ page }} · {{ total }} ölçüm</span>
+          <button type="button" [disabled]="page * pageSize >= total" (click)="page = page + 1; loadMeasurements()">Sonraki</button>
+        </div>
+      </section>
+    }
+  `
+})
+export class IoTDevicesComponent implements OnInit {
+  readonly deviceTypes = ['Akıllı saat', 'Tansiyon ölçer', 'Şeker ölçer'];
+  readonly measurementTypes = ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'];
+  devices: IoTDevice[] = [];
+  patients: Patient[] = [];
+  selected: IoTDevice | null = null;
+  measurements: HealthMeasurement[] = [];
+  form: IoTDeviceDetails = { name: '', serialNumber: '', type: 0 };
+  patientId = '';
+  editingId: string | null = null;
+  measurementType = 0;
+  measurementValue: number | null = null;
+  unit = '';
+  measuredAt = '';
+  page = 1;
+  pageSize = 50;
+  total = 0;
+  loading = false;
+  failed = false;
+  patientsFailed = false;
+  measurementsFailed = false;
+  saving = false;
+
+  constructor(
+    public readonly auth: AuthService,
+    private readonly api: IoTService,
+    private readonly telecare: TelecareService,
+    private readonly toastr: ToastrService,
+    private readonly changeDetector: ChangeDetectorRef,
+  ) {}
+
+  ngOnInit(): void {
+    this.patientId = this.auth.session()?.role === 'Patient' ? this.auth.session()?.userId ?? '' : '';
+    this.load();
+    if (this.auth.session()?.role === 'Doctor') this.loadPatients();
+  }
+  load(): void {
+    this.loading = true; this.failed = false;
+    this.api.list().subscribe({
+      next: items => { this.devices = items; this.loading = false; this.changeDetector.markForCheck(); },
+      error: () => { this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+  loadPatients(): void {
+    this.patientsFailed = false;
+    this.telecare.patients().subscribe({
+      next: items => { this.patients = items; this.changeDetector.markForCheck(); },
+      error: () => { this.patientsFailed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+  edit(device: IoTDevice): void {
+    this.editingId = device.id;
+    this.form = { name: device.name, serialNumber: device.serialNumber, type: device.type };
+  }
+  resetForm(): void { this.editingId = null; this.form = { name: '', serialNumber: '', type: 0 }; }
+  save(): void {
+    const form = { ...this.form, name: this.form.name.trim(), serialNumber: this.form.serialNumber.trim() };
+    if (!form.name || !form.serialNumber || (!this.editingId && !this.patientId)) {
+      this.toastr.error('Hasta, cihaz adı ve seri numarası gereklidir.');
+      return;
+    }
+    const request = this.editingId ? this.api.update(this.editingId, form) : this.api.create({ ...form, patientId: this.patientId });
+    this.mutate(request, 'Cihaz kaydedildi.', () => { this.resetForm(); this.selected = null; this.load(); });
+  }
+  async remove(device: IoTDevice): Promise<void> {
+    const result = await Swal.fire({ title: 'Cihaz silinsin mi?', text: 'Cihaz devre dışı bırakılır.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Sil', cancelButtonText: 'Vazgeç' });
+    if (!result.isConfirmed || this.saving) return;
+    this.mutate(this.api.delete(device.id), 'Cihaz silindi.', () => {
+      if (this.selected?.id === device.id) this.selected = null;
+      if (this.editingId === device.id) this.resetForm();
+      this.load();
+    });
+  }
+  select(device: IoTDevice): void { this.selected = device; this.page = 1; this.measurements = []; this.loadMeasurements(); }
+  loadMeasurements(): void {
+    const id = this.selected?.id;
+    if (!id) return;
+    const page = this.page;
+    this.measurementsFailed = false;
+    this.api.measurements(id, page, this.pageSize).subscribe({
+      next: result => {
+        if (this.selected?.id !== id || this.page !== page) return;
+        this.measurements = result.items; this.total = result.totalCount; this.pageSize = result.pageSize;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        if (this.selected?.id !== id || this.page !== page) return;
+        this.measurementsFailed = true; this.changeDetector.markForCheck();
+      }
+    });
+  }
+  addMeasurement(): void {
+    const date = new Date(this.measuredAt);
+    if (!this.selected || this.measurementValue === null || !Number.isFinite(this.measurementValue) ||
+        this.measurementValue < 0 || !this.unit.trim() || !Number.isFinite(date.getTime())) {
+      this.toastr.error('Geçerli bir değer, birim ve ölçüm zamanı girin.');
+      return;
+    }
+    const id = this.selected.id;
+    this.mutate(this.api.createMeasurement(id, {
+      type: this.measurementType, value: this.measurementValue, unit: this.unit.trim(), measuredAt: date.toISOString()
+    }), 'Ölçüm kaydedildi.', () => {
+      this.measurementValue = null; this.unit = ''; this.measuredAt = '';
+      if (this.selected?.id === id) { this.page = 1; this.loadMeasurements(); }
+    });
+  }
+  private mutate(request: Observable<unknown>, message: string, success: () => void): void {
+    if (this.saving) return;
+    this.saving = true;
+    request.subscribe({
+      next: () => { this.saving = false; this.toastr.success(message); success(); this.changeDetector.markForCheck(); },
+      error: () => { this.saving = false; this.changeDetector.markForCheck(); }
+    });
+  }
+}

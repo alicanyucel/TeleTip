@@ -3,6 +3,9 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map, Observable } from 'rxjs';
 import { TelecareService } from '../../services/telecare.service';
+import { AuthService } from '../../services/auth.service';
+import { BlockchainRecordType } from '../../services/blockchain.service';
+import { BlockchainRecordComponent } from '../blockchain-record/blockchain-record.component';
 
 interface ListRow {
   id: string;
@@ -14,7 +17,7 @@ interface ListRow {
 @Component({
   selector: 'app-list',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, BlockchainRecordComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>{{ title }}</h1>
@@ -35,6 +38,9 @@ interface ListRow {
         @if (route.snapshot.data['resource'] === 'consultations') {
           <a [routerLink]="['/consultations', row.id]">Görüşme ayrıntıları</a>
         }
+        @if (auth.session()?.role === 'Doctor' && blockchainType; as type) {
+          <app-blockchain-record [recordType]="type" [recordId]="row.id" />
+        }
       </article>
     }
   `
@@ -45,7 +51,17 @@ export class ListComponent implements OnInit {
   loading = false;
   failed = false;
 
-  constructor(public readonly route: ActivatedRoute, private readonly telecare: TelecareService, private readonly changeDetector: ChangeDetectorRef) {}
+  constructor(public readonly route: ActivatedRoute, public readonly auth: AuthService, private readonly telecare: TelecareService, private readonly changeDetector: ChangeDetectorRef) {}
+
+  get blockchainType(): BlockchainRecordType | null {
+    switch (this.route.snapshot.data['resource']) {
+      case 'measurements': return 'measurement';
+      case 'prescriptions': return 'prescription';
+      case 'reports': return 'report';
+      case 'analyses': return 'analysis';
+      default: return null;
+    }
+  }
 
   ngOnInit(): void {
     this.title = this.route.snapshot.data['title'];
