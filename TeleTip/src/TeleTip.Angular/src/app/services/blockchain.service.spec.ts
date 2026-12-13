@@ -1,3 +1,4 @@
+import { environment } from '../environments/environment';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -17,16 +18,16 @@ describe('BlockchainService', () => {
 
   it('reads, notarizes and revokes a record without sending health data', () => {
     service.registration('report', 'record/id').subscribe();
-    const registration = http.expectOne('/api/blockchain/health-records/report/record%2Fid');
+    const registration = http.expectOne(`${environment.apiUrl}/blockchain/health-records/report/record%2Fid`);
     expect(registration.request.method).toBe('GET');
     registration.flush({});
     service.notarize('report', 'record/id').subscribe();
-    const notarization = http.expectOne('/api/blockchain/health-records/report/record%2Fid/notarize');
+    const notarization = http.expectOne(`${environment.apiUrl}/blockchain/health-records/report/record%2Fid/notarize`);
     expect(notarization.request.method).toBe('POST');
     expect(notarization.request.body).toEqual({});
     notarization.flush({});
     service.revoke('report', 'record/id').subscribe();
-    const revoke = http.expectOne('/api/blockchain/health-records/report/record%2Fid');
+    const revoke = http.expectOne(`${environment.apiUrl}/blockchain/health-records/report/record%2Fid`);
     expect(revoke.request.method).toBe('DELETE');
     revoke.flush({});
   });

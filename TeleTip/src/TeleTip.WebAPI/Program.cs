@@ -101,12 +101,20 @@ builder.Services.AddSignalR()
         options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCors(options =>
 {
+    var allowedOrigins = new List<string>
+    {
+        "http://localhost:5270",
+        "https://localhost:7139",
+        "http://localhost:5187"
+    };
+    if (builder.Environment.IsDevelopment())
+    {
+        allowedOrigins.Add("http://localhost:4200");
+        allowedOrigins.Add("http://127.0.0.1:4200");
+    }
     options.AddPolicy("ConsultationClient", policy =>
     {
-        policy.WithOrigins(
-                "http://localhost:5270",
-                "https://localhost:7139",
-                "http://localhost:5187")
+        policy.WithOrigins(allowedOrigins.ToArray())
             .AllowAnyHeader()
             .AllowAnyMethod()
             .WithExposedHeaders("Content-Language", "X-Total-Count", "X-Page", "X-Page-Size")

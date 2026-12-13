@@ -1,3 +1,4 @@
+import { environment } from '../environments/environment';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -18,13 +19,13 @@ describe('PrivacyService', () => {
 
   it('uses the appropriate endpoint and body for requests and deletion requests', () => {
     service.submit('Correction', 'Düzeltme').subscribe();
-    const correction = http.expectOne('/api/privacy/requests');
+    const correction = http.expectOne(`${environment.apiUrl}/privacy/requests`);
     expect(correction.request.method).toBe('POST');
     expect(correction.request.body).toEqual({ type: 'Correction', details: 'Düzeltme' });
     correction.flush({});
 
     service.submit('Deletion', 'Silme').subscribe();
-    const deletion = http.expectOne('/api/privacy/deletion-requests');
+    const deletion = http.expectOne(`${environment.apiUrl}/privacy/deletion-requests`);
     expect(deletion.request.method).toBe('POST');
     expect(deletion.request.body).toEqual({ type: 'Deletion', details: 'Silme' });
     deletion.flush({});
@@ -32,12 +33,12 @@ describe('PrivacyService', () => {
 
   it('loads requests and downloads the export as a blob', () => {
     service.requests().subscribe();
-    const requests = http.expectOne('/api/privacy/requests');
+    const requests = http.expectOne(`${environment.apiUrl}/privacy/requests`);
     expect(requests.request.method).toBe('GET');
     requests.flush([]);
 
     service.exportData().subscribe();
-    const exportRequest = http.expectOne('/api/privacy/export');
+    const exportRequest = http.expectOne(`${environment.apiUrl}/privacy/export`);
     expect(exportRequest.request.method).toBe('GET');
     expect(exportRequest.request.responseType).toBe('blob');
     exportRequest.flush(new Blob(['{}'], { type: 'application/json' }));

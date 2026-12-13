@@ -1,3 +1,4 @@
+import { environment } from '../environments/environment';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -18,24 +19,24 @@ describe('SubscriptionService', () => {
 
   it('uses the subscription API and preserves the checkout body', () => {
     service.plans().subscribe();
-    const plans = http.expectOne('/api/subscriptions/plans');
+    const plans = http.expectOne(`${environment.apiUrl}/subscriptions/plans`);
     expect(plans.request.method).toBe('GET');
     plans.flush([]);
 
     service.current().subscribe();
-    const current = http.expectOne('/api/subscriptions/current');
+    const current = http.expectOne(`${environment.apiUrl}/subscriptions/current`);
     expect(current.request.method).toBe('GET');
     current.flush({ hasSubscription: false });
 
     const request = { planCode: 'MONTHLY', identityNumber: '00000000000', address: 'Adres', city: 'Şehir', zipCode: '00000' };
     service.checkout(request).subscribe();
-    const checkout = http.expectOne('/api/subscriptions/checkout');
+    const checkout = http.expectOne(`${environment.apiUrl}/subscriptions/checkout`);
     expect(checkout.request.method).toBe('POST');
     expect(checkout.request.body).toEqual(request);
     checkout.flush({});
 
     service.cancel('id').subscribe();
-    const cancel = http.expectOne('/api/subscriptions/id/cancel');
+    const cancel = http.expectOne(`${environment.apiUrl}/subscriptions/id/cancel`);
     expect(cancel.request.method).toBe('POST');
     expect(cancel.request.body).toEqual({});
     cancel.flush({});

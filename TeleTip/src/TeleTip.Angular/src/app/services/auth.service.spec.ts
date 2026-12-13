@@ -1,3 +1,4 @@
+import { environment } from '../environments/environment';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -47,13 +48,13 @@ describe('AuthService', () => {
   it('stores the login response and sends its token only to the API', () => {
     const user = response(3600);
     service.login({ email: user.email, password: 'password' }).subscribe();
-    const login = http.expectOne('/api/auth/login');
+    const login = http.expectOne(`${environment.apiUrl}/auth/login`);
     expect(login.request.headers.has('Authorization')).toBe(false);
     login.flush(user);
     expect(service.session()).toEqual(user);
 
-    TestBed.inject(HttpClient).get('/api/dashboard/summary').subscribe();
-    const api = http.expectOne('/api/dashboard/summary');
+    TestBed.inject(HttpClient).get(`${environment.apiUrl}/dashboard/summary`).subscribe();
+    const api = http.expectOne(`${environment.apiUrl}/dashboard/summary`);
     expect(api.request.headers.get('Authorization')).toBe(`Bearer ${user.accessToken}`);
     api.flush({});
 
@@ -74,9 +75,9 @@ describe('AuthService', () => {
 
   it('clears the session when an authenticated API request returns 401', () => {
     service.login({ email: 'test@example.com', password: 'password' }).subscribe();
-    http.expectOne('/api/auth/login').flush(response(3600));
-    TestBed.inject(HttpClient).get('/api/dashboard/summary').subscribe({ error: () => {} });
-    http.expectOne('/api/dashboard/summary').flush({}, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne(`${environment.apiUrl}/auth/login`).flush(response(3600));
+    TestBed.inject(HttpClient).get(`${environment.apiUrl}/dashboard/summary`).subscribe({ error: () => {} });
+    http.expectOne(`${environment.apiUrl}/dashboard/summary`).flush({}, { status: 401, statusText: 'Unauthorized' });
     expect(service.session()).toBeNull();
     expect(sessionStorage.getItem('teletip.session')).toBeNull();
   });

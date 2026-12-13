@@ -1,3 +1,4 @@
+import { environment } from '../environments/environment';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -17,24 +18,24 @@ describe('TelecareMutationsService', () => {
   it('updates and deletes the requested resource with encoded IDs', () => {
     const report = { title: 'Rapor', content: 'İçerik' };
     service.update('reports', 'id/one', report).subscribe();
-    const update = http.expectOne('/api/telecare/reports/id%2Fone');
+    const update = http.expectOne(`${environment.apiUrl}/telecare/reports/id%2Fone`);
     expect(update.request.method).toBe('PUT');
     expect(update.request.body).toEqual(report);
     update.flush(null);
     service.delete('chat-messages', 'id/one').subscribe();
-    const remove = http.expectOne('/api/telecare/chat-messages/id%2Fone');
+    const remove = http.expectOne(`${environment.apiUrl}/telecare/chat-messages/id%2Fone`);
     expect(remove.request.method).toBe('DELETE');
     remove.flush(null);
   });
 
   it('signs and verifies documents through separate endpoints', () => {
     service.sign('prescriptions', 'id').subscribe();
-    const sign = http.expectOne('/api/telecare/prescriptions/id/sign');
+    const sign = http.expectOne(`${environment.apiUrl}/telecare/prescriptions/id/sign`);
     expect(sign.request.method).toBe('POST');
     expect(sign.request.body).toEqual({});
     sign.flush({});
     service.verifySignature('reports', 'id').subscribe();
-    const verify = http.expectOne('/api/telecare/reports/id/signature');
+    const verify = http.expectOne(`${environment.apiUrl}/telecare/reports/id/signature`);
     expect(verify.request.method).toBe('GET');
     verify.flush({ isValid: false });
   });

@@ -53,24 +53,24 @@ Angular 22 ile `ngx-toastr` 20'nin peer bağımlılığı resmen uyumlu değildi
 npm ci --legacy-peer-deps
 ```
 
-Geliştirme sırasında `/api` istekleri `proxy.conf.json` ile `http://localhost:5270` adresine yönlendirilir. Backend başka bir adreste çalışıyorsa proxy hedefini değiştirin. Production dağıtımında web sunucusu `/api` isteklerini backend'e yönlendirmelidir.
+Angular API adresi `src/app/environments/environment.ts` dosyasında `https://localhost:7139/api` olarak ayarlanmıştır; istekler tarayıcıdan bu adrese doğrudan gider. Backend'i HTTPS profiliyle başlatın ve geliştirme sertifikasının tarayıcıda güvenilir olduğundan emin olun. Backend geliştirme CORS politikası `http://localhost:4200` ve `http://127.0.0.1:4200` adreslerine izin verir; değişiklik için backend'i yeniden başlatın. Farklı bir ortamda API adresini ve backend CORS izinlerini o ortama göre yapılandırın.
 
-Görüşme sohbetinde canlı güncellemeler için `/hubs/consultation` SignalR bağlantısı kullanılır; geliştirme proxy'sindeki `/hubs` hedefi de API ile aynı backend'e işaret etmelidir. Canlı bağlantı yoksa sohbet geçmişi elle yenilenebilir ve mesajlar HTTP üzerinden gönderilir. Sunucu ortamında `/hubs` için WebSocket destekli proxy gerekir.
+Görüşme sohbetinde canlı güncellemeler için `/hubs/consultation` SignalR bağlantısı kullanılır; `/hubs` proxy hedefi API adresinden bağımsızdır ve canlı sohbet sunucusuna göre ayarlanmalıdır. Canlı bağlantı yoksa sohbet geçmişi elle yenilenebilir ve mesajlar HTTP üzerinden gönderilir. Sunucu ortamında `/hubs` için WebSocket destekli proxy gerekir.
 
 Hasta ve doktorlar IoT cihazlarını ve cihaz ölçümlerini yönetebilir. Doktorlar ölçüm, reçete, rapor ve analiz listelerinde ilgili kaydın blockchain kaydını görüntüleyebilir, özetini kaydedebilir veya kaydı iptal edebilir. Zincir kaydını görüntülemek tek başına güncel sağlık kaydının bütünlüğünü doğrulamaz. Blockchain işlemleri yapılandırılmış ve erişilebilir bir backend entegrasyonu gerektirir.
 
 ## Docker
 
-Bu klasörde `docker compose up --build` komutu Angular uygulamasını `http://localhost:4200` adresinde sunar. Container yalnızca ön yüzü çalıştırır; backend ayrıca çalışıyor olmalıdır. Varsayılan olarak `/api` ve `/hubs` istekleri ana makinedeki `5000` portuna yönlendirilir; bu, kökteki Docker Compose API portuyla eşleşir.
+Bu klasörde `docker compose up --build` komutu Angular uygulamasını `http://localhost:4200` adresinde sunar. Container yalnızca ön yüzü çalıştırır; backend ayrıca çalışıyor olmalıdır. Angular API istekleri varsayılan olarak tarayıcıdan doğrudan `https://localhost:7139/api` adresine gider; `localhost` tarayıcının çalıştığı makineyi ifade eder. Docker API'sine veya uzak bir sunucuya erişmek için derlemeden önce environment adresini ve backend CORS ayarlarını uygun şekilde değiştirin.
 
-Backend farklı bir adresteyse container içinden erişilebilen adresi `API_UPSTREAM` ile belirtin. Örneğin Windows PowerShell'de yerel `5270` portu için:
+Nginx üzerinden yönlendirilen `/hubs` istekleri için container içinden erişilebilen adresi `API_UPSTREAM` ile belirtin. Örneğin Windows PowerShell'de yerel `5270` portu için:
 
 ```powershell
 $env:API_UPSTREAM = "http://host.docker.internal:5270"
 docker compose up --build
 ```
 
-Adresin sonunda `/` veya `/api` bulunmamalıdır. Linux'ta `host-gateway` ana makineye erişim sağlar; backend yalnızca `127.0.0.1` üzerinde dinliyorsa container'dan erişilemeyebilir. Ortamınıza uygun bir dinleme adresi veya ortak Docker ağı kullanın. Compose varsayılan olarak ön yüzü yalnızca yerel makineye açar. Nginx Angular rotalarını `index.html` dosyasına yönlendirir; gerçek dosyalar ve API istekleri ayrı işlenir.
+Adresin sonunda `/` veya `/api` bulunmamalıdır. Bu ayar, environment içindeki doğrudan API adresini değiştirmez. Linux'ta `host-gateway` ana makineye erişim sağlar; backend yalnızca `127.0.0.1` üzerinde dinliyorsa container'dan erişilemeyebilir. Ortamınıza uygun bir dinleme adresi veya ortak Docker ağı kullanın. Compose varsayılan olarak ön yüzü yalnızca yerel makineye açar. Nginx Angular rotalarını `index.html` dosyasına yönlendirir.
 
 Abonelik ödemesi Iyzico üzerinde tamamlanır; arayüz kart bilgisi toplamaz. Backend'in Iyzico callback adresi sağlayıcı tarafından erişilebilir olmalı ve `SuccessRedirectUrl` / `FailureRedirectUrl` değerleri Angular uygulamasındaki `/subscriptions/success` ve `/subscriptions/failure` yollarına yönlendirmelidir. Farklı backend ve frontend origin'lerinde varsayılan göreli yönlendirmeler frontend adresine değil backend origin'ine gider; ortam için tam frontend URL'lerini yapılandırın. Dönüş URL'si ödeme kanıtı değildir: arayüz gerçek durumu `current` endpoint'inden okur. Canlıya almadan önce sağlayıcının test ortamında uçtan uca doğrulayın.
 
