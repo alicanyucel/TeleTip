@@ -14,15 +14,26 @@ describe('ConsultationRealtimeService', () => {
     stop: vi.fn().mockResolvedValue(undefined),
     invoke: vi.fn().mockResolvedValue(undefined)
   };
+  const isDemo = vi.fn(() => false);
+  const createHub = vi.fn(() => connection);
   beforeEach(() => {
     vi.clearAllMocks();
+    isDemo.mockReturnValue(false);
     TestBed.configureTestingModule({
       providers: [
         ConsultationRealtimeService,
-        { provide: AuthService, useValue: { getToken: () => 'token' } },
-        { provide: CONSULTATION_HUB_FACTORY, useValue: () => connection }
+        { provide: AuthService, useValue: { getToken: () => 'token', isDemo } },
+        { provide: CONSULTATION_HUB_FACTORY, useValue: createHub }
       ]
     });
+  });
+
+  it('does not create a live connection in demo mode', async () => {
+    isDemo.mockReturnValue(true);
+    const service = TestBed.inject(ConsultationRealtimeService);
+    await expect(service.connect('consultation', vi.fn(), vi.fn())).rejects.toThrow('Demo modunda');
+    expect(createHub).not.toHaveBeenCalled();
+    expect(connection.start).not.toHaveBeenCalled();
   });
 
   it('joins the consultation, sends messages, rejoins after reconnect and stops', async () => {

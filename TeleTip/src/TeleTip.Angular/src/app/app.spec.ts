@@ -16,7 +16,7 @@ describe('App theme control', () => {
     TestBed.configureTestingModule({
       declarations: [App],
       imports: [FooterComponent, RouterModule],
-      providers: [provideRouter([]), { provide: AuthService, useValue: { session: (): null => null } }]
+      providers: [provideRouter([]), { provide: AuthService, useValue: { session: (): null => null, isDemo: () => false } }]
     });
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

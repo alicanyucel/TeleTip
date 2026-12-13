@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EmergencyCapsuleService } from './emergency-capsule.service';
 import { EmergencyDeviceService } from './emergency-device.service';
+import { AuthService } from './auth.service';
 
 describe('Emergency device and capsule clients', () => {
   let device: EmergencyDeviceService;
@@ -37,6 +38,16 @@ describe('Emergency device and capsule clients', () => {
     expect(request.request.headers.has('Authorization')).toBe(false);
     expect(request.request.body).toEqual({ token: 'test-capsule-token' });
     request.flush({});
+  });
+
+  it('blocks anonymous device and capsule requests in demo mode', () => {
+    TestBed.inject(AuthService).isDemo.set(true);
+    let errors = 0;
+    device.heartbeat('id', 'test-device-token').subscribe({ error: () => errors++ });
+    capsule.redeem('test-capsule-token').subscribe({ error: () => errors++ });
+    expect(errors).toBe(2);
+    http.expectNone(`${environment.apiUrl}/emergency/ambulances/id/heartbeat`);
+    http.expectNone(`${environment.apiUrl}/emergency/handoff-capsules/redeem`);
   });
 
   it('does not imply consent when issuing a capsule', () => {
