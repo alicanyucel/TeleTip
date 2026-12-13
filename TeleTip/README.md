@@ -33,7 +33,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 
 ## Angular arayüzü
 
-Angular uygulamasında giriş ve kayıt, genel bakış, profil, hasta ve doktor listeleri, görüşmeler ve bekleme listesi, bakım toplantıları, bakım planları ve takip görevleri, acil durum kayıtları, cihaz ve IoT yönetimi, sağlık kayıtları, DICOM, radyoloji, belirtiler, bildirimler, kişisel veriler, ürünler ve abonelik sayfaları bulunur. Görüşme ayrıntıları gündem ve mesajlaşmayı da içerir.
+Angular uygulamasında giriş ve kayıt, genel bakış, profil, hasta ve doktor listeleri, görüşmeler ve bekleme listesi, bakım toplantıları, bakım planları ve takip görevleri, acil durum kayıtları, cihaz ve IoT yönetimi, sağlık kayıtları ve ölçüm analizi, DICOM, radyoloji, belirtiler, bildirimler, kişisel veriler, ürünler ve abonelik sayfaları bulunur. Görüşme ayrıntıları gündem ve mesajlaşmayı da içerir.
 
 Sayfaların rotaları, erişim rolleri, çalışma adımları ve sınırlamaları için [Angular README](src/TeleTip.Angular/README.md) dosyasına bakın. Bazı backend iş akışlarının ekranları henüz yoktur; canlı görüntülü görüşme ekranı bulunmaz. Acil durum ekranı **112'ye bağlı değildir** ve gerçek acil durumlarda 112 aranmalıdır.
 

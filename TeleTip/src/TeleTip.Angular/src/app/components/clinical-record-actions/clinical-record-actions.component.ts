@@ -2,10 +2,11 @@ import { ChangeDetectorRef, Component, EventEmitter, Input, Output } from '@angu
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
-import { AiAnalysis, HealthMeasurement, MedicalReport, Prescription } from '../../models/telecare.model';
+import { AiAnalysis, Device, HealthMeasurement, MedicalReport, Prescription } from '../../models/telecare.model';
 import { TelecareMutationsService } from '../../services/telecare-mutations.service';
 
 export type ClinicalRecord =
+  | { kind: 'devices'; value: Device }
   | { kind: 'measurements'; value: HealthMeasurement }
   | { kind: 'prescriptions'; value: Prescription }
   | { kind: 'reports'; value: MedicalReport }
@@ -16,9 +17,25 @@ export type ClinicalRecord =
   imports: [FormsModule],
   template: `
     <div class="toolbar">
-      <button type="button" [disabled]="busy" (click)="edit()">Düzenle</button>
-      <button type="button" [disabled]="busy" (click)="remove()">Kaydı sil</button>
+      <button type="button" [disabled]="busy || deviceUncertain" (click)="edit()">Düzenle</button>
+      <button type="button" [disabled]="busy || deviceUncertain" (click)="remove()">Kaydı sil</button>
     </div>
+    @if (deviceUncertain) {
+      <p role="alert">İşlem sonucu doğrulanamadı. Tekrar denemeden önce listeyi yenileyip kontrol edin.
+        <button type="button" (click)="changed.emit()">Listeyi yenile</button>
+      </p>
+    }
+    @if (device; as item) {
+      <form class="form-card" #deviceForm="ngForm" (ngSubmit)="deviceForm.valid && saveDevice()">
+        <label>Cihaz adı<input name="name" [(ngModel)]="item.name" maxlength="150" required></label>
+        <label>Seri numarası<input name="serialNumber" [(ngModel)]="item.serialNumber" maxlength="150" required></label>
+        <label>Cihaz türü<select name="deviceType" [(ngModel)]="item.type">
+          <option [ngValue]="0">Akıllı saat</option><option [ngValue]="1">Tansiyon ölçer</option><option [ngValue]="2">Şeker ölçer</option>
+        </select></label>
+        <button type="submit" [disabled]="busy || deviceUncertain || deviceForm.invalid">Kaydet</button>
+        <button type="button" (click)="cancel()" [disabled]="busy">Vazgeç</button>
+      </form>
+    }
     @if (measurement; as item) {
       <form class="form-card" #measurementForm="ngForm" (ngSubmit)="measurementForm.valid && saveMeasurement()">
         <label>Tür<select name="type" [(ngModel)]="item.type">
@@ -74,6 +91,7 @@ export class ClinicalRecordActionsComponent {
     'Uzmanlık yönlendirmesi', 'Kültürel belirti yorumu', 'Doktor notu çevirisi', 'Beslenme ve uyku incelemesi'
   ];
   measurement: HealthMeasurement | null = null;
+  device: Device | null = null;
   prescription: Prescription | null = null;
   report: MedicalReport | null = null;
   analysis: AiAnalysis | null = null;
@@ -82,12 +100,14 @@ export class ClinicalRecordActionsComponent {
   private originalMeasuredAt = '';
   private originalExpiresAt = '';
   busy = false;
+  deviceUncertain = false;
 
   constructor(private readonly api: TelecareMutationsService, private readonly toastr: ToastrService, private readonly changeDetector: ChangeDetectorRef) {}
 
   edit(): void {
     this.cancel();
     switch (this.record.kind) {
+      case 'devices': this.device = { ...this.record.value }; break;
       case 'measurements':
         this.measurement = { ...this.record.value };
         this.measuredAt = this.localDate(this.record.value.measuredAt);
@@ -102,7 +122,18 @@ export class ClinicalRecordActionsComponent {
       case 'analyses': this.analysis = { ...this.record.value }; break;
     }
   }
-  cancel(): void { this.measurement = null; this.prescription = null; this.report = null; this.analysis = null; }
+  cancel(): void { this.device = null; this.measurement = null; this.prescription = null; this.report = null; this.analysis = null; }
+  saveDevice(): void {
+    if (!this.device || this.busy || this.deviceUncertain) return;
+    const item = this.device;
+    if (!item.name.trim() || !item.serialNumber.trim() || ![0, 1, 2].includes(item.type)) {
+      this.toastr.error('Geçerli cihaz adı, seri numarası ve türü girin.');
+      return;
+    }
+    this.busy = true;
+    this.api.update('devices', item.id, { name: item.name.trim(), serialNumber: item.serialNumber.trim(), type: item.type })
+      .subscribe({ next: () => this.saved(), error: () => this.deviceFailed() });
+  }
   saveMeasurement(): void {
     if (!this.measurement || this.busy) return;
     const item = this.measurement;
@@ -148,16 +179,23 @@ export class ClinicalRecordActionsComponent {
       .subscribe({ next: () => this.saved(), error: () => this.failed() });
   }
   async remove(): Promise<void> {
-    const result = await Swal.fire({ title: 'Kayıt silinsin mi?', text: 'Kayıt pasife alınır.', icon: 'warning',
+    if (this.busy || this.deviceUncertain) return;
+    const text = this.record.kind === 'devices'
+      ? 'Cihaz kaydı arşivlenir. Bu işlem fiziksel cihazı kapatmaz veya veri göndermesini durdurduğunu garanti etmez.'
+      : 'Kayıt pasife alınır.';
+    const result = await Swal.fire({ title: 'Kayıt silinsin mi?', text, icon: 'warning',
       showCancelButton: true, confirmButtonText: 'Sil', cancelButtonText: 'Vazgeç' });
-    if (!result.isConfirmed || this.busy) return;
+    if (!result.isConfirmed || this.busy || this.deviceUncertain) return;
     this.busy = true;
-    this.api.delete(this.record.kind, this.record.value.id).subscribe({ next: () => this.saved(), error: () => this.failed() });
+    this.api.delete(this.record.kind, this.record.value.id).subscribe({
+      next: () => this.saved(), error: () => this.record.kind === 'devices' ? this.deviceFailed() : this.failed()
+    });
   }
   private saved(): void {
     this.busy = false; this.cancel(); this.toastr.success('Kayıt güncellendi.'); this.changed.emit(); this.changeDetector.markForCheck();
   }
   private failed(): void { this.busy = false; this.changeDetector.markForCheck(); }
+  private deviceFailed(): void { this.deviceUncertain = true; this.failed(); }
   private localDate(value: string): string {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return '';

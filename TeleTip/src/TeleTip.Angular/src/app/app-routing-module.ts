@@ -6,7 +6,6 @@ import { RegisterComponent } from './components/register/register.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { authGuard } from './guard/auth.guard';
 import { ListComponent } from './components/list/list.component';
-import { NotificationsComponent } from './components/notifications/notifications.component';
 import { SymptomsComponent } from './components/symptoms/symptoms.component';
 import { ConsultationCreateComponent } from './components/consultation-create/consultation-create.component';
 import { ConsultationDetailComponent } from './components/consultation-detail/consultation-detail.component';
@@ -21,7 +20,6 @@ import { ProfileComponent } from './components/profile/profile.component';
 import { EmergencyComponent } from './components/emergency/emergency.component';
 import { DicomComponent } from './components/dicom/dicom.component';
 import { CareConferencesComponent } from './components/care-conferences/care-conferences.component';
-import { CarePlansComponent } from './components/care-plans/care-plans.component';
 
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -41,13 +39,14 @@ const routes: Routes = [
   { path: 'devices', component: ListComponent, canActivate: [authGuard], data: { title: 'Cihazlar', resource: 'devices', roles: ['Patient', 'Doctor'] } },
   { path: 'iot-devices', component: IoTDevicesComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'measurements', component: ListComponent, canActivate: [authGuard], data: { title: 'Ölçümler', resource: 'measurements', roles: ['Patient', 'Doctor'] } },
+  { path: 'measurement-insights', loadComponent: () => import('./components/measurement-insights/measurement-insights.component').then(module => module.MeasurementInsightsComponent), canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'prescriptions', component: ListComponent, canActivate: [authGuard], data: { title: 'Reçeteler', resource: 'prescriptions', roles: ['Patient', 'Doctor'] } },
   { path: 'reports', component: ListComponent, canActivate: [authGuard], data: { title: 'Raporlar', resource: 'reports', roles: ['Patient', 'Doctor'] } },
   { path: 'analyses', component: ListComponent, canActivate: [authGuard], data: { title: 'Analizler', resource: 'analyses', roles: ['Patient', 'Doctor'] } },
-  { path: 'notifications', component: NotificationsComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
+  { path: 'notifications', loadComponent: () => import('./components/notifications/notifications.component').then(module => module.NotificationsComponent), canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'care-tasks', component: CareTasksComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'care-conferences', component: CareConferencesComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
-  { path: 'care-plans', component: CarePlansComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
+  { path: 'care-plans', loadComponent: () => import('./components/care-plans/care-plans.component').then(module => module.CarePlansComponent), canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'symptoms', component: SymptomsComponent, canActivate: [authGuard], data: { roles: ['Patient'] } },
   { path: 'privacy', component: PrivacyComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'products', component: ProductsComponent, canActivate: [authGuard] },

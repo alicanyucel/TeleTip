@@ -1,11 +1,56 @@
 import { TestBed } from '@angular/core/testing';
 import { ToastrService } from 'ngx-toastr';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import Swal from 'sweetalert2';
 import { describe, expect, it, vi } from 'vitest';
 import { TelecareMutationsService } from '../../services/telecare-mutations.service';
 import { ClinicalRecordActionsComponent } from './clinical-record-actions.component';
 
 describe('ClinicalRecordActionsComponent', () => {
+  it('updates device details and emits a refresh after success', () => {
+    const update = vi.fn().mockReturnValue(of(undefined));
+    TestBed.configureTestingModule({
+      imports: [ClinicalRecordActionsComponent],
+      providers: [
+        { provide: TelecareMutationsService, useValue: { update } },
+        { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } }
+      ]
+    });
+    const fixture = TestBed.createComponent(ClinicalRecordActionsComponent);
+    const component = fixture.componentInstance;
+    component.record = { kind: 'devices', value: { id: 'device', name: 'Saat', serialNumber: '123', type: 0, isActive: true } };
+    const changed = vi.spyOn(component.changed, 'emit');
+    component.edit();
+    if (!component.device) throw new Error('Device form was not initialized.');
+    component.device.name = ' Yeni saat '; component.device.type = 1;
+    component.saveDevice();
+    expect(update).toHaveBeenCalledWith('devices', 'device', { name: 'Yeni saat', serialNumber: '123', type: 1 });
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('confirms device archival and blocks retries after an uncertain error', async () => {
+    const fire = vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true, isDenied: false, isDismissed: false });
+    const remove = vi.fn().mockReturnValue(throwError(() => new Error('network')));
+    TestBed.configureTestingModule({
+      imports: [ClinicalRecordActionsComponent],
+      providers: [
+        { provide: TelecareMutationsService, useValue: { delete: remove } },
+        { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } }
+      ]
+    });
+    try {
+      const fixture = TestBed.createComponent(ClinicalRecordActionsComponent);
+      const component = fixture.componentInstance;
+      component.record = { kind: 'devices', value: { id: 'device', name: 'Saat', serialNumber: '123', type: 0, isActive: true } };
+      await component.remove(); await component.remove();
+      expect(fire).toHaveBeenCalledOnce();
+      expect(fire.mock.calls[0][0]).toMatchObject({ text: expect.stringContaining('fiziksel cihazı kapatmaz') });
+      expect(remove).toHaveBeenCalledOnce();
+      expect(remove).toHaveBeenCalledWith('devices', 'device');
+      expect(component.deviceUncertain).toBe(true);
+    } finally { fire.mockRestore(); }
+  });
+
   it('preserves an unchanged measurement timestamp and device when updating', () => {
     const update = vi.fn().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({

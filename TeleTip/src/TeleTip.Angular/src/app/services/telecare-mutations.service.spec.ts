@@ -39,4 +39,17 @@ describe('TelecareMutationsService', () => {
     expect(verify.request.method).toBe('GET');
     verify.flush({ isValid: false });
   });
+
+  it('sends device changes and archival to the TeleCare device endpoints', () => {
+    const device = { name: 'Saat', serialNumber: '123', type: 1 };
+    service.update('devices', 'id/one', device).subscribe();
+    const update = http.expectOne(`${environment.apiUrl}/telecare/devices/id%2Fone`);
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toEqual(device);
+    update.flush(null);
+    service.delete('devices', 'id/one').subscribe();
+    const remove = http.expectOne(`${environment.apiUrl}/telecare/devices/id%2Fone`);
+    expect(remove.request.method).toBe('DELETE');
+    remove.flush(null);
+  });
 });

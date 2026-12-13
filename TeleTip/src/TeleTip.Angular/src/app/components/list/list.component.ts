@@ -89,6 +89,7 @@ export class ListComponent implements OnInit {
 
   canEdit(record: ClinicalRecord): boolean {
     const session = this.auth.session();
+    if (record.kind === 'devices') return session?.role === 'Patient' || session?.role === 'Doctor';
     if (session?.role !== 'Doctor') return false;
     return record.kind !== 'prescriptions' && record.kind !== 'reports' || record.value.doctorId === session.userId;
   }
@@ -122,7 +123,7 @@ export class ListComponent implements OnInit {
         break;
       case 'devices':
         request = this.telecare.devices().pipe(map(items => items.map(item => ({
-          id: item.id, title: item.name, detail: `${item.serialNumber} · ${item.isActive ? 'Aktif' : 'Pasif'}`
+          id: item.id, title: item.name, detail: `${item.serialNumber} · ${item.isActive ? 'Aktif' : 'Pasif'}`, clinical: { kind: 'devices', value: item }
         }))));
         break;
       case 'measurements':

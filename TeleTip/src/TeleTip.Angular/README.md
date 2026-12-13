@@ -18,6 +18,7 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | Acil durum | `/emergency` | Hasta, doktor ve operatör; uygulama içi kayıt ve filo işlemleri. **112 bağlantısı değildir.** |
 | Cihazlar ve IoT | `/devices`, `/iot-devices` | Hasta ve doktor; cihaz listesi, IoT cihaz ve ölçüm işlemleri. |
 | Sağlık kayıtları | `/measurements`, `/prescriptions`, `/reports`, `/analyses` | Hasta ve doktor; listeler, yetkiye bağlı kayıt ve blockchain işlemleri. |
+| Ölçüm analizi | `/measurement-insights` | Hasta ve yetkili doktor; ölçüm eğilimleri, özetler ve dönem karşılaştırması. |
 | DICOM | `/dicom` | Hasta ve doktor; dosya ve metadata işlemleri, görüntüleyici değil. |
 | Radyoloji | `/radiology` | Hasta ve doktor; radyoloji istekleri, raporlar ve rolüne uygun işlemler. |
 | Bildirimler | `/notifications` | Hasta ve doktor; gelen kutusu ve bildirim tercihleri. |
@@ -36,6 +37,10 @@ Kayıt listelerindeki arama, seçili metin alanlarında Türkçe büyük/küçü
 Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk aralığıyla listeye katılır, doktor saat teklif eder ve hasta teklifi kabul ederek görüşme oluşturabilir veya kaydını iptal edebilir.
 
 Bakım planlarında hasta kendi planlarını, doktor ise erişebildiği hastaların planlarını görüntüler. Plan sahibi doktor plan ve hedefleri yönetebilir, değerlendirme kaydedebilir; hasta ve yetkili doktor hedef ilerlemesini güncelleyebilir. Plan listesi sunucuda sayfalanır ve arama yalnızca yüklenen sayfayı kapsar; hedef ve değerlendirme listeleri istemcide sayfalanır. Planlar tıbbi değerlendirmenin yerine geçmez.
+
+Ölçüm analizi en fazla 90 günlük dönemleri, günlük/haftalık/aylık eğilimleri, takvimi, cihazları ve seçilen türün ayrıntılarını gösterir. Sonuçlar tıbbi yorum veya tanı değildir; UTC günleri yerel tarihten farklı olabilir. Sunucunun tür bazlı karşılaştırmaları farklı birimleri birleştirdiğinden birden fazla birim bulunan türlerde ayrıntı ve dönem karşılaştırması engellenir. Standart sapma en fazla 2.000 kayıt kullanır. Sayfalı ölçüm listelerinde arama yalnızca yüklenen sunucu sayfasındadır.
+
+Bildirim ekranında okunma durumu, özetler, tür/tarih/görüşme filtreleri ve filtreye göre toplu okundu işlemleri bulunur. Günlük özet 90, tarih aralığı filtresi 180 günle sınırlıdır. E-posta ve SMS tercihi teslim garantisi değildir; backend sağlayıcısının ayrıca yapılandırılması gerekir.
 
 Görüşme ajandasında yaklaşan, UTC günündeki, onayı eksik, tarih aralığındaki ve geçmiş görüşmeler ile durum özeti görüntülenebilir. Tarih aralığı yerel saatle girilir ve en fazla 90 gündür; yaklaşan ve onaysız listeler en fazla 50 kayıt gösterir. Görüşme ayrıntılarında katılım onay zamanları görüntülenebilir. Atanmış doktor hazırlık kontrolü kaydedebilir ve geçmişini görebilir. Bu kontrol hukuki onam veya klinik değerlendirmenin kanıtı değildir; işaretli maddeler doktorun beyanıdır.
 
@@ -64,6 +69,8 @@ Angular API adresi `src/app/environments/environment.ts` dosyasında `https://lo
 Görüşme sohbetinde canlı güncellemeler için `/hubs/consultation` SignalR bağlantısı kullanılır; `/hubs` proxy hedefi API adresinden bağımsızdır ve canlı sohbet sunucusuna göre ayarlanmalıdır. Canlı bağlantı yoksa sohbet geçmişi elle yenilenebilir ve mesajlar HTTP üzerinden gönderilir. Sunucu ortamında `/hubs` için WebSocket destekli proxy gerekir.
 
 Hasta ve doktorlar IoT cihazlarını ve cihaz ölçümlerini yönetebilir. Doktorlar ölçüm, reçete, rapor ve analiz listelerinde ilgili kaydın blockchain kaydını görüntüleyebilir, özetini kaydedebilir veya kaydı iptal edebilir. Zincir kaydını görüntülemek tek başına güncel sağlık kaydının bütünlüğünü doğrulamaz. Blockchain işlemleri yapılandırılmış ve erişilebilir bir backend entegrasyonu gerektirir.
+
+`/devices` sayfasında yetkili hasta ve doktorlar TeleCare cihaz kayıtlarını düzenleyebilir veya arşivleyebilir. Arşivleme cihazı fiziksel olarak kapatmaz ve veri gönderimini durdurduğunu garanti etmez. `/iot-devices` sayfası ayrı IoT endpoint'lerini kullanır.
 
 ## Docker
 
