@@ -9,10 +9,12 @@ import { AuthService } from '../../services/auth.service';
 import { TelecareService } from '../../services/telecare.service';
 import { ConsultationConnectionState, ConsultationRealtimeService } from '../../services/consultation-realtime.service';
 import { TelecareMutationsService } from '../../services/telecare-mutations.service';
+import { ConsultationWorkflowService, ConsultationWorkflowStatus } from '../../services/consultation-workflow.service';
+import { ConsultationReadinessComponent } from '../consultation-readiness/consultation-readiness.component';
 
 @Component({
   selector: 'app-consultation-detail',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, ConsultationReadinessComponent],
   providers: [ConsultationRealtimeService],
   template: `
     <a routerLink="/consultations">← Görüşmeler</a>
@@ -40,7 +42,19 @@ import { TelecareMutationsService } from '../../services/telecare-mutations.serv
             <button type="button" [disabled]="busy" (click)="deleteConsultation()">Kaydı sil</button>
           }
         </div>
+        <button type="button" [disabled]="workflowLoading || busy" (click)="loadWorkflowStatus()">Katılım ve durum bilgilerini getir</button>
+        @if (workflowFailed) { <p role="alert">Görüşme durum bilgileri yüklenemedi.</p> }
+        @if (workflowStatus; as state) {
+          <p>Hasta katılım onayı: {{ state.patientConfirmedAtUtc ? (state.patientConfirmedAtUtc | date:'dd.MM.yyyy HH:mm') : 'Henüz kaydedilmemiş' }}</p>
+          <p>Doktor katılım onayı: {{ state.doctorConfirmedAtUtc ? (state.doctorConfirmedAtUtc | date:'dd.MM.yyyy HH:mm') : 'Henüz kaydedilmemiş' }}</p>
+          @if (state.startedAtUtc) { <p>Başlangıç: {{ state.startedAtUtc | date:'dd.MM.yyyy HH:mm' }}</p> }
+          @if (state.endedAtUtc) { <p>Bitiş: {{ state.endedAtUtc | date:'dd.MM.yyyy HH:mm' }}</p> }
+          @if (state.cancellationReason) { <p>İptal nedeni: {{ state.cancellationReason }}</p> }
+        }
       </section>
+      @if (auth.session()?.role === 'Doctor' && c.doctorId === auth.session()?.userId) {
+        <app-consultation-readiness [consultationId]="c.id" [status]="c.status" />
+      }
       <section>
         <h2>Hasta gündemi</h2>
         @if (agendaFailed) { <p role="alert">Gündem yüklenemedi. <button type="button" (click)="loadAgenda()">Tekrar dene</button></p> }
@@ -133,6 +147,10 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
   failed = false;
   agendaFailed = false;
   messagesFailed = false;
+  workflowStatus: ConsultationWorkflowStatus | null = null;
+  workflowLoading = false;
+  workflowFailed = false;
+  private workflowRevision = 0;
   connectionState: ConsultationConnectionState = 'disconnected';
   private destroyed = false;
 
@@ -145,6 +163,7 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
     private readonly realtime: ConsultationRealtimeService,
     private readonly mutations: TelecareMutationsService,
     private readonly router: Router,
+    private readonly workflow: ConsultationWorkflowService,
   ) { this.id = route.snapshot.paramMap.get('id') ?? ''; }
 
   ngOnInit(): void { this.loadConsultation(); this.loadAgenda(); this.loadMessages(); this.connectRealtime(); }
@@ -165,10 +184,30 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
   }
 
   loadConsultation(): void {
+    this.workflowRevision++;
+    this.workflowStatus = null;
+    this.workflowFailed = false;
     this.failed = false;
     this.api.consultation(this.id).subscribe({
       next: value => { this.consultation = value; this.changeDetector.markForCheck(); },
       error: () => { this.failed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+  loadWorkflowStatus(): void {
+    if (this.workflowLoading || this.busy) return;
+    const revision = this.workflowRevision;
+    this.workflowLoading = true; this.workflowFailed = false; this.workflowStatus = null;
+    this.workflow.status(this.id).subscribe({
+      next: value => {
+        this.workflowLoading = false;
+        if (revision === this.workflowRevision) this.workflowStatus = value;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.workflowLoading = false;
+        if (revision === this.workflowRevision) this.workflowFailed = true;
+        this.changeDetector.markForCheck();
+      }
     });
   }
   loadAgenda(): void {

@@ -4,6 +4,8 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 
 Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk aralığıyla listeye katılır, doktor saat teklif eder ve hasta teklifi kabul ederek görüşme oluşturabilir veya kaydını iptal edebilir.
 
+Görüşme ajandasında yaklaşan, UTC günündeki, onayı eksik ve geçmiş görüşmeler ile durum özeti görüntülenebilir. Yaklaşan ve onaysız listeler en fazla 50 kayıt gösterir. Görüşme ayrıntılarında katılım onay zamanları görüntülenebilir. Atanmış doktor hazırlık kontrolü kaydedebilir ve geçmişini görebilir. Bu kontrol hukuki onam veya klinik değerlendirmenin kanıtı değildir; işaretli maddeler doktorun beyanıdır.
+
 Hasta ve doktorlar profillerini güncelleyebilir veya pasife alabilir. Profil değişiklikleri giriş hesabı bilgilerini değiştirmez; profilin pasife alınması giriş hesabını silmez. Doktorlar yetkili oldukları klinik kayıtları düzenleyebilir. Reçete ve rapor değişiklikleri mevcut sunucu bütünlük imzasını kaldırır; bu imza resmi e-imza veya e-reçete değildir.
 
 Acil durum ekranındaki kayıtlar uygulama içindir; resmi 112 entegrasyonu değildir. Gerçek acil durumlarda 112 aranmalıdır. Bu ekran otomatik güncellenmez, gösterilen durum ve konum bilgileri eski olabilir. Uçtan uca doğrulama yapılmadan gerçek acil durum operasyonlarında kullanılmamalıdır.

@@ -9,6 +9,7 @@ import { BlockchainRecordComponent } from '../blockchain-record/blockchain-recor
 import { DocumentSignatureComponent } from '../document-signature/document-signature.component';
 import { SignableDocument } from '../../services/telecare-mutations.service';
 import { ClinicalRecord, ClinicalRecordActionsComponent } from '../clinical-record-actions/clinical-record-actions.component';
+import { ConsultationAgendaComponent } from '../consultation-agenda/consultation-agenda.component';
 
 interface ListRow {
   id: string;
@@ -21,12 +22,13 @@ interface ListRow {
 @Component({
   selector: 'app-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent],
+  imports: [CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent, ConsultationAgendaComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>{{ title }}</h1>
     @if (route.snapshot.data['resource'] === 'consultations') {
       <a class="action-link" routerLink="/consultations/new">Yeni görüşme planla</a>
+      <app-consultation-agenda />
     }
     @if (route.snapshot.data['resource'] === 'analyses') {
       <p class="notice">Yapay zekâ sonuçları tanı değildir; bir sağlık profesyoneli tarafından değerlendirilmelidir.</p>
