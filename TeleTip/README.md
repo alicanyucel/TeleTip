@@ -1116,7 +1116,7 @@ Geçmiş sorgusu `items`, `page`, `pageSize` ve `totalCount` alanları olan bir 
 
 ## Görüntülü Görüşme ve Chat
 
-Angular arayüzünde görüşme ayrıntı sayfasına gömülü canlı görüntülü görüşme paneli bulunur. Panel yalnızca görüşme "Devam ediyor" (durum 1) iken gösterilir; kamera ve mikrofon izni sayfa açılınca istenir. Doktor teklifi (offer) başlatır, hasta yanıtlar. Kendi görüntünüz ve diğer katılımcının görüntüsü yan yana görünür; mikrofon ve kamera ayrı ayrı açılıp kapatılabilir. Sinyalleşme aynı `/hubs/consultation` SignalR bağlantısı üzerinden yapılır. Panel yalnızca STUN kullanır; TURN yapılandırılmamışsa farklı ağlarda bağlantı kurulamayabilir (aşağıdaki TURN bölümüne bakın).
+Angular arayüzünde görüşme ayrıntı sayfasına gömülü canlı görüntülü görüşme paneli bulunur. Panel yalnızca görüşme "Devam ediyor" (durum 1) iken gösterilir; kamera ve mikrofon izni sayfa açılınca istenir. Doktor teklifi (offer) başlatır, hasta yanıtlar. Kendi görüntünüz ve diğer katılımcının görüntüsü yan yana görünür; mikrofon ve kamera ayrı ayrı açılıp kapatılabilir. Sinyalleşme aynı `/hubs/consultation` SignalR bağlantısı üzerinden yapılır. Panel şu an ICE sunucusu olarak sabit bir STUN adresi kullanır ve backend'in TURN ICE endpoint'ini henüz çağırmaz; bu nedenle TURN yapılandırılsa bile farklı ağlarda bağlantı kurulamayabilir.
 
 Görüntülü görüşme test sayfası:
 
