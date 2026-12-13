@@ -6,5 +6,9 @@
     <label>Şifre<input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"></label>
     <button class="primary" type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Giriş yapılıyor…' : 'Giriş yap' }}</button>
   </form>
+  @if (auth.demoAvailable) {
+    <button type="button" (click)="enterDemo()" [disabled]="loading">Verisiz doktor demosu</button>
+    <p>Yalnızca yerel geliştirme: gerçek oturum açılmaz, API ve canlı bağlantılar kullanılamaz.</p>
+  }
   <p>Hesabınız yok mu? <a routerLink="/register">Kayıt olun</a></p>
 </section>

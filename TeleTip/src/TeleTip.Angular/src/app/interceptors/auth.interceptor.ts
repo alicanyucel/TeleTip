@@ -4,10 +4,16 @@ import { catchError, throwError } from 'rxjs';
 import { environment } from '../environments/environment';
 import { AuthService } from '../services/auth.service';
 import { ErrorService } from '../services/error.service';
+import { demoHttpError } from '../services/demo-http';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!req.url.startsWith(`${environment.apiUrl}/`)) return next(req);
   const auth = inject(AuthService);
+  if (auth.isDemo()) {
+    const error = demoHttpError();
+    inject(ErrorService).show(error);
+    return throwError(() => error);
+  }
+  if (!req.url.startsWith(`${environment.apiUrl}/`)) return next(req);
   const errors = inject(ErrorService);
   const token = auth.getToken();
   const isAuthRequest = req.url.startsWith(`${environment.apiUrl}/auth/`);

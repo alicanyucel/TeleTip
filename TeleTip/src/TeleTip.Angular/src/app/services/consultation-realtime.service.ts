@@ -24,6 +24,7 @@ export class ConsultationRealtimeService {
   constructor(private readonly auth: AuthService) {}
 
   async connect(id: string, onMessage: () => void, onState: (state: ConsultationConnectionState) => void): Promise<void> {
+    if (this.auth.isDemo()) throw new Error('Demo modunda canlı bağlantı kullanılamaz.');
     if (this.connection) throw new Error('Canlı bağlantı zaten başlatıldı.');
     this.stopped = false;
     const connection = this.createHub(() => {

@@ -2,6 +2,8 @@ import { HttpBackend, HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../environments/environment';
 import { EmergencyLocation, EmergencyLocationResponse } from './emergency.service';
+import { AuthService } from './auth.service';
+import { anonymousHttpClient } from './demo-http';
 
 export interface AmbulanceDeviceToken {
   ambulanceId: string;
@@ -14,8 +16,8 @@ export class EmergencyDeviceService {
   private readonly anonymousHttp: HttpClient;
   private readonly base = `${environment.apiUrl}/emergency`;
 
-  constructor(private readonly http: HttpClient, backend: HttpBackend) {
-    this.anonymousHttp = new HttpClient(backend);
+  constructor(private readonly http: HttpClient, backend: HttpBackend, auth: AuthService) {
+    this.anonymousHttp = anonymousHttpClient(backend, auth);
   }
 
   rotateToken(ambulanceId: string) {

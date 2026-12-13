@@ -93,6 +93,8 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 ## Development server
 
+Yerel geliştirme sunucusunda giriş ekranındaki **Verisiz doktor demosu** ile hesap oluşturmadan arayüz gezilebilir. Demo yalnızca `localhost` / `127.0.0.1` üzerinde ve development derlemesinde açılır; gerçek oturum oluşturmaz, veriler yüklenmez, API ve SignalR işlemleri engellenir. Üretim derlemesinde demo kapalıdır. Demo gerçek sağlık hizmeti veya yetkilendirme testi değildir.
+
 To start a local development server, run:
 
 ```bash

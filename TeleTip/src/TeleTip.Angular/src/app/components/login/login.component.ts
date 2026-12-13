@@ -16,12 +16,18 @@ export class LoginComponent {
   loading = false;
 
   constructor(
-    private readonly auth: AuthService,
+    public readonly auth: AuthService,
     private readonly errors: ErrorService,
     private readonly changeDetector: ChangeDetectorRef,
     private readonly router: Router,
     private readonly route: ActivatedRoute,
   ) {}
+
+  enterDemo(): void {
+    if (!this.auth.demoAvailable || this.loading) return;
+    this.auth.startDemo();
+    void this.router.navigateByUrl('/dashboard');
+  }
 
   submit(): void {
     if (this.loading) return;

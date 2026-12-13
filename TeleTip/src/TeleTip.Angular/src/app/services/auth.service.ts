@@ -8,9 +8,22 @@ import { AuthResponse, LoginRequest, RegisterRequest } from '../models/auth.mode
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly storageKey = 'teletip.session';
-  readonly session = signal<AuthResponse | null>(this.readSession());
+  private readonly demoKey = 'teletip.demo';
+  readonly isDemo = signal(this.demoAvailable && sessionStorage.getItem(this.demoKey) === '1');
+  readonly session = signal<AuthResponse | null>(this.isDemo() ? this.demoSession() : this.readSession());
 
   constructor(private readonly http: HttpClient) {}
+
+  get demoAvailable(): boolean {
+    return environment.enableDemo && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(window.location.hostname);
+  }
+
+  startDemo(): void {
+    if (!this.demoAvailable) throw new Error('Demo yalnızca yerel geliştirme ortamında kullanılabilir.');
+    sessionStorage.setItem(this.demoKey, '1');
+    this.isDemo.set(true);
+    this.session.set(this.demoSession());
+  }
 
   login(request: LoginRequest) {
     return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, request)
@@ -23,6 +36,7 @@ export class AuthService {
   }
 
   getToken(): string | null {
+    if (this.isDemo()) return null;
     const session = this.session();
     if (!session) return null;
     if (!this.isValidSession(session)) {
@@ -34,6 +48,8 @@ export class AuthService {
 
   logout(): void {
     sessionStorage.removeItem(this.storageKey);
+    sessionStorage.removeItem(this.demoKey);
+    this.isDemo.set(false);
     this.session.set(null);
   }
 
@@ -41,6 +57,8 @@ export class AuthService {
     if (!this.isValidSession(response)) {
       throw new Error('Sunucudan geçerli bir oturum alınamadı.');
     }
+    sessionStorage.removeItem(this.demoKey);
+    this.isDemo.set(false);
     sessionStorage.setItem(this.storageKey, JSON.stringify(response));
     this.session.set(response);
   }
@@ -67,5 +85,10 @@ export class AuthService {
     } catch {
       return false;
     }
+  }
+
+  private demoSession(): AuthResponse {
+    return { accessToken: '', tokenType: '', expiresAtUtc: '', userId: '', email: '',
+      firstName: 'Demo', lastName: 'Doktor', role: 'Doctor' };
   }
 }

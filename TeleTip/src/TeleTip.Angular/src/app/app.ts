@@ -23,6 +23,7 @@ import { ThemeService } from './services/theme.service';
     'Koyu tema <span aria-hidden="true">{{ theme.theme() === "dark" ? "açık" : "kapalı" }}</span></button>' +
     '</nav>' +
     '</header>' +
+    '@if (auth.isDemo()) { <p class="theme-warning" role="status">Yerel demo: Gerçek oturum yoktur; veriler ve API işlemleri kullanılamaz.</p> }' +
     '@if (theme.persistenceUnavailable()) { <p class="theme-warning" role="status">Tema tercihi bu tarayıcıda kaydedilemiyor; sayfa yenilenince sıfırlanabilir.</p> }' +
     '<main class="container"><router-outlet /></main>' +
     '<app-footer />',
