@@ -45,10 +45,12 @@ import { TelecareService } from '../../services/telecare.service';
         <a routerLink="/prescriptions"><i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i> Reçeteler</a>
         <a routerLink="/reports"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Raporlar</a>
         <a routerLink="/dicom"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> DICOM kayıtları</a>
+        <a routerLink="/radiology"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Radyoloji</a>
         <a routerLink="/analyses"><i class="fa-solid fa-microscope" aria-hidden="true"></i> Analizler</a>
         <a routerLink="/notifications"><i class="fa-solid fa-bell" aria-hidden="true"></i> Bildirimler</a>
         <a routerLink="/care-tasks"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Takip görevleri</a>
         <a routerLink="/care-conferences"><i class="fa-solid fa-users" aria-hidden="true"></i> Bakım toplantıları</a>
+        <a routerLink="/care-plans"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Bakım planları</a>
         <a routerLink="/privacy"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Kişisel verilerim</a>
         <a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> Ürünler</a>
         <a routerLink="/subscriptions"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Aboneliğim</a>

@@ -13,11 +13,13 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | Görüşmeler | `/consultations`, `/consultations/new`, `/consultations/:id` | Hasta ve doktor; liste, ajanda, planlama, durum, mesajlar ve hazırlık kontrolü. |
 | Bekleme listesi | `/waitlist` | Hasta ve doktor; uygunluk, teklif ve kabul işlemleri. |
 | Bakım toplantıları | `/care-conferences` | Hasta ve doktor; toplantı kayıtları, paylaşım izni, notlar, kararlar ve görevler. |
+| Bakım planları | `/care-plans` | Hasta ve doktor; planlar, hedef ilerlemesi ve doktor değerlendirmeleri. |
 | Takip görevleri | `/care-tasks` | Hasta ve doktor; toplantılardan oluşturulan görevler. |
 | Acil durum | `/emergency` | Hasta, doktor ve operatör; uygulama içi kayıt ve filo işlemleri. **112 bağlantısı değildir.** |
 | Cihazlar ve IoT | `/devices`, `/iot-devices` | Hasta ve doktor; cihaz listesi, IoT cihaz ve ölçüm işlemleri. |
 | Sağlık kayıtları | `/measurements`, `/prescriptions`, `/reports`, `/analyses` | Hasta ve doktor; listeler, yetkiye bağlı kayıt ve blockchain işlemleri. |
 | DICOM | `/dicom` | Hasta ve doktor; dosya ve metadata işlemleri, görüntüleyici değil. |
+| Radyoloji | `/radiology` | Hasta ve doktor; radyoloji istekleri, raporlar ve rolüne uygun işlemler. |
 | Bildirimler | `/notifications` | Hasta ve doktor; gelen kutusu ve bildirim tercihleri. |
 | Belirtiler | `/symptoms` | Hasta; belirti kaydı ve geçmişi. |
 | Kişisel veriler | `/privacy` | Hasta ve doktor; veri indirme ve kişisel veri başvuruları. |
@@ -33,6 +35,8 @@ Kayıt listelerindeki arama, seçili metin alanlarında Türkçe büyük/küçü
 
 Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk aralığıyla listeye katılır, doktor saat teklif eder ve hasta teklifi kabul ederek görüşme oluşturabilir veya kaydını iptal edebilir.
 
+Bakım planlarında hasta kendi planlarını, doktor ise erişebildiği hastaların planlarını görüntüler. Plan sahibi doktor plan ve hedefleri yönetebilir, değerlendirme kaydedebilir; hasta ve yetkili doktor hedef ilerlemesini güncelleyebilir. Plan listesi sunucuda sayfalanır ve arama yalnızca yüklenen sayfayı kapsar; hedef ve değerlendirme listeleri istemcide sayfalanır. Planlar tıbbi değerlendirmenin yerine geçmez.
+
 Görüşme ajandasında yaklaşan, UTC günündeki, onayı eksik, tarih aralığındaki ve geçmiş görüşmeler ile durum özeti görüntülenebilir. Tarih aralığı yerel saatle girilir ve en fazla 90 gündür; yaklaşan ve onaysız listeler en fazla 50 kayıt gösterir. Görüşme ayrıntılarında katılım onay zamanları görüntülenebilir. Atanmış doktor hazırlık kontrolü kaydedebilir ve geçmişini görebilir. Bu kontrol hukuki onam veya klinik değerlendirmenin kanıtı değildir; işaretli maddeler doktorun beyanıdır.
 
 Bakım toplantılarında hasta paylaşım izni yönetilir; yetkili kullanıcılar toplantı notlarını, kararları ve takip görevlerini görebilir. Doktorlar kayıt oluşturabilir, izin varsa doktor davet edebilir ve görev ekleyebilir. Bekleyen davetler liste API'sinde görünmediğinden daveti kabul etmek için güvenli yoldan edinilmiş toplantı numarası gerekir. Bu ekran görüntülü toplantı veya bildirim teslimi sağlamaz. Doktorun isteğe bağlı yapay zekâ özeti, toplantı bilgilerini ve hastanın son ölçümlerini sunucuda yapılandırılan servise gönderebilir; gerekli izinler önceden doğrulanmalıdır. Sonuç klinik karar değildir.
@@ -44,6 +48,8 @@ Acil durum ekranındaki kayıtlar uygulama içindir; resmi 112 entegrasyonu değ
 Acil durum servislerinde harita rotası ve tahmin işlemleri konumları sunucuda yapılandırılan harita sağlayıcısına gönderebilir; bu işlemler canlı trafik veya resmi acil araç yönlendirmesi sağlamaz. Ambulans cihaz anahtarları ve tek kullanımlık paylaşım kapsülleri için servis metotları mevcuttur; bunlara yönelik ekran henüz yoktur. Bu belirteçler gizlidir, saklanmamalı veya URL'ye eklenmemelidir. Kapsülü elinde bulunduran kişi, kapsül geçerliyken izin verilen sağlık özetini görebilir.
 
 DICOM ekranı dosya yükleme/indirme ve metadata işlemlerini sunar; görüntüleyici veya tanı aracı değildir. İsteğe bağlı metadata yorumu için sağlık bilgileri içerebilen metadata sunucuda yapılandırılan yapay zekâ servisine gönderilir; piksel verisi analiz edilmez.
+
+Radyoloji ekranında doktor istek oluşturabilir, atama yapabilir; atanan doktor rapor ve iş durumunu yönetebilir. Hasta kendi istek ve raporlarını, taslak ve ön rapor etiketleriyle görüntüler. İstek, iş listesi ve rapor listesi sunucuda en fazla 200 kayıtla sınırlıdır; arama ve sayfalama yüklenen kayıtlar üzerinde çalışır. İmzalama ve doğrulama, resmi elektronik imza veya imzalayanın kimlik doğrulaması değil, sunucu bütünlük kaydıdır. Düzeltme rapor içeriğini değiştirir ve mevcut bütünlük imzasını kaldırır. Kritik sonuç için uygulama içi onay bildirim teslimini garanti etmez; önceki onay durumu listede gösterilmez. Canlı klinik kullanım öncesinde yetkilendirme ve iş akışları uçtan uca doğrulanmalıdır.
 
 ## Bağımlılıklar ve API
 

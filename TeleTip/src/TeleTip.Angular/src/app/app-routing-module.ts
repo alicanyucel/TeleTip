@@ -21,6 +21,7 @@ import { ProfileComponent } from './components/profile/profile.component';
 import { EmergencyComponent } from './components/emergency/emergency.component';
 import { DicomComponent } from './components/dicom/dicom.component';
 import { CareConferencesComponent } from './components/care-conferences/care-conferences.component';
+import { CarePlansComponent } from './components/care-plans/care-plans.component';
 
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -30,6 +31,7 @@ const routes: Routes = [
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'emergency', component: EmergencyComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor', 'Operator'] } },
   { path: 'dicom', component: DicomComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
+  { path: 'radiology', loadComponent: () => import('./components/radiology/radiology.component').then(module => module.RadiologyComponent), canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'patients', component: ListComponent, canActivate: [authGuard], data: { title: 'Hastalarım', resource: 'patients', roles: ['Doctor'] } },
   { path: 'doctors', component: ListComponent, canActivate: [authGuard], data: { title: 'Doktorlar', resource: 'doctors', roles: ['Patient', 'Doctor'] } },
   { path: 'consultations/new', component: ConsultationCreateComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
@@ -45,6 +47,7 @@ const routes: Routes = [
   { path: 'notifications', component: NotificationsComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'care-tasks', component: CareTasksComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'care-conferences', component: CareConferencesComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
+  { path: 'care-plans', component: CarePlansComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'symptoms', component: SymptomsComponent, canActivate: [authGuard], data: { roles: ['Patient'] } },
   { path: 'privacy', component: PrivacyComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'products', component: ProductsComponent, canActivate: [authGuard] },

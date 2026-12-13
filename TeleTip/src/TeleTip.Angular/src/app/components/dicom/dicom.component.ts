@@ -41,6 +41,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
     @for (study of (studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes'] | paginate:searchPage); track study.id) {
       <article class="card list-item">
         <strong>{{ study.originalFileName }}</strong>
+        <span>Kayıt numarası: {{ study.id }}</span>
         <span>{{ study.modality || 'Modalite belirtilmemiş' }} · {{ study.status }}</span>
         <span>{{ study.studyDescription || 'Çalışma açıklaması yok' }}</span>
         <time>{{ study.createdAt | date:'dd.MM.yyyy HH:mm' }}</time>
