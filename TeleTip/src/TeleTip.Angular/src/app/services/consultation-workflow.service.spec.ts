@@ -45,5 +45,10 @@ describe('ConsultationWorkflowService', () => {
     const history = http.expectOne('/api/telecare/agenda/history?page=2');
     expect(history.request.method).toBe('GET');
     history.flush({ page: 2, pageSize: 25, totalCount: 26, items: [] });
+    api.calendar('2030-01-01T10:00:00.000Z', '2030-01-02T10:00:00.000Z').subscribe();
+    const calendar = http.expectOne(request => request.url === '/api/telecare/agenda/calendar');
+    expect(calendar.request.params.get('fromUtc')).toBe('2030-01-01T10:00:00.000Z');
+    expect(calendar.request.params.get('toUtc')).toBe('2030-01-02T10:00:00.000Z');
+    calendar.flush([]);
   });
 });

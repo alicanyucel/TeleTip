@@ -27,9 +27,15 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [KVKK ve GDPR](#kvkk-ve-gdpr)
 - [Proje Yapısı](#proje-yapısı)
 - [Test ve Codecov Coverage](#test-ve-codecov-coverage)
-- [Angular 22 FrontEnd](#Angular22-FrontEnd)
+- [Angular arayüzü](#angular-arayüzü)
 - [Mobil Proje](Mobil-Proje)
 - [Lisans](#lisans)
+
+## Angular arayüzü
+
+Angular uygulamasında giriş ve kayıt, genel bakış, profil, hasta ve doktor listeleri, görüşmeler ve bekleme listesi, bakım toplantıları ve takip görevleri, acil durum kayıtları, cihaz ve IoT yönetimi, sağlık kayıtları, DICOM, belirtiler, bildirimler, kişisel veriler, ürünler ve abonelik sayfaları bulunur. Görüşme ayrıntıları gündem ve mesajlaşmayı da içerir.
+
+Sayfaların rotaları, erişim rolleri, çalışma adımları ve sınırlamaları için [Angular README](src/TeleTip.Angular/README.md) dosyasına bakın. Bazı backend iş akışlarının ekranları henüz yoktur; canlı görüntülü görüşme ekranı bulunmaz. Acil durum ekranı **112'ye bağlı değildir** ve gerçek acil durumlarda 112 aranmalıdır.
 
 ## Teknolojiler
 

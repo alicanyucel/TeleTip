@@ -1,0 +1,63 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CareConferenceService } from './care-conference.service';
+
+describe('CareConferenceService', () => {
+  let api: CareConferenceService;
+  let http: HttpTestingController;
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    api = TestBed.inject(CareConferenceService);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('uses the conference routes, explicit consent and mutation contracts', () => {
+    api.list().subscribe();
+    http.expectOne('/api/care-conferences').flush([]);
+    api.details('id/one').subscribe();
+    http.expectOne('/api/care-conferences/id%2Fone').flush({});
+    api.create('patient', 'Başlık', '2030-01-01T10:00:00Z').subscribe();
+    const create = http.expectOne('/api/care-conferences');
+    expect(create.request.body).toEqual({ patientId: 'patient', title: 'Başlık', scheduledAt: '2030-01-01T10:00:00Z' });
+    create.flush({});
+    api.consent('id', false).subscribe();
+    const consent = http.expectOne('/api/care-conferences/id/sharing-consent');
+    expect(consent.request.method).toBe('PUT');
+    expect(consent.request.body).toEqual({ consented: false });
+    consent.flush({});
+    api.invite('id', 'doctor').subscribe();
+    const invite = http.expectOne('/api/care-conferences/id/participants');
+    expect(invite.request.body).toEqual({ doctorId: 'doctor' });
+    invite.flush({});
+    api.accept('id').subscribe();
+    http.expectOne('/api/care-conferences/id/participants/accept').flush({});
+    api.status('id', 2).subscribe();
+    const status = http.expectOne('/api/care-conferences/id/status');
+    expect(status.request.body).toEqual({ status: 2 });
+    status.flush({});
+    api.addNote('id', 'note').subscribe();
+    const note = http.expectOne('/api/care-conferences/id/notes');
+    expect(note.request.body).toEqual({ content: 'note' });
+    note.flush({});
+    api.addDecision('id', 'decision').subscribe();
+    const decision = http.expectOne('/api/care-conferences/id/decisions');
+    expect(decision.request.body).toEqual({ decision: 'decision' });
+    decision.flush({});
+    api.addActionItem('id', 'doctor', 'task', null).subscribe();
+    const task = http.expectOne('/api/care-conferences/id/action-items');
+    expect(task.request.body).toEqual({ assignedDoctorId: 'doctor', description: 'task', dueAt: null });
+    task.flush({});
+    api.updateActionItemStatus('task/id', 2).subscribe();
+    const taskStatus = http.expectOne('/api/care-conferences/action-items/task%2Fid/status');
+    expect(taskStatus.request.method).toBe('PUT');
+    expect(taskStatus.request.body).toEqual({ status: 2 });
+    taskStatus.flush({});
+    api.generateAiSummary('id').subscribe();
+    const summary = http.expectOne('/api/care-conferences/id/ai-summary');
+    expect(summary.request.method).toBe('POST');
+    summary.flush({});
+  });
+});

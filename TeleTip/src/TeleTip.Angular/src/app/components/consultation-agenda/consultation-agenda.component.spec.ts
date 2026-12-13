@@ -26,4 +26,22 @@ describe('ConsultationAgendaComponent', () => {
     expect(fixture.componentInstance.items).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('Ajanda yüklenemedi');
   });
+
+  it('rejects invalid and over-90-day calendar ranges and sends valid local dates as UTC', () => {
+    const calendar = vi.fn().mockReturnValue(of([]));
+    TestBed.configureTestingModule({
+      imports: [ConsultationAgendaComponent],
+      providers: [provideRouter([]), { provide: ConsultationWorkflowService, useValue: { calendar } }]
+    });
+    const component = TestBed.createComponent(ConsultationAgendaComponent).componentInstance;
+    component.from = '2030-01-01T10:00';
+    component.to = '2030-04-02T10:01';
+    component.loadCalendar();
+    expect(component.rangeError).toBe(true);
+    expect(calendar).not.toHaveBeenCalled();
+    component.to = '2030-01-02T10:00';
+    component.loadCalendar();
+    expect(calendar).toHaveBeenCalledWith(new Date(component.from).toISOString(), new Date(component.to).toISOString());
+    expect(component.rangeError).toBe(false);
+  });
 });

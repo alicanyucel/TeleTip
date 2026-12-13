@@ -50,6 +50,9 @@ export class ConsultationWorkflowService {
   history(page: number) {
     return this.http.get<Page<Consultation>>(`${this.agenda}/history`, { params: { page } });
   }
+  calendar(fromUtc: string, toUtc: string) {
+    return this.http.get<Consultation[]>(`${this.agenda}/calendar`, { params: { fromUtc, toUtc } });
+  }
   summary() { return this.http.get<ConsultationAgendaSummary>(`${this.agenda}/summary`); }
   readinessHistory(id: string) {
     return this.http.get<ReadinessChecklist[]>(`${this.url(id)}/readiness-checklist`);

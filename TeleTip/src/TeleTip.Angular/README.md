@@ -1,10 +1,37 @@
-# TeleTip Angular
+# Teletıp Angular
 
 Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Backend'deki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Canlı görüntülü görüşme ekranları henüz mevcut değildir.
 
+## Angular sayfaları
+
+| Sayfa | Rota | Erişim ve kapsam |
+| --- | --- | --- |
+| Giriş ve kayıt | `/login`, `/register` | Herkese açık; hesap oluşturma ve oturum açma. |
+| Genel bakış | `/dashboard` | Giriş yapan kullanıcı; role göre bağlantılar ve özet. |
+| Profil | `/profile` | Hasta ve doktor; profil güncelleme ve pasife alma. |
+| Hasta ve doktorlar | `/patients`, `/doctors` | Hasta listesi doktora; doktor listesi hasta ve doktora açık. |
+| Görüşmeler | `/consultations`, `/consultations/new`, `/consultations/:id` | Hasta ve doktor; liste, ajanda, planlama, durum, mesajlar ve hazırlık kontrolü. |
+| Bekleme listesi | `/waitlist` | Hasta ve doktor; uygunluk, teklif ve kabul işlemleri. |
+| Bakım toplantıları | `/care-conferences` | Hasta ve doktor; toplantı kayıtları, paylaşım izni, notlar, kararlar ve görevler. |
+| Takip görevleri | `/care-tasks` | Hasta ve doktor; toplantılardan oluşturulan görevler. |
+| Acil durum | `/emergency` | Hasta, doktor ve operatör; uygulama içi kayıt ve filo işlemleri. **112 bağlantısı değildir.** |
+| Cihazlar ve IoT | `/devices`, `/iot-devices` | Hasta ve doktor; cihaz listesi, IoT cihaz ve ölçüm işlemleri. |
+| Sağlık kayıtları | `/measurements`, `/prescriptions`, `/reports`, `/analyses` | Hasta ve doktor; listeler, yetkiye bağlı kayıt ve blockchain işlemleri. |
+| DICOM | `/dicom` | Hasta ve doktor; dosya ve metadata işlemleri, görüntüleyici değil. |
+| Bildirimler | `/notifications` | Hasta ve doktor; gelen kutusu ve bildirim tercihleri. |
+| Belirtiler | `/symptoms` | Hasta; belirti kaydı ve geçmişi. |
+| Kişisel veriler | `/privacy` | Hasta ve doktor; veri indirme ve kişisel veri başvuruları. |
+| Ürünler | `/products` | Giriş yapan kullanıcı; ürün ve stok yönetimi. |
+| Abonelik | `/subscriptions`, `/subscriptions/success`, `/subscriptions/failure` | Hasta ve doktor; abonelik ve ödeme dönüşü. |
+| Sayfa bulunamadı | `/not-found` | Bilinmeyen adresler bu sayfaya yönlendirilir. |
+
+Roller ön yüz rotalarını sınırlar; kayıt bazında nihai yetki kontrolünü backend yapar. Sayfaların varlığı, bütün backend endpointlerinin veya harici entegrasyonların tamamlandığı anlamına gelmez.
+
 Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk aralığıyla listeye katılır, doktor saat teklif eder ve hasta teklifi kabul ederek görüşme oluşturabilir veya kaydını iptal edebilir.
 
-Görüşme ajandasında yaklaşan, UTC günündeki, onayı eksik ve geçmiş görüşmeler ile durum özeti görüntülenebilir. Yaklaşan ve onaysız listeler en fazla 50 kayıt gösterir. Görüşme ayrıntılarında katılım onay zamanları görüntülenebilir. Atanmış doktor hazırlık kontrolü kaydedebilir ve geçmişini görebilir. Bu kontrol hukuki onam veya klinik değerlendirmenin kanıtı değildir; işaretli maddeler doktorun beyanıdır.
+Görüşme ajandasında yaklaşan, UTC günündeki, onayı eksik, tarih aralığındaki ve geçmiş görüşmeler ile durum özeti görüntülenebilir. Tarih aralığı yerel saatle girilir ve en fazla 90 gündür; yaklaşan ve onaysız listeler en fazla 50 kayıt gösterir. Görüşme ayrıntılarında katılım onay zamanları görüntülenebilir. Atanmış doktor hazırlık kontrolü kaydedebilir ve geçmişini görebilir. Bu kontrol hukuki onam veya klinik değerlendirmenin kanıtı değildir; işaretli maddeler doktorun beyanıdır.
+
+Bakım toplantılarında hasta paylaşım izni yönetilir; yetkili kullanıcılar toplantı notlarını, kararları ve takip görevlerini görebilir. Doktorlar kayıt oluşturabilir, izin varsa doktor davet edebilir ve görev ekleyebilir. Bekleyen davetler liste API'sinde görünmediğinden daveti kabul etmek için güvenli yoldan edinilmiş toplantı numarası gerekir. Bu ekran görüntülü toplantı veya bildirim teslimi sağlamaz. Doktorun isteğe bağlı yapay zekâ özeti, toplantı bilgilerini ve hastanın son ölçümlerini sunucuda yapılandırılan servise gönderebilir; gerekli izinler önceden doğrulanmalıdır. Sonuç klinik karar değildir.
 
 Hasta ve doktorlar profillerini güncelleyebilir veya pasife alabilir. Profil değişiklikleri giriş hesabı bilgilerini değiştirmez; profilin pasife alınması giriş hesabını silmez. Doktorlar yetkili oldukları klinik kayıtları düzenleyebilir. Reçete ve rapor değişiklikleri mevcut sunucu bütünlük imzasını kaldırır; bu imza resmi e-imza veya e-reçete değildir.
 

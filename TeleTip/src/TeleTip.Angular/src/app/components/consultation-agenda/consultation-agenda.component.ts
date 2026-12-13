@@ -1,16 +1,17 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { map, Observable } from 'rxjs';
 import { Consultation } from '../../models/telecare.model';
 import { ConsultationAgendaSummary, ConsultationWorkflowService } from '../../services/consultation-workflow.service';
 
-type AgendaFilter = 'upcoming' | 'today' | 'unconfirmed' | 'history';
+type AgendaFilter = 'upcoming' | 'today' | 'unconfirmed' | 'history' | 'calendar';
 type AgendaResult = { items: Consultation[]; page: number; pageSize: number; totalCount: number };
 
 @Component({
   selector: 'app-consultation-agenda',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, FormsModule],
   template: `
     <section>
       <h2>Görüşme ajandası</h2>
@@ -22,6 +23,13 @@ type AgendaResult = { items: Consultation[]; page: number; pageSize: number; tot
         <button type="button" [disabled]="loading" (click)="load('history')">Geçmiş</button>
         <button type="button" [disabled]="summaryLoading" (click)="loadSummary()">Durum özeti</button>
       </div>
+      <form class="form-card" #rangeForm="ngForm" (ngSubmit)="rangeForm.valid && loadCalendar()">
+        <h3>Tarih aralığı</h3>
+        <label>Başlangıç<input type="datetime-local" name="from" [(ngModel)]="from" required></label>
+        <label>Bitiş<input type="datetime-local" name="to" [(ngModel)]="to" required></label>
+        <button type="submit" [disabled]="loading || rangeForm.invalid">Takvimi getir</button>
+      </form>
+      @if (rangeError) { <p role="alert">Bitiş başlangıçtan sonra olmalı ve aralık 90 günü aşmamalıdır.</p> }
       @if (summaryLoading) { <p>Özet yükleniyor…</p> }
       @if (summaryFailed) { <p role="alert">Ajanda özeti yüklenemedi.</p> }
       @if (summary; as data) {
@@ -61,13 +69,16 @@ export class ConsultationAgendaComponent {
   summary: ConsultationAgendaSummary | null = null;
   summaryLoading = false;
   summaryFailed = false;
+  from = '';
+  to = '';
+  rangeError = false;
 
   constructor(private readonly api: ConsultationWorkflowService, private readonly changeDetector: ChangeDetectorRef) {}
 
   statusLabel(status: number): string {
     return ['Planlandı', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'][status] ?? `Bilinmeyen durum: ${status}`;
   }
-  load(filter: AgendaFilter, page = 1): void {
+  load(filter: Exclude<AgendaFilter, 'calendar'>, page = 1): void {
     if (this.loading) return;
     this.filter = filter; this.loading = true; this.failed = false; this.loaded = false; this.items = [];
     let request: Observable<AgendaResult>;
@@ -77,6 +88,24 @@ export class ConsultationAgendaComponent {
       const source = filter === 'upcoming' ? this.api.upcoming() : filter === 'today' ? this.api.today() : this.api.unconfirmed();
       request = source.pipe(map(items => ({ items, page: 1, pageSize: items.length, totalCount: items.length })));
     }
+    this.receive(request);
+  }
+  loadCalendar(): void {
+    if (this.loading) return;
+    const from = new Date(this.from);
+    const to = new Date(this.to);
+    const duration = to.getTime() - from.getTime();
+    if (!Number.isFinite(duration) || duration <= 0 || duration > 90 * 24 * 60 * 60 * 1000) {
+      this.rangeError = true;
+      return;
+    }
+    this.rangeError = false;
+    this.filter = 'calendar'; this.loading = true; this.failed = false; this.loaded = false; this.items = [];
+    this.receive(this.api.calendar(from.toISOString(), to.toISOString()).pipe(
+      map(items => ({ items, page: 1, pageSize: items.length, totalCount: items.length }))
+    ));
+  }
+  private receive(request: Observable<AgendaResult>): void {
     request.subscribe({
       next: result => {
         this.items = result.items; this.page = result.page; this.pageSize = result.pageSize;

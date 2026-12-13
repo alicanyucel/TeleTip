@@ -20,6 +20,7 @@ import { IoTDevicesComponent } from './components/iot-devices/iot-devices.compon
 import { ProfileComponent } from './components/profile/profile.component';
 import { EmergencyComponent } from './components/emergency/emergency.component';
 import { DicomComponent } from './components/dicom/dicom.component';
+import { CareConferencesComponent } from './components/care-conferences/care-conferences.component';
 
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -43,6 +44,7 @@ const routes: Routes = [
   { path: 'analyses', component: ListComponent, canActivate: [authGuard], data: { title: 'Analizler', resource: 'analyses', roles: ['Patient', 'Doctor'] } },
   { path: 'notifications', component: NotificationsComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'care-tasks', component: CareTasksComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
+  { path: 'care-conferences', component: CareConferencesComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'symptoms', component: SymptomsComponent, canActivate: [authGuard], data: { roles: ['Patient'] } },
   { path: 'privacy', component: PrivacyComponent, canActivate: [authGuard], data: { roles: ['Patient', 'Doctor'] } },
   { path: 'products', component: ProductsComponent, canActivate: [authGuard] },
