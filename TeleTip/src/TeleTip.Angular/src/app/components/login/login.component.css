@@ -1,0 +1,72 @@
+.demo-divider {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: 1.5rem 0 1.15rem;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.demo-divider::before,
+.demo-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.demo-panel {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem;
+  border: 1px dashed var(--input-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--page-bg));
+}
+.demo-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .2rem .6rem;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+}
+.demo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  width: 100%;
+  padding: .7rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--button-bg);
+  color: var(--accent);
+  font-weight: 700;
+  transition: background-color .15s, transform .1s;
+}
+.demo-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--button-bg));
+}
+.demo-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.demo-hint {
+  margin: 0;
+  font-size: .84rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.auth-footer {
+  margin: 1.35rem 0 0;
+  text-align: center;
+}

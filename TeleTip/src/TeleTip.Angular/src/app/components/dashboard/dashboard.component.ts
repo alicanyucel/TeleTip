@@ -18,7 +18,7 @@ import { TelecareService } from '../../services/telecare.service';
       </div>
     } @else {
       <p>Sağlık hizmetlerinize genel bakış.</p>
-      @if (auth.isDemo()) { <p>Demo ekranı verisizdir. Sayfalardaki API işlemleri engellenir.</p> }
+      @if (auth.isDemo()) { <p class="notice"><i class="fa-solid fa-flask" aria-hidden="true"></i> Demo ekranı verisizdir. Sayfalardaki API işlemleri engellenir.</p> }
       @if (!auth.session()) { <p>Özet bilgilerinizi görmek için <a routerLink="/login">giriş yapın</a>.</p> }
       @if (loading) { <p>Özet yükleniyor…</p> }
       @if (failed) { <p role="alert">Özet yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }

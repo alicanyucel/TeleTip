@@ -7,8 +7,17 @@
     <button class="primary" type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Giriş yapılıyor…' : 'Giriş yap' }}</button>
   </form>
   @if (auth.demoAvailable) {
-    <button type="button" (click)="enterDemo()" [disabled]="loading">Verisiz doktor demosu</button>
-    <p>Yalnızca yerel geliştirme: gerçek oturum açılmaz, API ve canlı bağlantılar kullanılamaz.</p>
+    <div class="demo-divider" role="separator"><span>veya</span></div>
+    <section class="demo-panel" aria-label="Yerel demo">
+      <div class="demo-panel-head">
+        <span class="demo-badge"><i class="fa-solid fa-flask" aria-hidden="true"></i> Yerel Geliştirme</span>
+      </div>
+      <button type="button" class="demo-btn" (click)="enterDemo()" [disabled]="loading">
+        <i class="fa-solid fa-user-doctor" aria-hidden="true"></i>
+        Doktor arayüzünü demo olarak aç
+      </button>
+      <p class="demo-hint">Gerçek oturum açılmaz; API istekleri ve canlı bağlantılar devre dışıdır.</p>
+    </section>
   }
-  <p>Hesabınız yok mu? <a routerLink="/register">Kayıt olun</a></p>
+  <p class="auth-footer">Hesabınız yok mu? <a routerLink="/register">Kayıt olun</a></p>
 </section>
