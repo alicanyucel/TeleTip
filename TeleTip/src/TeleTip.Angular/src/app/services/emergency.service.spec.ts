@@ -36,6 +36,10 @@ describe('EmergencyService', () => {
     const dispatch = http.expectOne(`${environment.apiUrl}/emergency/incidents/id/dispatch`);
     expect(dispatch.request.method).toBe('POST');
     dispatch.flush({});
+    service.cancelAmbulanceAssignment('id').subscribe();
+    const cancelAssignment = http.expectOne(`${environment.apiUrl}/emergency/incidents/id/cancel-ambulance-assignment`);
+    expect(cancelAssignment.request.method).toBe('POST');
+    cancelAssignment.flush({});
     service.updateLocation('id', location).subscribe();
     const update = http.expectOne(`${environment.apiUrl}/emergency/incidents/id/patient-location`);
     expect(update.request.method).toBe('PUT');
@@ -59,6 +63,16 @@ describe('EmergencyService', () => {
     expect(ambulance.request.method).toBe('PUT');
     expect(ambulance.request.body).toEqual({ status: 4 });
     ambulance.flush({});
+    service.updateAmbulanceStatus('id', 0).subscribe();
+    const reactivate = http.expectOne(`${environment.apiUrl}/emergency/ambulances/id/status`);
+    expect(reactivate.request.method).toBe('PUT');
+    expect(reactivate.request.body).toEqual({ status: 0 });
+    reactivate.flush({});
+    service.updateAvailability('id', true, ['AED', 'Oksijen']).subscribe();
+    const availability = http.expectOne(`${environment.apiUrl}/emergency/ambulances/id/availability`);
+    expect(availability.request.method).toBe('PUT');
+    expect(availability.request.body).toEqual({ available: true, capabilities: ['AED', 'Oksijen'] });
+    availability.flush({});
   });
 
   it('preserves explicit consent for emergency sharing', () => {

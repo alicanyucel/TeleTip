@@ -49,6 +49,39 @@ public sealed class EmergencyIncidentTests
     }
 
     [Fact]
+    public void CancelAmbulanceAssignment_LeavesIncidentClaimedAndAllowsReassignment()
+    {
+        var incident = EmergencyIncident.Create(Guid.NewGuid(), 41, 29, null, null).Value;
+        var operatorId = Guid.NewGuid();
+        incident.AssignOperator(operatorId);
+        incident.AssignAmbulance(Guid.NewGuid());
+
+        incident.CancelAmbulanceAssignment();
+
+        incident.Status.Should().Be(EmergencyIncidentStatus.OperatorAssigned);
+        incident.OperatorId.Should().Be(operatorId);
+        incident.AmbulanceId.Should().BeNull();
+        incident.DispatchedAt.Should().BeNull();
+        var replacement = Guid.NewGuid();
+        incident.AssignAmbulance(replacement);
+        incident.AmbulanceId.Should().Be(replacement);
+    }
+
+    [Fact]
+    public void CancelAmbulanceAssignment_AfterArrival_ShouldFail()
+    {
+        var incident = EmergencyIncident.Create(Guid.NewGuid(), 41, 29, null, null).Value;
+        incident.AssignOperator(Guid.NewGuid());
+        incident.AssignAmbulance(Guid.NewGuid());
+        incident.UpdateStatus(EmergencyIncidentStatus.Arrived);
+
+        var act = () => incident.CancelAmbulanceAssignment();
+
+        act.Should().Throw<InvalidOperationException>();
+        incident.Status.Should().Be(EmergencyIncidentStatus.Arrived);
+    }
+
+    [Fact]
     public void UpdateStatus_RequiresArrivalBeforeCompletion()
     {
         var incident = EmergencyIncident.Create(Guid.NewGuid(), 41.0082, 28.9784, null, null).Value;

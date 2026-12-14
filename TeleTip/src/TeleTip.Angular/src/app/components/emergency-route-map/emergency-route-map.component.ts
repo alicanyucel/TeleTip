@@ -1,7 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, Input, OnChanges, OnDestroy } from '@angular/core';
 import { HubConnection, HubConnectionBuilder } from '@microsoft/signalr';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { EmergencyAmbulance, EmergencyIncident, EmergencyRoute, EmergencyService } from '../../services/emergency.service';
 import { getHubUrl } from '../../services/mobile-hub-url';
@@ -35,25 +35,36 @@ interface SvgPoint { x: number; y: number; }
     <section class="track-card" aria-label="Canlı ambulans ve rota takibi">
       <div class="track-head">
         <h4><i class="fa-solid fa-route" aria-hidden="true"></i> Canlı Ambulans ve Rota Takibi</h4>
-        @if (incident.ambulanceId && liveEnabled) {
-          <span class="live-pill"><span class="live-dot"></span> Canlı takip aktif (15 sn)</span>
-        } @else if (!incident.ambulanceId) {
+        @if (ambulanceId && liveEnabled) {
+          <span class="live-pill"><span class="live-dot"></span> Otomatik yenileme (15 sn)</span>
+        } @else if (!ambulanceId) {
           <span class="badge-wait"><i class="fa-regular fa-clock" aria-hidden="true"></i> Ambulans bekleniyor</span>
         }
       </div>
 
-      @if (!incident.ambulanceId) {
+      @if (trackingFailed) {
+        <p role="alert">Ambulans konumu yüklenemedi. Gösterilen bilgilerin güncel olduğunu varsaymayın.</p>
+      }
+      @if (!ambulanceId) {
         <p class="muted">Bu olaya henüz ambulans atanmadığı için rota çizilemiyor.</p>
       } @else {
+        @if (previewAmbulance) {
+          <p>Yönettiğiniz olaylarda araç görevi bulunamadı. Son bilinen konum gösteriliyor; bu çizim bir yol haritası değildir.</p>
+        }
+        @if (ambulance?.locationIsStale) {
+          <p role="alert">Araç konumu eski; canlı konum olarak değerlendirmeyin.</p>
+        }
         <div class="eta-grid">
+          @if (!previewAmbulance) {
           <div class="eta-box">
             <small>Tahmini Kalan Süre</small>
-            <strong>{{ etaMinutes !== null ? etaMinutes + ' dk' : 'Hesaplanıyor…' }}</strong>
+            <strong>{{ etaMinutes !== null ? etaMinutes + ' dk' : 'Kullanılamıyor' }}</strong>
           </div>
           <div class="eta-box">
             <small>Kalan Mesafe</small>
-            <strong>{{ distanceKm !== null ? (distanceKm | number:'1.1-2') + ' km' : 'Hesaplanıyor…' }}</strong>
+            <strong>{{ distanceKm !== null ? (distanceKm | number:'1.1-2') + ' km' : 'Kullanılamıyor' }}</strong>
           </div>
+          }
           <div class="eta-box">
             <small>Ambulans</small>
             <strong>{{ ambulance ? ambulance.plateNumber : 'Yükleniyor…' }}</strong>
@@ -62,6 +73,9 @@ interface SvgPoint { x: number; y: number; }
             <small>Son Güncelleme</small>
             <strong>{{ lastUpdatedAt ? (lastUpdatedAt | date:'HH:mm:ss') : '—' }}</strong>
           </div>
+          @if (ambulance) {
+            <div class="eta-box"><small>Son bilinen koordinatlar</small><strong>{{ ambulance.latitude }}, {{ ambulance.longitude }}</strong></div>
+          }
         </div>
 
         <div class="map-wrap">
@@ -115,7 +129,7 @@ interface SvgPoint { x: number; y: number; }
             <i class="fa-solid" [class.fa-pause]="liveEnabled" [class.fa-play]="!liveEnabled" aria-hidden="true"></i>
             {{ liveEnabled ? 'Otomatik takibi duraklat' : 'Otomatik takibi başlat' }}
           </button>
-          @if (auth.session()?.role !== 'Patient' && incident.status === 2 && ambulance) {
+          @if (demoMode && ambulance) {
             <button type="button" (click)="stepAmbulance()" [disabled]="refreshing">
               <i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Ambulansı 1 adım ilerlet
             </button>
@@ -129,7 +143,8 @@ interface SvgPoint { x: number; y: number; }
   `
 })
 export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
-  @Input({ required: true }) incident!: EmergencyIncident;
+  @Input() incident: EmergencyIncident | null = null;
+  @Input() previewAmbulance: EmergencyAmbulance | null = null;
   @Input() demoMode = false;
 
   ambulance: EmergencyAmbulance | null = null;
@@ -144,6 +159,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
   routeSourceNote = '';
   liveEnabled = true;
   refreshing = false;
+  trackingFailed = false;
 
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private demoTimer: ReturnType<typeof setInterval> | null = null;
@@ -151,6 +167,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
   private demoIndex = 0;
   private fixedBounds: { minLon: number; maxLon: number; minLat: number; maxLat: number } | null = null;
   private hub: HubConnection | null = null;
+  private refreshSubscription: Subscription | null = null;
   private currentAmbLat: number | null = null;
   private currentAmbLon: number | null = null;
 
@@ -160,19 +177,29 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     private readonly changeDetector: ChangeDetectorRef
   ) {}
 
+  get ambulanceId(): string | null {
+    return this.incident?.ambulanceId ?? this.previewAmbulance?.id ?? null;
+  }
+
   ngOnChanges(): void {
     this.stopAll();
+    this.refreshing = false;
     this.fixedBounds = null;
     this.fullRoutePolyline = '';
+    this.ambulance = null;
+    this.currentAmbLat = null;
+    this.currentAmbLon = null;
+    this.lastUpdatedAt = null;
+    this.trackingFailed = false;
     if (this.demoMode) {
       this.startDemoSimulation();
       return;
     }
-    if (!this.incident?.ambulanceId) return;
+    if (!this.ambulanceId) return;
     this.refresh();
-    if (this.liveEnabled && this.incident.status < 4) {
+    if (this.liveEnabled && (!this.incident || this.incident.status < 4)) {
       this.startPolling();
-      if (!this.incident.id.startsWith('fleet-preview-')) void this.connectHub();
+      if (this.incident) void this.connectHub();
     }
   }
 
@@ -190,7 +217,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     if (this.liveEnabled) {
       this.refresh();
       this.startPolling();
-      void this.connectHub();
+      if (this.incident) void this.connectHub();
     } else {
       this.stopAll();
     }
@@ -201,36 +228,32 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
       this.advanceDemoStep();
       return;
     }
-    const ambulanceId = this.incident?.ambulanceId;
+    const ambulanceId = this.ambulanceId;
     if (!ambulanceId || this.refreshing) return;
     this.refreshing = true;
 
-    const isPreview = this.incident.id.startsWith('fleet-preview-');
-    forkJoin({
-      ambulances: this.api.ambulances().pipe(catchError(() => of([] as EmergencyAmbulance[]))),
-      route: isPreview ? of(null) : this.api.route(this.incident.id, ambulanceId).pipe(catchError(() => of(null)))
+    const incident = this.incident;
+    this.refreshSubscription = forkJoin({
+      ambulances: this.api.ambulances(),
+      route: incident ? this.api.route(incident.id, ambulanceId).pipe(catchError(() => of(null))) : of(null)
     }).subscribe({
       next: ({ ambulances, route }) => {
-        const found = ambulances.find(a => a.id === ambulanceId) ?? this.ambulance;
+        const found = ambulances.find(a => a.id === ambulanceId);
+        this.trackingFailed = !found;
         if (found) {
           this.ambulance = found;
           this.currentAmbLat = found.latitude;
           this.currentAmbLon = found.longitude;
+          this.lastUpdatedAt = found.lastHeartbeatAt ? new Date(found.lastHeartbeatAt) : null;
         }
         this.routeData = route;
-        this.lastUpdatedAt = new Date();
         this.recalculateMap();
-        if (isPreview) {
-          this.distanceKm = 0;
-          this.etaMinutes = 0;
-          this.routeSourceNote = 'Araç henüz bir olaya atanmadığı için yalnızca güncel konumu izleniyor.';
-        }
         this.refreshing = false;
         this.changeDetector.markForCheck();
       },
       error: () => {
+        this.trackingFailed = true;
         this.refreshing = false;
-        this.recalculateMap();
         this.changeDetector.markForCheck();
       }
     });
@@ -241,7 +264,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
       this.advanceDemoStep();
       return;
     }
-    if (!this.ambulance || this.currentAmbLat === null || this.currentAmbLon === null || this.refreshing) return;
+    if (!this.ambulance || !this.incident || this.currentAmbLat === null || this.currentAmbLon === null || this.refreshing) return;
     const nextLat = this.currentAmbLat + (this.incident.latitude - this.currentAmbLat) * 0.25;
     const nextLon = this.currentAmbLon + (this.incident.longitude - this.currentAmbLon) * 0.25;
     this.refreshing = true;
@@ -265,10 +288,11 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
   }
 
   private recalculateMap(): void {
-    const pLat = this.incident.latitude;
-    const pLon = this.incident.longitude;
     const aLat = this.currentAmbLat;
     const aLon = this.currentAmbLon;
+    const pLat = this.incident?.latitude ?? aLat;
+    const pLon = this.incident?.longitude ?? aLon;
+    if (pLat === null || pLon === null) return;
 
     const coords: number[][] = this.routeData?.geometry?.coordinates?.length
       ? this.routeData.geometry.coordinates
@@ -278,11 +302,10 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
       this.distanceKm = this.routeData.distanceKilometers;
       this.etaMinutes = Math.max(1, Math.round(this.routeData.estimatedArrivalMinutes));
       this.routeSourceNote = `Rota kaynağı: ${this.routeData.mapProvider}`;
-    } else if (aLat !== null && aLon !== null) {
-      const km = this.haversineKm(aLat, aLon, pLat, pLon);
-      this.distanceKm = km;
-      this.etaMinutes = km < 0.15 ? 1 : Math.max(1, Math.round((km / 45) * 60));
-      this.routeSourceNote = 'Tahmini kuş uçuşu rota (harita servisi çevrimdışı)';
+    } else {
+      this.distanceKm = null;
+      this.etaMinutes = null;
+      this.routeSourceNote = this.incident ? 'Rota bilgisi alınamadı; çizim yalnızca şematiktir.' : 'Yalnızca son bilinen araç konumu gösteriliyor.';
     }
 
     const allLons = coords.map(c => c[0]).concat(pLon, ...(aLon !== null ? [aLon] : []));
@@ -315,7 +338,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
       const p = project(c[0], c[1]);
       return `${p.x},${p.y}`;
     }).join(' ');
-    this.patientPoint = project(pLon, pLat);
+    this.patientPoint = this.incident ? project(pLon, pLat) : null;
     this.ambulancePoint = aLat !== null && aLon !== null ? project(aLon, aLat) : null;
   }
 
@@ -333,7 +356,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
   }
 
   private async connectHub(): Promise<void> {
-    if (this.auth.isDemo()) return;
+    if (this.auth.isDemo() || !this.incident) return;
     const token = this.auth.getToken();
     if (!token) return;
     try {
@@ -350,8 +373,14 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
           this.changeDetector.markForCheck();
         }
       });
+      this.hub.on('EmergencyAmbulanceAssignmentCancelled', (payload: { incident: EmergencyIncident }) => {
+        if (payload.incident?.id !== this.incident?.id) return;
+        this.incident = payload.incident;
+        this.ngOnChanges();
+        this.changeDetector.markForCheck();
+      });
       await this.hub.start();
-      await this.hub.invoke('JoinEmergency', this.incident.id);
+      if (this.incident) await this.hub.invoke('JoinEmergency', this.incident.id);
     } catch {
       // Fallback to 15s polling when SignalR is unavailable.
     }
@@ -415,7 +444,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     }
     const minutes = totalKm < 0.05 ? 0 : Math.max(1, Math.round((totalKm / 40) * 60));
     this.routeData = {
-      incidentId: this.incident.id,
+      incidentId: this.incident?.id ?? '',
       ambulanceId: 'demo-amb-1',
       distanceMeters: Math.round(totalKm * 1000),
       distanceKilometers: totalKm,
@@ -435,6 +464,9 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
   }
 
   private stopAll(): void {
+    this.refreshSubscription?.unsubscribe();
+    this.refreshSubscription = null;
+    this.refreshing = false;
     if (this.pollTimer) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;

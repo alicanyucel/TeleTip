@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
@@ -17,37 +17,71 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
 @Component({
   selector: 'app-emergency',
   imports: [DatePipe, FormsModule, RouterLink, EmergencyIncidentDetailsComponent, EmergencyProfileComponent, EmergencyFleetComponent, EmergencyRouteMapComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
+  styles: [`
+    .emergency-page { display: grid; gap: 1.15rem; }
+    .page-header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
+    .back-link { display: inline-flex; align-items: center; gap: .45rem; font-size: .88rem; font-weight: 650; text-decoration: none; }
+    .eyebrow { margin: .9rem 0 .25rem; color: var(--accent); font-size: .73rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(1.7rem, 3vw, 2.35rem); letter-spacing: -.035em; }
+    .subtitle { margin: .4rem 0 0; color: var(--muted); line-height: 1.5; }
+    .safety { display: flex; align-items: start; gap: .8rem; margin: 0; padding: 1rem 1.1rem; border-radius: 12px; line-height: 1.5; }
+    .safety i { padding-top: .2rem; }
+    .panel, .queue-panel { margin: 0; padding: 1.2rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--card-shadow); }
+    .panel h2, .queue-panel h2 { margin: 0; font-size: 1.08rem; }
+    .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .section-intro { margin: .35rem 0 0; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+    .create-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 1rem; }
+    .create-form label { margin: 0; }
+    .create-form .address-field { grid-column: 1 / -1; }
+    .create-form button { justify-self: start; }
+    .queue-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    .queue-panel { min-width: 0; display: grid; gap: .75rem; }
+    .queue-panel app-search-box { min-width: 0; }
+    .count { flex: 0 0 auto; padding: .2rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); font-size: .8rem; font-weight: 750; }
+    .queue-card { display: grid; gap: .45rem; padding: .9rem; border-radius: 10px; background: var(--page-bg); }
+    .queue-card p, .queue-card time { margin: 0; font-size: .88rem; overflow-wrap: anywhere; }
+    .queue-card time, .queue-card .location { color: var(--muted); }
+    .queue-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
+    .empty { margin: 0; padding: 1rem; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: .9rem; }
+    .fleet-section { min-width: 0; }
+    .demo-panel { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; }
+    .demo-panel > div { flex: 1 1 240px; }
+    .demo-panel app-emergency-route-map { flex: 1 1 100%; min-width: 0; }
+    @media (max-width: 700px) {
+      .queue-grid, .create-form { grid-template-columns: 1fr; }
+      .create-form .address-field { grid-column: auto; }
+      .panel, .queue-panel { padding: 1rem; }
+    }
+  `],
   template: `
-    <a routerLink="/dashboard">← Genel bakış</a>
-    <h1>Acil durum</h1>
-    <p role="alert"><strong>Gerçek acil durumda 112'yi arayın.</strong> Bu ekran 112'ye bağlı değildir ve acil hizmetlerin yerine geçmez.</p>
-    <section class="card" style="margin: 1rem 0;">
-      <div class="toolbar" style="margin: 0; justify-content: space-between;">
+    <div class="emergency-page">
+      <header class="page-header">
         <div>
-          <strong>Canlı Ambulans Takip Demosu</strong>
-          <div class="muted">Ambulansın rota boyunca ilerleyişini, kalan km ve dakikayı canlı olarak izleyin.</div>
+          <a class="back-link" routerLink="/dashboard"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Genel bakış</a>
+          <p class="eyebrow">Uygulama içi operasyon</p>
+          <h1>Acil durum merkezi</h1>
+          <p class="subtitle">Kayıtları ve ambulans filosunu tek bir yerden takip edin.</p>
         </div>
-        <button type="button" class="primary" (click)="demoActive = !demoActive">
-          <i class="fa-solid" [class.fa-play]="!demoActive" [class.fa-xmark]="demoActive" aria-hidden="true"></i>
-          {{ demoActive ? 'Demoyu kapat' : 'Canlı Ambulans Demosunu Başlat' }}
-        </button>
+      </header>
+      <div class="safety" role="alert">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+        <div><strong>Gerçek acil durumda 112'yi arayın.</strong> Bu ekran 112'ye bağlı değildir ve acil hizmetlerin yerine geçmez.</div>
       </div>
-      @if (demoActive) {
-        <app-emergency-route-map [incident]="demoIncident" [demoMode]="true" />
-      }
-    </section>
     @if (auth.session()?.role === 'Patient' || auth.session()?.role === 'Admin') {
-      <section class="form-card">
-        <h2>Uygulama içi acil kayıt</h2>
-        <p>Bu kayıt resmi acil çağrı veya ambulans sevki değildir.</p>
+      <section class="panel">
+        <div class="section-heading">
+          <div><h2>Uygulama içi acil kayıt</h2>
+          <p class="section-intro">Bu kayıt resmi acil çağrı veya ambulans sevki değildir.</p></div>
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+        </div>
         @if (auth.session()?.role === 'Admin') {
-          <p>Kayıt yönetici hesabınıza bağlı kendi hasta profiliniz adına oluşturulur.</p>
+          <p class="section-intro">Kayıt yönetici hesabınıza bağlı kendi hasta profiliniz adına oluşturulur.</p>
         }
-        <form #incidentForm="ngForm" (ngSubmit)="incidentForm.valid && create()">
+        <form class="create-form" #incidentForm="ngForm" (ngSubmit)="incidentForm.valid && create()">
           <label>Enlem<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>
           <label>Boylam<input type="number" step="any" name="longitude" [(ngModel)]="longitude" min="-180" max="180" required></label>
-          <label>Adres tarifi<input name="address" [(ngModel)]="addressHint" maxlength="500"></label>
-          <button type="submit" [disabled]="busy || incidentForm.invalid">Uygulama içi kayıt oluştur</button>
+          <label class="address-field">Adres tarifi<input name="address" [(ngModel)]="addressHint" maxlength="500"></label>
+          <button class="primary" type="submit" [disabled]="busy || incidentForm.invalid">Uygulama içi kayıt oluştur</button>
         </form>
         @if (creationUncertain) {
           <p role="alert">Kayıt sonucunun durumu doğrulanamadı. 112'yi arayın; tekrar göndermeden önce yetkiliyle kontrol edin.</p>
@@ -75,41 +109,66 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
     } @else {
       @if (loading) { <p>Kayıtlar yükleniyor…</p> }
       @if (failed) { <p role="alert">Kayıtlar yüklenemedi. Listelerin güncel olduğunu varsaymayın.</p> }
-      <h2>Bekleyen kayıtlar</h2>
-      <p>Bu listeler sayfalıdır; filtreler diğer kayıtları gizleyebilir. Tüm sayfaları ve filtreleri kontrol edin.</p>
-      <app-search-box label="Bekleyen kayıtlarda ara" [(query)]="openQuery" [(page)]="openPage" [paginate]="true"
-        [count]="(open | search:openQuery:['id', 'addressHint']).length" />
-      @if (!loading && !failed && open.length === 0) { <p>Bekleyen kayıt bulunamadı.</p> }
-      @for (item of (open | search:openQuery:['id', 'addressHint'] | paginate:openPage); track item.id) {
-        <article class="card">
-          <p>Numara: {{ item.id }} · {{ status(item.status) }}</p>
-          <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.addressHint || 'Adres tarifi yok' }}</p>
-          <time>{{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</time>
-          <button type="button" [disabled]="busy" (click)="claim(item)">Kaydı üstlen</button>
-        </article>
-      }
-      @if (selected; as item) {
-        <app-emergency-incident-details [incident]="item" (changed)="loadQueues()" />
-      }
-      <h2>Üstlendiğim kayıtlar</h2>
-      <app-search-box label="Üstlenilen kayıtlarda ara" [(query)]="mineQuery" [(page)]="minePage" [paginate]="true"
-        [count]="(mine | search:mineQuery:['id', 'addressHint']).length" />
-      @if (!loading && !failed && mine.length === 0) { <p>Üstlenilmiş kayıt bulunamadı.</p> }
-      @for (item of (mine | search:mineQuery:['id', 'addressHint'] | paginate:minePage); track item.id) {
-        <article class="card">
-          <p>Numara: {{ item.id }} · {{ status(item.status) }}</p>
-          <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.addressHint || 'Adres tarifi yok' }}</p>
-          <button type="button" [disabled]="busy" (click)="selected = item">Ayrıntılar</button>
-          @if (item.status === 1) {
-            <button type="button" [disabled]="busy" (click)="dispatch(item)">En yakın uygun ambulansı ata</button>
+      <div class="queue-grid">
+        <section class="queue-panel">
+          <div class="section-heading"><div><h2>Bekleyen kayıtlar</h2><p class="section-intro">İşleme alınmayı bekleyen kayıtlar</p></div>
+            @if (!loading && !failed) { <span class="count">{{ open.length }} kayıt</span> }</div>
+          <app-search-box label="Bekleyen kayıtlarda ara" [(query)]="openQuery" [(page)]="openPage" [paginate]="true"
+            [count]="(open | search:openQuery:['id', 'addressHint']).length" />
+          @if (!loading && !failed && open.length === 0) { <p class="empty">Bekleyen kayıt bulunamadı.</p> }
+          @for (item of (open | search:openQuery:['id', 'addressHint'] | paginate:openPage); track item.id) {
+            <article class="card queue-card">
+              <p><strong>{{ status(item.status) }}</strong> · {{ item.id }}</p>
+              <p class="location">{{ item.addressHint || 'Adres tarifi yok' }} · {{ item.latitude }}, {{ item.longitude }}</p>
+              <time>{{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</time>
+              <div class="queue-actions"><button type="button" [disabled]="busy" (click)="claim(item)">Kaydı üstlen</button></div>
+            </article>
           }
-        </article>
+        </section>
+        <section class="queue-panel">
+          <div class="section-heading"><div><h2>Üstlendiğim kayıtlar</h2><p class="section-intro">Yönettiğiniz açık kayıtlar</p></div>
+            @if (!loading && !failed) { <span class="count">{{ mine.length }} kayıt</span> }</div>
+          <app-search-box label="Üstlenilen kayıtlarda ara" [(query)]="mineQuery" [(page)]="minePage" [paginate]="true"
+            [count]="(mine | search:mineQuery:['id', 'addressHint']).length" />
+          @if (!loading && !failed && mine.length === 0) { <p class="empty">Üstlenilmiş kayıt bulunamadı.</p> }
+          @for (item of (mine | search:mineQuery:['id', 'addressHint'] | paginate:minePage); track item.id) {
+            <article class="card queue-card">
+              <p><strong>{{ status(item.status) }}</strong> · {{ item.id }}</p>
+              <p class="location">{{ item.addressHint || 'Adres tarifi yok' }} · {{ item.latitude }}, {{ item.longitude }}</p>
+              <div class="queue-actions">
+                <button type="button" [disabled]="busy" (click)="selected = item">Ayrıntılar</button>
+                @if (item.status === 1) {
+                  <button type="button" [disabled]="busy" (click)="dispatch(item)">En yakın uygun ambulansı ata</button>
+                }
+              </div>
+            </article>
+          }
+        </section>
+      </div>
+      <p class="section-intro">Listeler sayfalıdır; diğer kayıtlar filtrelerde veya diğer sayfalarda olabilir.</p>
+      @if (selected; as item) {
+        <app-emergency-incident-details [incident]="item" (changed)="incidentChanged()" />
       }
-      <app-emergency-fleet (assigned)="selected = $event; loadQueues()" />
+      <section class="panel fleet-section">
+        <app-emergency-fleet (assigned)="selected = $event; loadQueues()" (assignmentCancelled)="loadQueues()" />
+      </section>
     }
+      <section class="panel demo-panel">
+        <div><h2>Ambulans takip demosu</h2>
+          <p class="section-intro">Örnek bir rota üzerinde takip ekranını deneyin. Bu bir simülasyondur.</p></div>
+        <button type="button" (click)="demoActive = !demoActive">
+          <i class="fa-solid" [class.fa-play]="!demoActive" [class.fa-xmark]="demoActive" aria-hidden="true"></i>
+          {{ demoActive ? 'Demoyu kapat' : 'Demoyu başlat' }}
+        </button>
+        @if (demoActive) {
+          <app-emergency-route-map [incident]="demoIncident" [demoMode]="true" />
+        }
+      </section>
+    </div>
   `
 })
 export class EmergencyComponent implements OnInit {
+  @ViewChild(EmergencyFleetComponent) private fleet?: EmergencyFleetComponent;
   latitude: number | null = null;
   longitude: number | null = null;
   addressHint = '';
@@ -182,6 +241,10 @@ export class EmergencyComponent implements OnInit {
       next: item => { this.incident = item; this.busy = false; this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
+  }
+  incidentChanged(): void {
+    this.loadQueues();
+    this.fleet?.load();
   }
   loadQueues(): void {
     const selectedId = this.selected?.id;

@@ -274,6 +274,10 @@
           if (item) { item.operatorId = event.operatorId; item.status = 'OperatorAssigned'; updateIncident(item); }
         });
         connection.on('EmergencyIncidentDispatched', event => updateIncident(event.incident));
+        connection.on('EmergencyAmbulanceAssignmentCancelled', event => {
+          updateIncident(event.incident);
+          updateAmbulance(event.ambulance);
+        });
         connection.on('AmbulanceDispatched', event => {
           updateIncident(event.incident);
           updateAmbulance(event.ambulance);

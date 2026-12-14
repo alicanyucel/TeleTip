@@ -79,6 +79,17 @@ public sealed class EmergencyIncident : Entity
         MarkUpdated();
     }
 
+    public void CancelAmbulanceAssignment()
+    {
+        if (Status != EmergencyIncidentStatus.Dispatched || AmbulanceId is null)
+            throw new InvalidOperationException("Only a dispatched ambulance that has not arrived can be unassigned.");
+
+        AmbulanceId = null;
+        DispatchedAt = null;
+        Status = EmergencyIncidentStatus.OperatorAssigned;
+        MarkUpdated();
+    }
+
     public void UpdatePatientLocation(double latitude, double longitude, double? accuracyMeters)
     {
         var locationError = ValidateLocation(latitude, longitude, accuracyMeters);

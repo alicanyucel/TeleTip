@@ -187,6 +187,9 @@ export class EmergencyService {
     if (ambulanceId) params['ambulanceId'] = ambulanceId;
     return this.http.post<AmbulanceDispatch>(`${this.incidentUrl(id)}/dispatch`, {}, { params });
   }
+  cancelAmbulanceAssignment(id: string) {
+    return this.http.post<EmergencyIncident>(`${this.incidentUrl(id)}/cancel-ambulance-assignment`, {});
+  }
   updateLocation(id: string, location: EmergencyLocation) {
     return this.http.put<EmergencyLocationResponse>(`${this.incidentUrl(id)}/patient-location`, location);
   }

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using MyProject.Application.Abstractions.MultiTenancy;
 using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
@@ -50,10 +51,62 @@ public sealed class EmergencyControllerTests
         (await db.EmergencyIncidents.CountAsync()).Should().Be(0);
     }
 
+    [Fact]
+    public async Task CancelAssignment_LeavesIncidentOpenAndAmbulanceReturning()
+    {
+        await using var db = CreateDatabase();
+        var adminId = Guid.NewGuid();
+        var ambulance = Ambulance.Create("Test", "TEST-1", 41, 29).Value;
+        ambulance.SetTenant("tenant-test");
+        ambulance.UpdateStatus(AmbulanceStatus.Dispatched);
+        var incident = EmergencyIncident.Create(Guid.NewGuid(), 41, 29, null, null).Value;
+        incident.SetTenant("tenant-test");
+        incident.AssignOperator(adminId);
+        incident.AssignAmbulance(ambulance.Id);
+        db.Ambulances.Add(ambulance);
+        db.EmergencyIncidents.Add(incident);
+        await db.SaveChangesAsync();
+        var controller = CreateAdminController(db, adminId);
+
+        var result = await controller.CancelAmbulanceAssignment(incident.Id, CancellationToken.None);
+
+        result.Should().BeOfType<OkObjectResult>();
+        incident.Status.Should().Be(EmergencyIncidentStatus.OperatorAssigned);
+        incident.AmbulanceId.Should().BeNull();
+        ambulance.Status.Should().Be(AmbulanceStatus.Returning);
+        var audit = await db.EmergencyIncidentEvents.SingleAsync();
+        audit.Type.Should().Be(EmergencyIncidentEventType.AmbulanceAssignmentCancelled);
+        audit.Details.Should().Contain(ambulance.Id.ToString());
+        (await controller.CancelAmbulanceAssignment(incident.Id, CancellationToken.None)).Should().BeOfType<ConflictObjectResult>();
+        (await controller.UpdateAmbulanceStatus(ambulance.Id, new(AmbulanceStatus.Available), CancellationToken.None))
+            .Should().BeOfType<OkObjectResult>();
+        var statusAudit = await db.EmergencyIncidentEvents.SingleAsync(item => item.Type == EmergencyIncidentEventType.AmbulanceStatusChanged);
+        statusAudit.IncidentId.Should().Be(incident.Id);
+    }
+
+    [Fact]
+    public async Task CancelAssignment_OtherOperatorsIncident_IsForbidden()
+    {
+        await using var db = CreateDatabase();
+        var incident = EmergencyIncident.Create(Guid.NewGuid(), 41, 29, null, null).Value;
+        incident.SetTenant("tenant-test");
+        incident.AssignOperator(Guid.NewGuid());
+        incident.AssignAmbulance(Guid.NewGuid());
+        db.EmergencyIncidents.Add(incident);
+        await db.SaveChangesAsync();
+        var controller = CreateAdminController(db, Guid.NewGuid());
+
+        var result = await controller.CancelAmbulanceAssignment(incident.Id, CancellationToken.None);
+
+        result.Should().BeOfType<ForbidResult>();
+        incident.Status.Should().Be(EmergencyIncidentStatus.Dispatched);
+    }
+
     private static AppDbContext CreateDatabase()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning)).Options;
         var tenant = Substitute.For<ITenantService>();
         tenant.GetCurrentTenantId().Returns("tenant-test");
         return new AppDbContext(options, Substitute.For<IPublisher>(), tenant);

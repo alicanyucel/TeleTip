@@ -2,11 +2,45 @@ import { TestBed } from '@angular/core/testing';
 import { ToastrService } from 'ngx-toastr';
 import { Subject, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import Swal from 'sweetalert2';
 import { AuthService } from '../../services/auth.service';
 import { EmergencyIncident, EmergencyLocationHistory, EmergencyService } from '../../services/emergency.service';
 import { EmergencyIncidentDetailsComponent } from './emergency-incident-details.component';
 
 describe('EmergencyIncidentDetailsComponent', () => {
+  it('lets an admin cancel only the ambulance assignment while retaining the incident', async () => {
+    const cancelAmbulanceAssignment = vi.fn(() => of({}));
+    const confirm = vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true, isDenied: false, isDismissed: false });
+    try {
+      TestBed.configureTestingModule({
+        imports: [EmergencyIncidentDetailsComponent],
+        providers: [
+          { provide: AuthService, useValue: { session: () => ({ role: 'Admin' }), isDemo: () => true } },
+          { provide: EmergencyService, useValue: {
+            ambulances: () => of([]), route: () => of(null), cancelAmbulanceAssignment
+          } },
+          { provide: ToastrService, useValue: { error: vi.fn(), success: vi.fn() } }
+        ]
+      });
+      const fixture = TestBed.createComponent(EmergencyIncidentDetailsComponent);
+      fixture.componentRef.setInput('incident', {
+        id: 'incident', patientId: 'patient', operatorId: 'admin', latitude: 40, longitude: 29,
+        accuracyMeters: null, addressHint: null, status: 2, ambulanceId: 'ambulance', createdAt: ''
+      });
+      fixture.detectChanges();
+      const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+      expect(buttons.some(button => button.textContent?.includes('Olayı ve görevi iptal et'))).toBe(true);
+      const assignmentButton = buttons.find(button => button.textContent?.includes('Yalnızca ambulans görevini iptal et'));
+      expect(assignmentButton).toBeDefined();
+      assignmentButton!.click();
+      await Promise.resolve();
+      expect(cancelAmbulanceAssignment).toHaveBeenCalledWith('incident');
+      fixture.destroy();
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
   it('rejects invalid coordinates and discards history from before a refresh', () => {
     const history = new Subject<EmergencyLocationHistory[]>();
     const updateLocation = vi.fn();

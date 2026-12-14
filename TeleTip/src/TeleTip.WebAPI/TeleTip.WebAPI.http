@@ -7,6 +7,14 @@ Accept: application/json
 ###
 #endif
 
+# Sadece uygulama içindeki ambulans görevi iptal edilir; olay açık kalır.
+@incidentId = replace-with-incident-guid
+@adminToken = replace-with-admin-token
+POST {{MyProject.WebAPI_HostAddress}}/api/emergency/incidents/{{incidentId}}/cancel-ambulance-assignment
+Authorization: Bearer {{adminToken}}
+
+###
+
 GET {{MyProject.WebAPI_HostAddress}}/weatherforecast/
 Accept: application/json
 

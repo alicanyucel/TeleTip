@@ -47,7 +47,12 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
         </button>
         @if (incident.status < 4) {
           <button type="button" [disabled]="busy" (click)="changeStatus(5)">
-            <i class="fa-solid fa-xmark" aria-hidden="true"></i> Kaydı iptal et
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i> {{ incident.ambulanceId ? 'Olayı ve görevi iptal et' : 'Kaydı iptal et' }}
+          </button>
+        }
+        @if (auth.session()?.role === 'Admin' && incident.status === 2 && incident.ambulanceId) {
+          <button type="button" [disabled]="busy" (click)="cancelAssignment()">
+            <i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Yalnızca ambulans görevini iptal et
           </button>
         }
         @if (auth.session()?.role !== 'Patient' && incident.status === 2) {
@@ -192,13 +197,31 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
     const id = this.incident.id;
     const revision = this.revision;
     const label = status === 3 ? 'Varış kaydı oluştur' : status === 4 ? 'Kaydı tamamla' : 'Kaydı iptal et';
-    const result = await Swal.fire({ title: `${label}?`, text: 'Bu işlem yalnızca uygulama içindeki durumu değiştirir.',
+    const text = status === 5 && this.incident.ambulanceId
+      ? 'Olay kapatılır ve ambulans dönüşte işaretlenir. Gerçek ekiple ayrıca iletişim kurun; bu işlem 112 bildirimi değildir.'
+      : 'Bu işlem yalnızca uygulama içindeki durumu değiştirir.';
+    const result = await Swal.fire({ title: `${label}?`, text,
       icon: 'warning', showCancelButton: true, confirmButtonText: label, cancelButtonText: 'Vazgeç' });
     if (!result.isConfirmed || this.busy || this.revision !== revision) return;
     this.busy = true;
     this.api.updateIncidentStatus(id, status).subscribe({
       next: () => { this.busy = false; this.toastr.success('Uygulama içi durum güncellendi.'); this.changed.emit(); this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  async cancelAssignment(): Promise<void> {
+    const id = this.incident.id;
+    const revision = this.revision;
+    const result = await Swal.fire({
+      title: 'Yalnızca ambulans görevi iptal edilsin mi?',
+      text: 'Olay açık kalır, ambulans dönüşte işaretlenir. Gerçek ekiple ayrıca iletişim kurun; bu işlem 112 bildirimi değildir.',
+      icon: 'warning', showCancelButton: true, confirmButtonText: 'Görevi iptal et', cancelButtonText: 'Vazgeç'
+    });
+    if (!result.isConfirmed || this.busy || this.revision !== revision) return;
+    this.busy = true;
+    this.api.cancelAmbulanceAssignment(id).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Ambulans görevi iptal edildi; olay açık kaldı.'); this.changed.emit(); this.changeDetector.markForCheck(); },
+      error: () => { this.busy = false; this.toastr.error('Görev durumu doğrulanamadı. Tekrar denemeden önce kayıtları kontrol edin.'); this.changed.emit(); this.changeDetector.markForCheck(); }
     });
   }
   loadProfile(): void {

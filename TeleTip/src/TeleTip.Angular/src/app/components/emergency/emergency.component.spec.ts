@@ -35,13 +35,14 @@ describe('EmergencyComponent', () => {
   });
 
   it('shows fleet management even when there are no claimed incidents', () => {
+    const ambulances = vi.fn(() => of([]));
     TestBed.configureTestingModule({
       imports: [EmergencyComponent],
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: { session: () => ({ role: 'Operator', userId: 'operator' }) } },
         { provide: EmergencyService, useValue: {
-          openIncidents: () => of([]), myIncidents: () => of([]), ambulances: () => of([])
+          openIncidents: () => of([]), myIncidents: () => of([]), ambulances
         } },
         { provide: ToastrService, useValue: { error: vi.fn(), success: vi.fn() } }
       ]
@@ -50,6 +51,8 @@ describe('EmergencyComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Ambulans filosu');
     expect(fixture.nativeElement.querySelectorAll('app-emergency-fleet').length).toBe(1);
+    fixture.componentInstance.incidentChanged();
+    expect(ambulances).toHaveBeenCalledTimes(2);
   });
 
   it('lets an admin create their own incident and refreshes the queue', async () => {

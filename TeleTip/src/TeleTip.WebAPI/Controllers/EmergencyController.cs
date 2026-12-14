@@ -218,6 +218,55 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         return Ok(dispatch);
     }
 
+    /// <summary>Varıştan önce ambulans görevini iptal eder; olay açık, ambulans dönüşte kalır.</summary>
+    [HttpPost("incidents/{id:guid}/cancel-ambulance-assignment")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(EmergencyIncidentResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CancelAmbulanceAssignment(Guid id, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || !identity.IsAdmin)
+            return Forbid();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var incident = await db.EmergencyIncidents.FirstOrDefaultAsync(item => item.Id == id, ct);
+        if (incident is null)
+            return NotFound();
+        if (incident.OperatorId != identity.UserId)
+            return Forbid();
+        if (incident.Status != EmergencyIncidentStatus.Dispatched || incident.AmbulanceId is not Guid ambulanceId)
+            return Conflict(new ProblemDetails { Title = "Yalnızca henüz varmamış ambulansın görevi iptal edilebilir." });
+
+        var ambulance = await db.Ambulances.FirstOrDefaultAsync(item => item.Id == ambulanceId, ct);
+        if (ambulance is null || ambulance.Status != AmbulanceStatus.Dispatched)
+            return Conflict(new ProblemDetails { Title = "Ambulansın görev durumu doğrulanamadı; kayıtları yenileyin." });
+
+        incident.CancelAmbulanceAssignment();
+        ambulance.UpdateStatus(AmbulanceStatus.Returning);
+        db.EmergencyIncidentEvents.Add(EmergencyIncidentEvent.Create(
+            id, EmergencyIncidentEventType.AmbulanceAssignmentCancelled, identity.UserId,
+            EmergencyActorRole.Operator, AssignmentCancellationDetails(ambulanceId)));
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new ProblemDetails { Title = "Görev başka bir işlemle değiştirildi; kayıtları yenileyin." });
+        }
+
+        var response = MapIncident(incident);
+        var notification = new { Incident = response, Ambulance = MapAmbulance(ambulance) };
+        await emergencyHub.Clients.Group(EmergencyGroupName(id)).SendAsync("EmergencyAmbulanceAssignmentCancelled", notification, ct);
+        await emergencyHub.Clients.Group(AmbulanceGroupName(ambulanceId)).SendAsync("EmergencyAmbulanceAssignmentCancelled", notification, ct);
+        await emergencyHub.Clients.Group("emergency-operators").SendAsync("EmergencyAmbulanceAssignmentCancelled", notification, ct);
+        await emergencyHub.Clients.Group("emergency-ambulances").SendAsync("AmbulanceStatusUpdated", notification.Ambulance, ct);
+        return Ok(response);
+    }
+
     /// <summary>Çağrı sahibine veya görevlendirilmiş operatöre acil çağrının durumunu ve temel bilgilerini döndürür.</summary>
     [HttpGet("incidents/{id:guid}")]
     public async Task<IActionResult> GetIncident(Guid id, CancellationToken ct)
@@ -596,7 +645,16 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
                 .Where(item => item.AmbulanceId == id)
                 .OrderByDescending(item => item.CreatedAt)
                 .FirstOrDefaultAsync(ct);
-            if (lastIncident?.OperatorId != identity.UserId)
+            var cancellationDetails = AssignmentCancellationDetails(id);
+            var lastCancellation = await db.EmergencyIncidentEvents
+                .Where(item => item.Type == EmergencyIncidentEventType.AmbulanceAssignmentCancelled &&
+                    item.Details == cancellationDetails)
+                .OrderByDescending(item => item.CreatedAt)
+                .FirstOrDefaultAsync(ct);
+            if (lastCancellation is not null &&
+                (lastIncident is null || lastCancellation.CreatedAt >= (lastIncident.DispatchedAt ?? lastIncident.CreatedAt)))
+                lastIncident = await db.EmergencyIncidents.FirstOrDefaultAsync(item => item.Id == lastCancellation.IncidentId, ct);
+            if (!identity.IsAdmin && lastIncident?.OperatorId != identity.UserId)
                 return Forbid();
         }
 
@@ -616,6 +674,9 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         await emergencyHub.Clients.Group("emergency-ambulances").SendAsync("AmbulanceStatusUpdated", response, ct);
         return Ok(response);
     }
+
+    private static string AssignmentCancellationDetails(Guid ambulanceId) =>
+        $"Ambulance assignment cancelled: {ambulanceId}. Incident remains open.";
 
     private static EmergencyIncidentResponse MapIncident(EmergencyIncident incident) => new(
         incident.Id,
