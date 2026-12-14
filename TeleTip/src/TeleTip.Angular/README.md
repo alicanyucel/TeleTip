@@ -92,6 +92,8 @@ Hasta ve doktorlar IoT cihazlarını ve cihaz ölçümlerini yönetebilir. Dokto
 Capacitor Android uygulaması aynı Angular arayüzünü, rotalarını ve `src/app/services` altındaki API servislerini kullanır; bunlar Android projesine web bundle olarak dahil edilir. Geliştirme sırasında değişiklikleri Android projesine aktarmak ve APK üretmek için Angular klasöründe:
 
 ```powershell
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 npm run android:apk
 ```
 
