@@ -15,6 +15,7 @@ interface SvgPoint { x: number; y: number; }
     .track-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
     .track-head h4 { margin: 0; display: flex; align-items: center; gap: .5rem; }
     .live-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .65rem; border-radius: 999px; font-size: .8rem; font-weight: 700; background: color-mix(in srgb, #16a34a 14%, var(--surface)); color: #15803d; border: 1px solid #16a34a; }
+    .badge-wait { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .65rem; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--page-bg); color: var(--muted); border: 1px solid var(--border); }
     :host-context([data-theme='dark']) .live-pill { color: #86efac; }
     .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
     .eta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: .75rem; }
@@ -33,8 +34,10 @@ interface SvgPoint { x: number; y: number; }
     <section class="track-card" aria-label="Canlı ambulans ve rota takibi">
       <div class="track-head">
         <h4><i class="fa-solid fa-route" aria-hidden="true"></i> Canlı Ambulans ve Rota Takibi</h4>
-        @if (liveEnabled) {
+        @if (incident.ambulanceId && liveEnabled) {
           <span class="live-pill"><span class="live-dot"></span> Canlı takip aktif (15 sn)</span>
+        } @else if (!incident.ambulanceId) {
+          <span class="badge-wait"><i class="fa-regular fa-clock" aria-hidden="true"></i> Ambulans bekleniyor</span>
         }
       </div>
 

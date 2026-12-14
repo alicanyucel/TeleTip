@@ -14,21 +14,51 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
 @Component({
   selector: 'app-emergency-incident-details',
   imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent],
+  styles: [`
+    .incident-card { display: grid; gap: 1rem; border-radius: 12px; }
+    .incident-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .incident-head h3 { margin: 0 0 .25rem; font-size: 1.15rem; }
+    .incident-id { font-family: monospace; font-size: .85rem; color: var(--muted); }
+    .incident-disclaimer { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .65rem; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--notice-bg); color: var(--notice-border); border: 1px solid var(--notice-border); }
+    .history-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin-top: .5rem; }
+    .history-panel { display: grid; gap: .65rem; align-content: start; padding: 1rem; border-radius: 10px; background: var(--page-bg); border: 1px solid var(--border); }
+    .history-panel h4 { margin: 0; display: flex; align-items: center; gap: .45rem; font-size: 1rem; }
+    .timeline-item { display: grid; gap: .25rem; padding: .65rem .8rem; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); }
+    .timeline-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .82rem; }
+    .source-tag { padding: .15rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 700; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+    .timeline-body { font-size: .9rem; font-weight: 500; }
+    .profile-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .65rem; padding: .9rem; border-radius: 10px; background: var(--page-bg); border: 1px solid var(--border); }
+  `],
   template: `
-    <section class="card">
-      <h3>Olay ayrıntıları: {{ incident.id }}</h3>
-      <p>112'ye bildirim değildir.</p>
+    <section class="card incident-card">
+      <div class="incident-head">
+        <div>
+          <h3><i class="fa-solid fa-kit-medical" aria-hidden="true"></i> Olay Ayrıntıları</h3>
+          <div class="incident-id">Kayıt No: {{ incident.id }}</div>
+        </div>
+        <span class="incident-disclaimer"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 112'ye bildirim değildir</span>
+      </div>
+
       <app-emergency-route-map [incident]="incident" />
+
       <div class="toolbar">
-        <button type="button" [disabled]="busy || loading" (click)="loadHistory()">Olay ve konum geçmişini getir</button>
+        <button type="button" [disabled]="busy || loading" (click)="loadHistory()">
+          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Olay ve konum geçmişini getir
+        </button>
         @if (incident.status < 4) {
-          <button type="button" [disabled]="busy" (click)="changeStatus(5)">Kaydı iptal et</button>
+          <button type="button" [disabled]="busy" (click)="changeStatus(5)">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i> Kaydı iptal et
+          </button>
         }
         @if (auth.session()?.role !== 'Patient' && incident.status === 2) {
-          <button type="button" [disabled]="busy" (click)="changeStatus(3)">Varışı kaydet</button>
+          <button type="button" [disabled]="busy" (click)="changeStatus(3)">
+            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> Varışı kaydet
+          </button>
         }
         @if (auth.session()?.role !== 'Patient' && incident.status === 3) {
-          <button type="button" [disabled]="busy" (click)="changeStatus(4)">Kaydı tamamla</button>
+          <button type="button" [disabled]="busy" (click)="changeStatus(4)">
+            <i class="fa-solid fa-check" aria-hidden="true"></i> Kaydı tamamla
+          </button>
         }
       </div>
       @if (auth.session()?.role === 'Patient' && incident.status < 4) {
@@ -49,32 +79,51 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
           }
         </div>
         @if (profile; as item) {
-          <div>
-            <p>{{ item.firstName }} {{ item.lastName }}</p>
-            <p>Alerjiler: {{ item.allergies || 'Belirtilmemiş' }}</p>
-            <p>İlaçlar: {{ item.medications || 'Belirtilmemiş' }}</p>
-            <p>Sağlık durumu: {{ item.conditions || 'Belirtilmemiş' }}</p>
-            <p>Acil durum yakını: {{ item.emergencyContactName || 'Belirtilmemiş' }} · {{ item.emergencyContactPhone || 'Belirtilmemiş' }}</p>
+          <div class="profile-box">
+            <div><small class="muted">Hasta</small><div><strong>{{ item.firstName }} {{ item.lastName }}</strong></div></div>
+            <div><small class="muted">Alerjiler</small><div>{{ item.allergies || 'Belirtilmemiş' }}</div></div>
+            <div><small class="muted">İlaçlar</small><div>{{ item.medications || 'Belirtilmemiş' }}</div></div>
+            <div><small class="muted">Sağlık durumu</small><div>{{ item.conditions || 'Belirtilmemiş' }}</div></div>
+            <div><small class="muted">Acil durum yakını</small><div>{{ item.emergencyContactName || 'Belirtilmemiş' }} · {{ item.emergencyContactPhone || 'Belirtilmemiş' }}</div></div>
           </div>
         }
       }
-      @if (loading) { <p>Geçmiş yükleniyor…</p> }
+      @if (loading) { <p class="muted">Geçmiş yükleniyor…</p> }
       @if (historyFailed) { <p role="alert">Geçmiş yüklenemedi. Tekrar deneyin.</p> }
       @if (historyLoaded) {
-        <h4>Konum geçmişi</h4>
-        <app-search-box label="Konum geçmişinde ara" [(query)]="locationQuery" [(page)]="locationPage" [paginate]="true"
-          [count]="(locations | search:locationQuery:['latitude', 'longitude', 'createdAt']).length" />
-        @if (locations.length === 0) { <p>Konum kaydı yok.</p> }
-        @for (item of (locations | search:locationQuery:['latitude', 'longitude', 'createdAt'] | paginate:locationPage); track item.id) {
-          <p>{{ item.source === 0 ? 'Hasta' : 'Ambulans' }}: {{ item.latitude }}, {{ item.longitude }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }}</p>
-        }
-        <h4>İşlem geçmişi</h4>
-        <app-search-box label="İşlem geçmişinde ara" [(query)]="eventQuery" [(page)]="eventPage" [paginate]="true"
-          [count]="(events | search:eventQuery:['details', 'createdAt']).length" />
-        @if (events.length === 0) { <p>İşlem kaydı yok.</p> }
-        @for (item of (events | search:eventQuery:['details', 'createdAt'] | paginate:eventPage); track item.id) {
-          <p>{{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }} · {{ item.details || 'Olay türü: ' + item.type }}</p>
-        }
+        <div class="history-grid">
+          <section class="history-panel">
+            <h4><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Konum geçmişi</h4>
+            <app-search-box label="Konum geçmişinde ara" [(query)]="locationQuery" [(page)]="locationPage" [paginate]="true"
+              [count]="(locations | search:locationQuery:['latitude', 'longitude', 'createdAt']).length" />
+            @if (locations.length === 0) { <p class="muted">Konum kaydı yok.</p> }
+            @for (item of (locations | search:locationQuery:['latitude', 'longitude', 'createdAt'] | paginate:locationPage); track item.id) {
+              <article class="timeline-item">
+                <div class="timeline-top">
+                  <span class="source-tag">{{ item.source === 0 ? 'Hasta' : 'Ambulans' }}</span>
+                  <time class="muted">{{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }}</time>
+                </div>
+                <div class="timeline-body">{{ item.latitude }}, {{ item.longitude }}</div>
+              </article>
+            }
+          </section>
+
+          <section class="history-panel">
+            <h4><i class="fa-solid fa-list-ul" aria-hidden="true"></i> İşlem geçmişi</h4>
+            <app-search-box label="İşlem geçmişinde ara" [(query)]="eventQuery" [(page)]="eventPage" [paginate]="true"
+              [count]="(events | search:eventQuery:['details', 'createdAt']).length" />
+            @if (events.length === 0) { <p class="muted">İşlem kaydı yok.</p> }
+            @for (item of (events | search:eventQuery:['details', 'createdAt'] | paginate:eventPage); track item.id) {
+              <article class="timeline-item">
+                <div class="timeline-top">
+                  <span class="source-tag">Olay</span>
+                  <time class="muted">{{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }}</time>
+                </div>
+                <div class="timeline-body">{{ item.details || 'Olay türü: ' + item.type }}</div>
+              </article>
+            }
+          </section>
+        </div>
       }
     </section>
   `
