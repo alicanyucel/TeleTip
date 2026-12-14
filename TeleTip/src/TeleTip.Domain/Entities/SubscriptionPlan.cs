@@ -39,5 +39,18 @@ namespace MyProject.Domain.Entities
                 IsActive = true
             };
         }
+
+        public void UpdatePrice(decimal price)
+        {
+            if (price <= 0)
+                throw new ArgumentOutOfRangeException(nameof(price), "Price must be greater than zero.");
+
+            var rounded = decimal.Round(price, 2);
+            if (Price == rounded)
+                return;
+
+            Price = rounded;
+            MarkUpdated();
+        }
     }
 }

@@ -228,14 +228,17 @@ namespace MyProject.WebAPI.Controllers
                 SubscriptionPlan.Create("MONTHLY", "Aylık", "1 aylık TeleTip aboneliği", 299m, 1),
                 SubscriptionPlan.Create("QUARTERLY", "3 Aylık", "3 aylık TeleTip aboneliği", 799m, 3),
                 SubscriptionPlan.Create("SEMI_ANNUAL", "6 Aylık", "6 aylık TeleTip aboneliği", 1499m, 6),
-                SubscriptionPlan.Create("YEARLY", "Yıllık", "12 aylık TeleTip aboneliği", 4999m, 12)
+                SubscriptionPlan.Create("YEARLY", "Yıllık", "12 aylık TeleTip aboneliği", 2600m, 12)
             };
 
             foreach (var plan in plans)
             {
-                if (!await db.SubscriptionPlans.IgnoreQueryFilters()
-                        .AnyAsync(item => item.Code == plan.Code, cancellationToken))
+                var existing = await db.SubscriptionPlans.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(item => item.Code == plan.Code, cancellationToken);
+                if (existing is null)
                     db.SubscriptionPlans.Add(plan);
+                else if (existing.Price != plan.Price)
+                    existing.UpdatePrice(plan.Price);
             }
 
             await db.SaveChangesAsync(cancellationToken);
