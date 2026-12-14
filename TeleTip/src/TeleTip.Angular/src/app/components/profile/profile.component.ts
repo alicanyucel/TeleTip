@@ -10,6 +10,38 @@ import { DoctorProfile, PatientProfile, TelecareMutationsService } from '../../s
 @Component({
   selector: 'app-profile',
   imports: [FormsModule, RouterLink],
+  styles: [`
+    .danger-card {
+      max-width: 700px;
+      margin-top: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      border: 1px solid color-mix(in srgb, #b42318 35%, var(--border));
+      border-left: 4px solid #b42318;
+      background: color-mix(in srgb, #b42318 4%, var(--surface));
+      border-radius: 10px;
+    }
+    .danger-copy { display: grid; gap: .3rem; flex: 1 1 320px; }
+    .danger-copy strong { display: inline-flex; align-items: center; gap: .45rem; color: #b42318; }
+    .danger-copy p { margin: 0; font-size: .9rem; color: var(--muted); line-height: 1.45; }
+    :host-context([data-theme='dark']) .danger-copy strong { color: #f97066; }
+    .danger-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .6rem 1.05rem;
+      border: 1px solid #b42318;
+      border-radius: 8px;
+      background: var(--surface);
+      color: #b42318;
+      font-weight: 700;
+    }
+    .danger-btn:hover:not(:disabled) { background: color-mix(in srgb, #b42318 12%, var(--surface)); }
+    :host-context([data-theme='dark']) .danger-btn { border-color: #f97066; color: #fecdc9; }
+  `],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Profilim</h1>
@@ -47,8 +79,15 @@ import { DoctorProfile, PatientProfile, TelecareMutationsService } from '../../s
       </form>
     }
     @if (patient || doctor) {
-      <button type="button" [disabled]="saving" (click)="deactivate()">Profili pasife al</button>
-      <p>Bu işlem yalnızca profili pasife alır; giriş hesabını silmez.</p>
+      <section class="card danger-card" aria-label="Profil durumu">
+        <div class="danger-copy">
+          <strong><i class="fa-solid fa-user-slash" aria-hidden="true"></i> Profili pasife alma</strong>
+          <p>Bu işlem yalnızca klinik profilinizi gizler; giriş hesabınızı silmez. İstediğiniz zaman bu sayfadan tekrar aktifleştirebilirsiniz.</p>
+        </div>
+        <button type="button" class="danger-btn" [disabled]="saving" (click)="deactivate()">
+          <i class="fa-solid fa-power-off" aria-hidden="true"></i> Profili pasife al
+        </button>
+      </section>
     }
   `
 })
