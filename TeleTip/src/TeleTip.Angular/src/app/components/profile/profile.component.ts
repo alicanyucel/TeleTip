@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -14,6 +15,15 @@ import { DoctorProfile, PatientProfile, TelecareMutationsService } from '../../s
     <h1>Profilim</h1>
     <p>Profil iletişim bilgilerini değiştirmek giriş e-postanızı değiştirmez.</p>
     @if (loading) { <p>Profil yükleniyor…</p> }
+    @if (deactivated) {
+      <section class="card" style="max-width:560px;display:grid;gap:.85rem">
+        <strong>Profiliniz şu an pasif durumda</strong>
+        <p class="muted" style="margin:0">Daha önce profilinizi pasife aldığınız için bilgileriniz gizlendi. Dilerseniz tek tıkla yeniden aktifleştirebilirsiniz.</p>
+        <button type="button" class="primary" [disabled]="saving" (click)="reactivate()">
+          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> {{ saving ? 'Aktifleştiriliyor…' : 'Profili Tekrar Aktifleştir' }}
+        </button>
+      </section>
+    }
     @if (failed) { <p role="alert">Profil yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
     @if (patient; as profile) {
       <form class="form-card" #patientForm="ngForm" (ngSubmit)="patientForm.valid && savePatient(profile)">
@@ -47,6 +57,7 @@ export class ProfileComponent implements OnInit {
   doctor: DoctorProfile | null = null;
   loading = false;
   failed = false;
+  deactivated = false;
   saving = false;
 
   constructor(
@@ -64,18 +75,37 @@ export class ProfileComponent implements OnInit {
       this.failed = true;
       return;
     }
-    this.loading = true; this.failed = false; this.patient = null; this.doctor = null;
+    this.loading = true; this.failed = false; this.deactivated = false; this.patient = null; this.doctor = null;
     if (user.role === 'Patient') {
       this.api.patientProfile(user.userId).subscribe({
         next: value => { this.patient = value; this.loading = false; this.changeDetector.markForCheck(); },
-        error: () => { this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
+        error: err => {
+          this.loading = false;
+          if (err instanceof HttpErrorResponse && err.status === 404) this.deactivated = true;
+          else this.failed = true;
+          this.changeDetector.markForCheck();
+        }
       });
     } else {
       this.api.doctorProfile(user.userId).subscribe({
         next: value => { this.doctor = value; this.loading = false; this.changeDetector.markForCheck(); },
-        error: () => { this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
+        error: err => {
+          this.loading = false;
+          if (err instanceof HttpErrorResponse && err.status === 404) this.deactivated = true;
+          else this.failed = true;
+          this.changeDetector.markForCheck();
+        }
       });
     }
+  }
+  reactivate(): void {
+    const user = this.auth.session();
+    if (!user || this.saving) return;
+    this.saving = true;
+    this.api.reactivate(user.role === 'Patient' ? 'patients' : 'doctors', user.userId).subscribe({
+      next: () => { this.saving = false; this.toastr.success('Profiliniz tekrar aktifleştirildi.'); this.load(); },
+      error: () => { this.saving = false; this.changeDetector.markForCheck(); }
+    });
   }
   savePatient(profile: PatientProfile): void {
     if (this.saving) return;

@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../environments/environment';
+import { SKIP_NOT_FOUND_TOAST } from '../interceptors/auth.interceptor';
 
 export interface TelecareMutationRequests {
   patients: { firstName: string; lastName: string; dateOfBirth: string; phoneNumber: string | null; email: string | null };
@@ -41,8 +42,16 @@ export type DoctorProfile = TelecareMutationRequests['doctors'] & { id: string }
 export class TelecareMutationsService {
   constructor(private readonly http: HttpClient) {}
 
-  patientProfile(id: string) { return this.http.get<PatientProfile>(this.url('patients', id)); }
-  doctorProfile(id: string) { return this.http.get<DoctorProfile>(this.url('doctors', id)); }
+  patientProfile(id: string) {
+    return this.http.get<PatientProfile>(this.url('patients', id), {
+      context: new HttpContext().set(SKIP_NOT_FOUND_TOAST, true)
+    });
+  }
+  doctorProfile(id: string) {
+    return this.http.get<DoctorProfile>(this.url('doctors', id), {
+      context: new HttpContext().set(SKIP_NOT_FOUND_TOAST, true)
+    });
+  }
 
   update<T extends TelecareMutationResource>(resource: T, id: string, request: TelecareMutationRequests[T]) {
     return this.http.put<void>(this.url(resource, id), request);
@@ -58,6 +67,10 @@ export class TelecareMutationsService {
 
   verifySignature(resource: SignableDocument, id: string) {
     return this.http.get<DocumentSignatureVerification>(`${this.url(resource, id)}/signature`);
+  }
+
+  reactivate(resource: 'patients' | 'doctors', id: string) {
+    return this.http.post<PatientProfile | DoctorProfile>(`${this.url(resource, id)}/reactivate`, {});
   }
 
   private url(resource: TelecareMutationResource, id: string): string {

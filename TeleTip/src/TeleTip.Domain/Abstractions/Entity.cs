@@ -29,6 +29,16 @@ namespace MyProject.Domain.Abstractions
             MarkUpdated();
         }
 
+        public void Restore()
+        {
+            if (!IsDeleted)
+                return;
+
+            IsDeleted = false;
+            DeletedAt = null;
+            MarkUpdated();
+        }
+
         protected void MarkUpdated() => UpdatedAt = DateTime.UtcNow;
     }
 }

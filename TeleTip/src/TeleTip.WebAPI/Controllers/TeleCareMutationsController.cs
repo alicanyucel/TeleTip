@@ -63,6 +63,45 @@ public sealed class TeleCareMutationsController(AppDbContext db, IConfiguration 
         return await SoftDeleteEntity<Doctor>(id, doctor => Task.FromResult(identity.UserId == doctor.Id), ct);
     }
 
+    /// <summary>Pasife alınmış hasta profilini yeniden aktifleştirir.</summary>
+    [HttpPost("patients/{id:guid}/reactivate")]
+    public async Task<IActionResult> ReactivatePatient(Guid id, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity))
+            return Forbid();
+
+        var patient = await db.Patients.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(item => item.Id == id, ct);
+        if (patient is null)
+            return NotFound();
+        if (!identity.IsAdmin && (identity.Role != ApiParticipantRole.Patient || identity.UserId != patient.Id))
+            return Forbid();
+
+        patient.Restore();
+        await db.SaveChangesAsync(ct);
+        return Ok(patient);
+    }
+
+    /// <summary>Pasife alınmış doktor profilini yeniden aktifleştirir.</summary>
+    [HttpPost("doctors/{id:guid}/reactivate")]
+    [Authorize(Policy = "Doctor")]
+    public async Task<IActionResult> ReactivateDoctor(Guid id, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity) || identity.Role != ApiParticipantRole.Doctor)
+            return Forbid();
+
+        var doctor = await db.Doctors.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(item => item.Id == id, ct);
+        if (doctor is null)
+            return NotFound();
+        if (!identity.IsAdmin && identity.UserId != doctor.Id)
+            return Forbid();
+
+        doctor.Restore();
+        await db.SaveChangesAsync(ct);
+        return Ok(doctor);
+    }
+
     /// <summary>Görüşmeyi yeniden planlar ve eski saate ait hatırlatmaları pasife alır.</summary>
     [HttpPut("consultations/{id:guid}")]
     [Authorize(Policy = "Doctor")]

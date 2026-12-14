@@ -1,4 +1,4 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
@@ -6,6 +6,8 @@ import { environment } from '../environments/environment';
 import { AuthService } from '../services/auth.service';
 import { ErrorService } from '../services/error.service';
 import { demoHttpError } from '../services/demo-http';
+
+export const SKIP_NOT_FOUND_TOAST = new HttpContextToken<boolean>(() => false);
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
@@ -29,7 +31,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         void router.navigateByUrl('/login');
       }
     }
-    errors.show(error);
+    if (!(error.status === 404 && req.context.get(SKIP_NOT_FOUND_TOAST))) {
+      errors.show(error);
+    }
     return throwError(() => error);
   }));
 };
