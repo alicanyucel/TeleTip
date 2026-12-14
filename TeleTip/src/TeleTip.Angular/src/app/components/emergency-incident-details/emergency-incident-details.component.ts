@@ -20,13 +20,13 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
     .incident-head h3 { margin: 0 0 .25rem; font-size: 1.15rem; }
     .incident-id { font-family: monospace; font-size: .85rem; color: var(--muted); }
     .incident-disclaimer { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .65rem; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--notice-bg); color: var(--notice-border); border: 1px solid var(--notice-border); }
-    .history-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin-top: .5rem; }
-    .history-panel { display: grid; gap: .65rem; align-content: start; padding: 1rem; border-radius: 10px; background: var(--page-bg); border: 1px solid var(--border); }
+    .history-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1rem; margin-top: .5rem; }
+    .history-panel { min-width: 0; display: grid; gap: .65rem; align-content: start; padding: 1rem; border-radius: 10px; background: var(--page-bg); border: 1px solid var(--border); }
     .history-panel h4 { margin: 0; display: flex; align-items: center; gap: .45rem; font-size: 1rem; }
     .timeline-item { display: grid; gap: .25rem; padding: .65rem .8rem; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); }
     .timeline-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .82rem; }
     .source-tag { padding: .15rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 700; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
-    .timeline-body { font-size: .9rem; font-weight: 500; }
+    .timeline-body { font-size: .9rem; font-weight: 500; overflow-wrap: anywhere; }
     .profile-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .65rem; padding: .9rem; border-radius: 10px; background: var(--page-bg); border: 1px solid var(--border); }
   `],
   template: `
@@ -99,10 +99,10 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
         <div class="history-grid">
           <section class="history-panel">
             <h4><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Konum geçmişi</h4>
-            <app-search-box label="Konum geçmişinde ara" [(query)]="locationQuery" [(page)]="locationPage" [paginate]="true"
+            <app-search-box label="Konum geçmişinde ara" [(query)]="locationQuery" [(page)]="locationPage" [paginate]="true" [pageSize]="historyPageSize"
               [count]="(locations | search:locationQuery:['latitude', 'longitude', 'createdAt']).length" />
             @if (locations.length === 0) { <p class="muted">Konum kaydı yok.</p> }
-            @for (item of (locations | search:locationQuery:['latitude', 'longitude', 'createdAt'] | paginate:locationPage); track item.id) {
+            @for (item of (locations | search:locationQuery:['latitude', 'longitude', 'createdAt'] | paginate:locationPage:true:historyPageSize); track item.id) {
               <article class="timeline-item">
                 <div class="timeline-top">
                   <span class="source-tag">{{ item.source === 0 ? 'Hasta' : 'Ambulans' }}</span>
@@ -115,16 +115,16 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
 
           <section class="history-panel">
             <h4><i class="fa-solid fa-list-ul" aria-hidden="true"></i> İşlem geçmişi</h4>
-            <app-search-box label="İşlem geçmişinde ara" [(query)]="eventQuery" [(page)]="eventPage" [paginate]="true"
-              [count]="(events | search:eventQuery:['details', 'createdAt']).length" />
+            <app-search-box label="İşlem geçmişinde ara" [(query)]="eventQuery" [(page)]="eventPage" [paginate]="true" [pageSize]="historyPageSize"
+              [count]="(events | search:eventQuery:['displayDetails', 'createdAt']).length" />
             @if (events.length === 0) { <p class="muted">İşlem kaydı yok.</p> }
-            @for (item of (events | search:eventQuery:['details', 'createdAt'] | paginate:eventPage); track item.id) {
+            @for (item of (events | search:eventQuery:['displayDetails', 'createdAt'] | paginate:eventPage:true:historyPageSize); track item.id) {
               <article class="timeline-item">
                 <div class="timeline-top">
                   <span class="source-tag">Olay</span>
                   <time class="muted">{{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }}</time>
                 </div>
-                <div class="timeline-body">{{ item.details || 'Olay türü: ' + item.type }}</div>
+                <div class="timeline-body">{{ item.displayDetails }}</div>
               </article>
             }
           </section>
@@ -136,11 +136,12 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
 export class EmergencyIncidentDetailsComponent implements OnChanges {
   @Input({ required: true }) incident!: EmergencyIncident;
   @Output() changed = new EventEmitter<void>();
+  readonly historyPageSize = 5;
   latitude: number | null = null;
   longitude: number | null = null;
   accuracy: number | null = null;
   locations: EmergencyLocationHistory[] = [];
-  events: EmergencyEvent[] = [];
+  events: (EmergencyEvent & { displayDetails: string })[] = [];
   locationQuery = '';
   locationPage = 1;
   eventQuery = '';
@@ -172,11 +173,69 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
     forkJoin({ locations: this.api.locations(id), events: this.api.events(id) }).subscribe({
       next: value => {
         this.loading = false;
-        if (this.revision === revision) { this.locations = value.locations; this.events = value.events; this.historyLoaded = true; }
+        if (this.revision === revision) {
+          this.locations = value.locations;
+          this.events = value.events.map(event => ({ ...event, displayDetails: this.eventDetails(event) }));
+          this.historyLoaded = true;
+        }
         this.changeDetector.markForCheck();
       },
       error: () => { this.loading = false; if (this.revision === revision) this.historyFailed = true; this.changeDetector.markForCheck(); }
     });
+  }
+  private eventDetails(event: EmergencyEvent): string {
+    const details = event.details;
+    if (!details) {
+      return [
+        'Acil kayıt oluşturuldu.', 'Kayıt operatör tarafından üstlenildi.', 'Ambulans atandı.',
+        'Hasta konumu güncellendi.', 'Ambulans konumu güncellendi.', 'Ambulans durumu değiştirildi.',
+        'Kayıt durumu değiştirildi.', 'Operatör görevi aldığını bildirdi.', 'Ambulans görevi aldığını bildirdi.',
+        'Eskalasyon kaydedildi.', 'Acil durum profiline erişildi.', 'Uygulama içi devir bilgileri paylaşıldı.',
+        'Tek kullanımlık acil durum devir bağlantısı oluşturuldu.', 'Tek kullanımlık acil durum devir bağlantısı kullanıldı.',
+        'Ambulans görevi iptal edildi.'
+      ][event.type] ?? `Bilinmeyen olay türü: ${event.type}`;
+    }
+    if (event.type === 9) return details;
+
+    const fixed: Record<string, string> = {
+      'Administrator created an incident for their own patient profile.': 'Yönetici kendi hasta profili için acil kayıt oluşturdu.',
+      'Patient pressed the panic button.': 'Hasta acil durum butonuna bastı.',
+      'Operator claimed the emergency incident.': 'Operatör acil kaydı üstlendi.',
+      'Patient location updated.': 'Hasta konumu güncellendi.',
+      'Ambulance device location updated.': 'Ambulans cihazının konumu güncellendi.',
+      'Ambulance location updated.': 'Ambulans konumu güncellendi.',
+      'Incident assignment acknowledged.': 'Görevin alındığı bildirildi.',
+      'Operator accessed the consented emergency profile.': 'Operatör, paylaşım izni verilen acil durum profiline erişti.',
+      'Operator accessed the consented emergency profile through the handoff report.': 'Operatör, devir raporunda paylaşım izni verilen acil durum profiline erişti.',
+      'Assigned operator explicitly confirmed sharing a minimal emergency handoff with authenticated in-app incident participants.': 'Atanan operatör, gerekli acil durum devir bilgilerinin uygulamadaki yetkili katılımcılarla paylaşılmasını onayladı.',
+      'A single-use emergency handoff capsule was redeemed; no token or profile values were recorded.': 'Tek kullanımlık acil durum devir bağlantısı kullanıldı; anahtar veya profil bilgileri kaydedilmedi.'
+    };
+    if (Object.prototype.hasOwnProperty.call(fixed, details)) return fixed[details];
+
+    const dispatch = /^Ambulance (.+) dispatched; route: (.+)$/.exec(details);
+    if (dispatch) return `${dispatch[1]} plakalı ambulans atandı; rota: ${dispatch[2]}`;
+    const cancellation = /^Ambulance assignment cancelled: (.+)\. Incident remains open\.$/.exec(details);
+    if (cancellation) return `Ambulans görevi iptal edildi: ${cancellation[1]}. Kayıt açık kalıyor.`;
+    const capsule = /^Patient explicitly issued a one-time emergency handoff capsule expiring at (.+)\.$/.exec(details);
+    if (capsule) return `Hasta, geçerlilik süresi ${capsule[1]} tarihinde dolan tek kullanımlık acil durum devir bağlantısı oluşturdu.`;
+
+    const incidentStates: Record<string, string> = {
+      Requested: 'bekliyor', OperatorAssigned: 'operatör üstlendi', Dispatched: 'ambulans atandı',
+      Arrived: 'varış kaydedildi', Completed: 'tamamlandı', Cancelled: 'iptal edildi'
+    };
+    const status = /^Incident status changed from (\w+) to (\w+)\.$/.exec(details);
+    if (status && Object.prototype.hasOwnProperty.call(incidentStates, status[1]) &&
+        Object.prototype.hasOwnProperty.call(incidentStates, status[2])) {
+      return `Kayıt durumu "${incidentStates[status[1]]}" durumundan "${incidentStates[status[2]]}" durumuna değiştirildi.`;
+    }
+    const ambulanceStates: Record<string, string> = {
+      Available: 'müsait', Dispatched: 'görevde', OnScene: 'olay yerinde', Returning: 'dönüşte', Offline: 'çevrim dışı'
+    };
+    const ambulanceStatus = /^Ambulance status changed to (\w+)\.$/.exec(details);
+    if (ambulanceStatus && Object.prototype.hasOwnProperty.call(ambulanceStates, ambulanceStatus[1])) {
+      return `Ambulans durumu "${ambulanceStates[ambulanceStatus[1]]}" olarak değiştirildi.`;
+    }
+    return details;
   }
   updateLocation(): void {
     const { latitude, longitude, accuracy } = this;

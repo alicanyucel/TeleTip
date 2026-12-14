@@ -29,10 +29,11 @@ export class SearchBoxComponent {
   @Input() pageOnly = false;
   @Input() paginate = false;
   @Input() page = 1;
+  @Input() pageSize = 10;
   @Output() queryChange = new EventEmitter<string>();
   @Output() pageChange = new EventEmitter<number>();
 
-  get pageCount(): number { return Math.max(1, Math.ceil(this.count / 10)); }
+  get pageCount(): number { return Math.max(1, Math.ceil(this.count / this.pageSize)); }
   get currentPage(): number { return Math.max(1, Math.min(this.page, this.pageCount)); }
   changeQuery(value: string): void {
     this.queryChange.emit(value);
