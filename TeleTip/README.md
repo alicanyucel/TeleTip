@@ -28,7 +28,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [Proje Yapısı](#proje-yapısı)
 - [Test ve Codecov Coverage](#test-ve-codecov-coverage)
 - [Angular arayüzü](#angular-arayüzü)
-- [Mobil Proje](Mobil-Proje)
+- [Mobil Proje](#mobil-proje)
 - [Lisans](#lisans)
 
 ## Angular arayüzü
@@ -37,11 +37,27 @@ Angular uygulamasında giriş ve kayıt, genel bakış, profil, hasta ve doktor 
 
 Sayfaların rotaları, erişim rolleri, çalışma adımları ve sınırlamaları için [Angular README](src/TeleTip.Angular/README.md) dosyasına bakın. Bazı backend iş akışlarının ekranları henüz yoktur. Görüşme ayrıntı sayfasında, görüşme devam ederken (durum "Devam ediyor") canlı görüntülü görüşme paneli bulunur. Acil durum ekranı **112'ye bağlı değildir** ve gerçek acil durumlarda 112 aranmalıdır.
 
+## Mobil Proje
+
+Angular arayüzü Capacitor ile Android mobil projesine de paketlenmiştir. Mobil uygulama aynı ekranları, Angular API servislerini ve SignalR bağlantılarını kullanır; bunların çalışması için telefondan erişilebilen bir backend gerekir. Backend hazır olduğunda Angular klasöründeki `src/app/environments/environment.ts` dosyasında `apiUrl` değerini HTTPS backend adresine ayarlayın; telefonda `localhost` telefonun kendisini gösterir.
+
+Debug APK üretmek için depo kökünden PowerShell'de:
+
+```powershell
+Set-Location TeleTip/src/TeleTip.Angular
+npm ci --legacy-peer-deps
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+npm run android:apk
+```
+
+APK `TeleTip/src/TeleTip.Angular/android/app/build/outputs/apk/debug/app-debug.apk` yolunda oluşturulur. Android proje ayrıntıları için [Angular README](src/TeleTip.Angular/README.md) dosyasına bakın.
+
 ## Teknolojiler
 
 - .NET 10  (Backend)
 - Angular 22 (Önyüz)
-- Capasitor (Mobll Proje)
+- Capacitor (Angular Android mobil uygulaması)
 - ASP.NET Core Web API
 - Entity Framework Core 10
 - SQL Server
