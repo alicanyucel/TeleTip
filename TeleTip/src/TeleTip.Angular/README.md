@@ -1,8 +1,8 @@
 # Teletıp Angular
-<img width="1884" height="953" alt="image" src="https://github.com/user-attachments/assets/f79be1b6-6aba-452a-9ffc-277e8ab3a3f2" />
+<img width="1884" height="953" alt="Teletıp uygulaması" src="https://github.com/user-attachments/assets/f79be1b6-6aba-452a-9ffc-277e8ab3a3f2" />
 
 
-Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Backend'deki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Görüşme ayrıntı sayfasında, görüşme devam ederken görüntülü görüşme paneli bulunur (doktor teklif başlatır, hasta yanıtlar). Panel şu an sabit STUN adresini kullanır; backend'in TURN ICE endpoint'i henüz çağrılmaz.
+Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Sunucudaki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Görüşme ayrıntı sayfasında, görüşme devam ederken görüntülü görüşme paneli bulunur (doktor teklif başlatır, hasta yanıtlar). Panel şu an sabit STUN adresini kullanır; sunucunun TURN ICE uç noktası henüz çağrılmaz.
 
 ## Angular sayfaları
 
@@ -20,9 +20,9 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | Takip görevleri | `/care-tasks` | Hasta ve doktor; özet, durum/tarih/hasta/toplantı filtreleri, ayrıntı, düzenleme, yeniden atama ve durum işlemleri. |
 | Acil durum | `/emergency` | Hasta, doktor ve operatör; uygulama içi kayıt ve filo işlemleri. **112 bağlantısı değildir.** |
 | Cihazlar ve IoT | `/devices`, `/iot-devices` | Hasta ve doktor; cihaz listesi, IoT cihaz ve ölçüm işlemleri. |
-| Sağlık kayıtları | `/measurements`, `/prescriptions`, `/reports`, `/analyses` | Hasta ve doktor; listeler, yetkiye bağlı kayıt ve blockchain işlemleri. |
+| Sağlık kayıtları | `/measurements`, `/prescriptions`, `/reports`, `/analyses` | Hasta ve doktor; listeler, yetkiye bağlı kayıt ve blok zinciri işlemleri. |
 | Ölçüm analizi | `/measurement-insights` | Hasta ve yetkili doktor; ölçüm eğilimleri, özetler ve dönem karşılaştırması. |
-| DICOM | `/dicom` | Hasta ve doktor; dosya ve metadata işlemleri, görüntüleyici değil. |
+| DICOM | `/dicom` | Hasta ve doktor; dosya ve üst veri işlemleri, görüntüleyici değil. |
 | Radyoloji | `/radiology` | Hasta ve doktor; radyoloji istekleri, raporlar ve rolüne uygun işlemler. |
 | Bildirimler | `/notifications` | Hasta ve doktor; gelen kutusu ve bildirim tercihleri. |
 | Belirtiler | `/symptoms` | Hasta; belirti kaydı ve geçmişi. |
@@ -31,11 +31,11 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | Abonelik | `/subscriptions`, `/subscriptions/success`, `/subscriptions/failure` | Hasta ve doktor; abonelik ve ödeme dönüşü. |
 | Sayfa bulunamadı | `/not-found` | Bilinmeyen adresler bu sayfaya yönlendirilir. |
 
-Ön yüz rotaları oturum açmadan erişilebilir. Tablodaki roller, ilgili işlemlerin amaçlanan kullanıcılarını belirtir; gerçek veri ve işlemlerde yetki kontrolünü backend yapar ve giriş gerekebilir. Bazı ekran kontrolleri oturumdaki role göre gösterilir. Sayfaların varlığı, bütün backend endpointlerinin veya harici entegrasyonların tamamlandığı anlamına gelmez.
+Ön yüz rotaları oturum açmadan erişilebilir. Tablodaki roller, ilgili işlemlerin amaçlanan kullanıcılarını belirtir; gerçek veri ve işlemlerde yetki kontrolünü sunucu yapar ve giriş gerekebilir. Bazı ekran kontrolleri oturumdaki role göre gösterilir. Sayfaların varlığı, bütün sunucu uç noktalarının veya harici entegrasyonların tamamlandığı anlamına gelmez.
 
 Üst menüden açık ve koyu tema arasında geçiş yapılabilir. Tercih tarayıcıda saklanır; saklama engelliyse seçim yalnızca mevcut sayfada geçerli olur.
 
-Kayıt listelerindeki arama, seçili metin alanlarında Türkçe büyük/küçük harf ayrımı yapmadan çalışır. İstemcide yüklenen listeler 10'ar kayıtla sayfalanır. Sunucudan zaten sayfalı gelen mesajlar, belirtiler, bildirimler ve görevlerde arama yalnızca görüntülenen sayfayı kapsar; diğer sonuçlar için sayfa değiştirilmelidir. Açılır seçimler sayfalanmaz.
+Kayıt listelerindeki arama, seçili metin alanlarında Türkçe büyük/küçük harf ayrımı yapmadan çalışır. İstemcide yüklenen listeler genellikle 10'ar, acil durumun işlem ve konum geçmişi ise 5'er kayıtla sayfalanır. Sunucudan zaten sayfalı gelen mesajlar, belirtiler, bildirimler ve görevlerde arama yalnızca görüntülenen sayfayı kapsar; diğer sonuçlar için sayfa değiştirilmelidir. Açılır seçimler sayfalanmaz.
 
 Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk aralığıyla listeye katılır, doktor saat teklif eder ve hasta teklifi kabul ederek görüşme oluşturabilir veya kaydını iptal edebilir.
 
@@ -43,7 +43,7 @@ Bakım planlarında hasta kendi planlarını, doktor ise erişebildiği hastalar
 
 Ölçüm analizi en fazla 90 günlük dönemleri, günlük/haftalık/aylık eğilimleri, takvimi, cihazları ve seçilen türün ayrıntılarını gösterir. Sonuçlar tıbbi yorum veya tanı değildir; UTC günleri yerel tarihten farklı olabilir. Sunucunun tür bazlı karşılaştırmaları farklı birimleri birleştirdiğinden birden fazla birim bulunan türlerde ayrıntı ve dönem karşılaştırması engellenir. Standart sapma en fazla 2.000 kayıt kullanır. Sayfalı ölçüm listelerinde arama yalnızca yüklenen sunucu sayfasındadır.
 
-Bildirim ekranında okunma durumu, özetler, tür/tarih/görüşme filtreleri ve filtreye göre toplu okundu işlemleri bulunur. Günlük özet 90, tarih aralığı filtresi 180 günle sınırlıdır. E-posta ve SMS tercihi teslim garantisi değildir; backend sağlayıcısının ayrıca yapılandırılması gerekir.
+Bildirim ekranında okunma durumu, özetler, tür/tarih/görüşme filtreleri ve filtreye göre toplu okundu işlemleri bulunur. Günlük özet 90, tarih aralığı filtresi 180 günle sınırlıdır. E-posta ve SMS tercihi teslim garantisi değildir; sunucudaki sağlayıcının ayrıca yapılandırılması gerekir.
 
 Görüşme ajandasında yaklaşan, UTC günündeki, onayı eksik, tarih aralığındaki ve geçmiş görüşmeler ile durum özeti görüntülenebilir. Tarih aralığı yerel saatle girilir ve en fazla 90 gündür; yaklaşan ve onaysız listeler en fazla 50 kayıt gösterir. Görüşme ayrıntılarında katılım onay zamanları görüntülenebilir. Atanmış doktor hazırlık kontrolü kaydedebilir ve geçmişini görebilir. Bu kontrol hukuki onam veya klinik değerlendirmenin kanıtı değildir; işaretli maddeler doktorun beyanıdır.
 
@@ -59,41 +59,41 @@ Ambulansın içindeki cihazda, yetkili kullanıcı **Acil durum → ambulans →
 
 Telefon, sunucuya geçerli sertifikalı HTTPS üzerinden erişebilmelidir. Android derlemesinden önce `src/app/environments/environment.ts` içindeki `apiUrl` değerini telefonun erişebileceği HTTPS API adresine ayarlayın; `localhost` telefonun kendisidir. Gerçek GPS cihazı veya takip sistemi, cihaz anahtarıyla `PUT /api/emergency/ambulances/{id}/device-location` isteği gönderebilirse aynı API'yi kullanabilir; farklı protokoller için cihaza özgü entegrasyon gerekir. Anahtarları kod, URL veya günlüklere yazmayın. Gerçek cihaz, ağ kopması, izin reddi ve sunucu arızası testleri tamamlanmadan acil sevk için kullanmayın.
 
-DICOM ekranı dosya yükleme/indirme ve metadata işlemlerini sunar; görüntüleyici veya tanı aracı değildir. İsteğe bağlı metadata yorumu için sağlık bilgileri içerebilen metadata sunucuda yapılandırılan yapay zekâ servisine gönderilir; piksel verisi analiz edilmez.
+DICOM ekranı dosya yükleme/indirme ve üst veri işlemlerini sunar; görüntüleyici veya tanı aracı değildir. İsteğe bağlı üst veri yorumu için sağlık bilgileri içerebilen üst veriler sunucuda yapılandırılan yapay zekâ servisine gönderilir; piksel verisi analiz edilmez.
 
 Radyoloji ekranında doktor istek oluşturabilir, atama yapabilir; atanan doktor rapor ve iş durumunu yönetebilir. Hasta kendi istek ve raporlarını, taslak ve ön rapor etiketleriyle görüntüler. İstek, iş listesi ve rapor listesi sunucuda en fazla 200 kayıtla sınırlıdır; arama ve sayfalama yüklenen kayıtlar üzerinde çalışır. İmzalama ve doğrulama, resmi elektronik imza veya imzalayanın kimlik doğrulaması değil, sunucu bütünlük kaydıdır. Düzeltme rapor içeriğini değiştirir ve mevcut bütünlük imzasını kaldırır. Kritik sonuç için uygulama içi onay bildirim teslimini garanti etmez; önceki onay durumu listede gösterilmez. Canlı klinik kullanım öncesinde yetkilendirme ve iş akışları uçtan uca doğrulanmalıdır.
 
 ## Son eklenen özellikler
 
 - **QR Kod ile Giriş (`/login`, `/qr-approve`):** Giriş ekranında **QR Kod ile Giriş** sekmesi seçildiğinde sunucuda 2 dakikalık tek kullanımlık QR oturumu (`POST /api/auth/qr-session`) başlatılır ve `qrcode` paketiyle dinamik QR görseli üretilir. Ekranda canlı geri sayım ve onay durumu gösterilir; oturumu açık olan başka bir cihazdan `/qr-approve` bağlantısı onaylandığında (`POST /api/auth/qr-session/{sessionId}/approve`) giriş ekranı otomatik olarak oturum açar.
-- **Canlı Yardım Chatbot'u (`LiveSupportChatComponent`):** Uygulamanın sağ alt köşesindeki **Canlı Yardım** düğmesiyle açılan, üst başlığından sürüklenebilen ve genişletilebilen destek penceresi (lazy chunk). Kategori sekmeleri (`Görüşme`, `Sağlık & Ölçüm`, `Görüntüleme`, `Acil & Destek`, `Hesap & Plan`), hızlı sorular ve Türkçe anahtar kelime eşleştirme ile kullanıcıyı doğrudan ilgili Angular sayfasına yönlendirir.
-- **Takip Görevleri ve Abonelik İyileştirmeleri:** `/care-tasks` sayfası `care-action-items` API grubundaki tüm liste, filtre, özet, düzenleme ve yeniden atama uçlarına bağlanmıştır. `/subscriptions` sayfası durum rozetli özet kartı, fiyatlandırma grid'i ve 2 sütunlu fatura formuyla yenilenmiştir (yıllık plan `2.600 TRY`).
+- **Canlı Yardım Sohbet Robotu (`LiveSupportChatComponent`):** Uygulamanın sağ alt köşesindeki **Canlı Yardım** düğmesiyle açılan, üst başlığından sürüklenebilen ve genişletilebilen, ihtiyaç duyulduğunda yüklenen destek penceresi. Kategori sekmeleri (`Görüşme`, `Sağlık & Ölçüm`, `Görüntüleme`, `Acil & Destek`, `Hesap & Plan`), hızlı sorular ve Türkçe anahtar kelime eşleştirme ile kullanıcıyı doğrudan ilgili Angular sayfasına yönlendirir.
+- **Takip Görevleri ve Abonelik İyileştirmeleri:** `/care-tasks` sayfası `care-action-items` API grubundaki tüm liste, filtre, özet, düzenleme ve yeniden atama uçlarına bağlanmıştır. `/subscriptions` sayfası durum rozetli özet kartı, fiyatlandırma tablosu ve 2 sütunlu fatura formuyla yenilenmiştir (yıllık plan `2.600 TRY`).
 - **Ortak Hata ve Tekrar Dene Tasarımı:** Tüm `[role="alert"]` hata kutuları ve içindeki **Tekrar dene** düğmeleri açık/koyu tema uyumlu renkler ve yenileme ikonuyla ortak CSS üzerinden biçimlendirilmiştir.
 - **Ortak Türkçe Takvim Seçici (`CalendarOverlayComponent`):** Uygulamadaki tüm `date` ve `datetime-local` tarih/saat alanlarına tıklandığında ay/yıl seçimi, saat-dakika seçici, **Bugün** ve **Temizle** butonlarıyla ortak Türkçe takvim penceresi açılır.
-- **Canlı Ambulans Takibi ve Rota Haritası (`/emergency`):** Atanan ambulanslar ve filo araçları için SVG rota haritası, hareket eden ambulans ikonu, tahmini kalan süre (dk) ve mesafe (km), **Olaya ata** / **Takip et** aksiyonları, `/hubs/emergency` SignalR + 15 saniyelik canlı yenileme ve tek tıkla **Canlı Ambulans Demosu** bulunur (`OSRM` çevrimdışıysa backend `TeleTip Tahmini Rota` döndürür).
-- **İlk Admin Kullanıcısı (Backend Middleware):** Veritabanında hiç kullanıcı yokken `InitialAdminSeedMiddleware` ilk açılışta tüm yetkilere (`Admin` rolü — Doktor, Hasta ve Operatör yetkileri) sahip varsayılan hesabı hashleyerek oluşturur:
+- **Canlı Ambulans Takibi ve Rota Haritası (`/emergency`):** Atanan ambulanslar ve filo araçları için rota haritası, konum güncellemeleri, **Olaya ata** / **Takip et** işlemleri ve ambulans takip demosu bulunur. Seçili araç beş saniyede bir yenilenir ve bağlantı varsa `/hubs/emergency` üzerinden canlı konum bildirimlerini alır. Yol mesafesi ve tahmini süre, rota servisi çalıştığında gösterilir.
+- **İlk Yönetici Kullanıcısı (Sunucu Ara Katmanı):** Veritabanında hiç kullanıcı yokken `InitialAdminSeedMiddleware` ilk açılışta tüm yetkilere (`Admin` rolü — Doktor, Hasta ve Operatör yetkileri) sahip varsayılan hesabı parola karma değeriyle oluşturur:
   - **E-posta (Kullanıcı adı):** `admin@teletip.local`
   - **Şifre:** `Alican123.`
 
 ## Bağımlılıklar ve API
 
-Angular 22 ile `ngx-toastr` 20'nin peer bağımlılığı resmen uyumlu değildir. Bu nedenle paketleri aşağıdaki komutla yükleyin; bağımlılık değişikliklerinde uyumluluğu tekrar doğrulayın:
+Angular 22 ile `ngx-toastr` 20'nin eş bağımlılığı resmen uyumlu değildir. Bu nedenle paketleri aşağıdaki komutla yükleyin; bağımlılık değişikliklerinde uyumluluğu tekrar doğrulayın:
 
 ```powershell
 npm ci --legacy-peer-deps
 ```
 
-Angular API adresi üretim ortamında (`src/app/environments/environment.ts`) `https://localhost:7139/api`, yerel geliştirme ortamında (`src/app/environments/environment.development.ts`) ise `/api` olarak ayarlanmıştır; `ng serve` geliştirme isteklerini `proxy.conf.json` üzerinden backend'e (`https://localhost:7139` ve `/hubs` için `http://localhost:5270`) yönlendirir. Backend'i HTTPS profiliyle başlatın ve farklı bir ortamda API adresini/CORS izinlerini o ortama göre yapılandırın.
+Angular API adresi üretim ortamında (`src/app/environments/environment.ts`) `https://localhost:7139/api`, yerel geliştirme ortamında (`src/app/environments/environment.development.ts`) ise `/api` olarak ayarlanmıştır; `ng serve` geliştirme isteklerini `proxy.conf.json` üzerinden sunucuya (`https://localhost:7139` ve `/hubs` için `http://localhost:5270`) yönlendirir. Sunucuyu HTTPS profiliyle başlatın ve farklı bir ortamda API adresini/CORS izinlerini o ortama göre yapılandırın.
 
-Görüşme sohbetinde canlı güncellemeler için `/hubs/consultation` SignalR bağlantısı kullanılır; `/hubs` proxy hedefi API adresinden bağımsızdır ve canlı sohbet sunucusuna göre ayarlanmalıdır. Canlı bağlantı yoksa sohbet geçmişi elle yenilenebilir ve mesajlar HTTP üzerinden gönderilir. Sunucu ortamında `/hubs` için WebSocket destekli proxy gerekir.
+Görüşme sohbetinde canlı güncellemeler için `/hubs/consultation` SignalR bağlantısı kullanılır; `/hubs` için vekil sunucu hedefi API adresinden bağımsızdır ve canlı sohbet sunucusuna göre ayarlanmalıdır. Canlı bağlantı yoksa sohbet geçmişi elle yenilenebilir ve mesajlar HTTP üzerinden gönderilir. Sunucu ortamında `/hubs` için WebSocket destekli vekil sunucu gerekir.
 
-Hasta ve doktorlar IoT cihazlarını ve cihaz ölçümlerini yönetebilir. Doktorlar ölçüm, reçete, rapor ve analiz listelerinde ilgili kaydın blockchain kaydını görüntüleyebilir, özetini kaydedebilir veya kaydı iptal edebilir. Zincir kaydını görüntülemek tek başına güncel sağlık kaydının bütünlüğünü doğrulamaz. Blockchain işlemleri yapılandırılmış ve erişilebilir bir backend entegrasyonu gerektirir.
+Hasta ve doktorlar IoT cihazlarını ve cihaz ölçümlerini yönetebilir. Doktorlar ölçüm, reçete, rapor ve analiz listelerinde ilgili kaydın blok zinciri kaydını görüntüleyebilir, özetini kaydedebilir veya kaydı iptal edebilir. Zincir kaydını görüntülemek tek başına güncel sağlık kaydının bütünlüğünü doğrulamaz. Blok zinciri işlemleri yapılandırılmış ve erişilebilir bir sunucu entegrasyonu gerektirir.
 
-`/devices` sayfasında yetkili hasta ve doktorlar TeleCare cihaz kayıtlarını düzenleyebilir veya arşivleyebilir. Arşivleme cihazı fiziksel olarak kapatmaz ve veri gönderimini durdurduğunu garanti etmez. `/iot-devices` sayfası ayrı IoT endpoint'lerini kullanır.
+`/devices` sayfasında yetkili hasta ve doktorlar TeleCare cihaz kayıtlarını düzenleyebilir veya arşivleyebilir. Arşivleme cihazı fiziksel olarak kapatmaz ve veri gönderimini durdurduğunu garanti etmez. `/iot-devices` sayfası ayrı IoT uç noktalarını kullanır.
 
 ## Android uygulaması (Capacitor)
 
-Capacitor Android uygulaması aynı Angular arayüzünü, rotalarını ve `src/app/services` altındaki API servislerini kullanır; bunlar Android projesine web bundle olarak dahil edilir. Geliştirme sırasında değişiklikleri Android projesine aktarmak ve APK üretmek için Angular klasöründe:
+Capacitor Android uygulaması aynı Angular arayüzünü, rotalarını ve `src/app/services` altındaki API servislerini kullanır; bunlar Android projesine web uygulaması paketi olarak dahil edilir. Geliştirme sırasında değişiklikleri Android projesine aktarmak ve APK üretmek için Angular klasöründe:
 
 ```powershell
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
@@ -101,83 +101,83 @@ $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 npm run android:apk
 ```
 
-Debug APK `android/app/build/outputs/apk/debug/app-debug.apk` konumunda oluşturulur. Android Studio'da açmak için `npx cap open android` komutunu kullanın.
+Hata ayıklama APK'sı `android/app/build/outputs/apk/debug/app-debug.apk` konumunda oluşturulur. Android Studio'da açmak için `npx cap open android` komutunu kullanın.
 
-Backend henüz hazır değilse uygulamanın arayüzü açılır; giriş, API ve canlı güncelleme servisleri çalışır durumda bir backend gerektirir. Backend kullanıma açıldığında `src/app/environments/environment.ts` içindeki `apiUrl` değerini telefonun erişebileceği HTTPS API adresine güncelleyin (`https://localhost:7139/api` telefonun kendisini gösterir), ardından APK'yı yeniden oluşturun. HTTP servisleri Capacitor'un native HTTP desteğini kullanır; SignalR canlı bağlantıları aynı API sunucusunun `/hubs` uçlarına bağlanır. Canlı SignalR kullanımı için backend'in HTTPS/WebSocket erişimi de açık olmalıdır.
+Sunucu henüz hazır değilse uygulamanın arayüzü açılır; giriş, API ve canlı güncelleme servisleri çalışır durumda bir sunucu gerektirir. Sunucu kullanıma açıldığında `src/app/environments/environment.ts` içindeki `apiUrl` değerini telefonun erişebileceği HTTPS API adresine güncelleyin (`https://localhost:7139/api` telefonun kendisini gösterir), ardından APK'yı yeniden oluşturun. HTTP servisleri Capacitor'un yerel HTTP desteğini kullanır; SignalR canlı bağlantıları aynı API sunucusunun `/hubs` uçlarına bağlanır. Canlı SignalR kullanımı için sunucunun HTTPS/WebSocket erişimi de açık olmalıdır.
 
 ## Docker
 
-Bu klasörde `docker compose up --build` komutu Angular uygulamasını `http://localhost:4200` adresinde sunar. Container yalnızca ön yüzü çalıştırır; backend ayrıca çalışıyor olmalıdır. Angular API istekleri varsayılan olarak tarayıcıdan doğrudan `https://localhost:7139/api` adresine gider; `localhost` tarayıcının çalıştığı makineyi ifade eder. Docker API'sine veya uzak bir sunucuya erişmek için derlemeden önce environment adresini ve backend CORS ayarlarını uygun şekilde değiştirin.
+Bu klasörde `docker compose up --build` komutu Angular uygulamasını `http://localhost:4200` adresinde sunar. Konteyner yalnızca ön yüzü çalıştırır; sunucu ayrıca çalışıyor olmalıdır. Angular API istekleri varsayılan olarak tarayıcıdan doğrudan `https://localhost:7139/api` adresine gider; `localhost` tarayıcının çalıştığı makineyi ifade eder. Docker API'sine veya uzak bir sunucuya erişmek için derlemeden önce ortam adresini ve sunucu CORS ayarlarını uygun şekilde değiştirin.
 
-Nginx üzerinden yönlendirilen `/hubs` istekleri için container içinden erişilebilen adresi `API_UPSTREAM` ile belirtin. Örneğin Windows PowerShell'de yerel `5270` portu için:
+Nginx üzerinden yönlendirilen `/hubs` istekleri için konteyner içinden erişilebilen adresi `API_UPSTREAM` ile belirtin. Örneğin Windows PowerShell'de yerel `5270` portu için:
 
 ```powershell
 $env:API_UPSTREAM = "http://host.docker.internal:5270"
 docker compose up --build
 ```
 
-Adresin sonunda `/` veya `/api` bulunmamalıdır. Bu ayar, environment içindeki doğrudan API adresini değiştirmez. Linux'ta `host-gateway` ana makineye erişim sağlar; backend yalnızca `127.0.0.1` üzerinde dinliyorsa container'dan erişilemeyebilir. Ortamınıza uygun bir dinleme adresi veya ortak Docker ağı kullanın. Compose varsayılan olarak ön yüzü yalnızca yerel makineye açar. Nginx Angular rotalarını `index.html` dosyasına yönlendirir.
+Adresin sonunda `/` veya `/api` bulunmamalıdır. Bu ayar, ortam dosyasındaki doğrudan API adresini değiştirmez. Linux'ta `host-gateway` ana makineye erişim sağlar; sunucu yalnızca `127.0.0.1` üzerinde dinliyorsa konteynerden erişilemeyebilir. Ortamınıza uygun bir dinleme adresi veya ortak Docker ağı kullanın. Compose varsayılan olarak ön yüzü yalnızca yerel makineye açar. Nginx Angular rotalarını `index.html` dosyasına yönlendirir.
 
-Abonelik ödemesi Iyzico üzerinde tamamlanır; arayüz kart bilgisi toplamaz. Backend'in Iyzico callback adresi sağlayıcı tarafından erişilebilir olmalı ve `SuccessRedirectUrl` / `FailureRedirectUrl` değerleri Angular uygulamasındaki `/subscriptions/success` ve `/subscriptions/failure` yollarına yönlendirmelidir. Farklı backend ve frontend origin'lerinde varsayılan göreli yönlendirmeler frontend adresine değil backend origin'ine gider; ortam için tam frontend URL'lerini yapılandırın. Dönüş URL'si ödeme kanıtı değildir: arayüz gerçek durumu `current` endpoint'inden okur. Canlıya almadan önce sağlayıcının test ortamında uçtan uca doğrulayın.
+Abonelik ödemesi Iyzico üzerinde tamamlanır; arayüz kart bilgisi toplamaz. Sunucunun Iyzico geri çağrı adresi sağlayıcı tarafından erişilebilir olmalı ve `SuccessRedirectUrl` / `FailureRedirectUrl` değerleri Angular uygulamasındaki `/subscriptions/success` ve `/subscriptions/failure` yollarına yönlendirmelidir. Sunucu ve ön yüz farklı kaynak adreslerindeyse varsayılan göreli yönlendirmeler ön yüze değil sunucu kaynağına gider; ortam için tam ön yüz URL'lerini yapılandırın. Dönüş URL'si ödeme kanıtı değildir: arayüz gerçek durumu `current` uç noktasından okur. Canlıya almadan önce sağlayıcının test ortamında uçtan uca doğrulayın.
 
-Oturum belirteci sekme boyunca `sessionStorage` içinde tutulur; bu yaklaşım XSS riskine karşı koruma sağlamaz. JWT çözümleme yalnızca istemci tarafında sürenin kontrolü içindir; yetkilendirme backend tarafından yapılır.
+Oturum belirteci sekme boyunca `sessionStorage` içinde tutulur; bu yaklaşım XSS riskine karşı koruma sağlamaz. JWT çözümleme yalnızca istemci tarafında sürenin kontrolü içindir; yetkilendirme sunucu tarafından yapılır.
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Bu proje [Angular CLI](https://github.com/angular/angular-cli) 22.3.0 sürümü kullanılarak oluşturulmuştur.
 
-## Development server
+## Geliştirme sunucusu
 
-Yerel geliştirme sunucusunda giriş ekranında ayrı bir **Yerel Geliştirme** paneli olarak sunulan **Doktor arayüzünü demo olarak aç** seçeneğiyle hesap oluşturmadan arayüz gezilebilir. Demo yalnızca `localhost` / `127.0.0.1` üzerinde ve development derlemesinde açılır; gerçek oturum oluşturmaz, veriler yüklenmez, API ve SignalR işlemleri engellenir. Üretim derlemesinde demo kapalıdır. Demo gerçek sağlık hizmeti veya yetkilendirme testi değildir.
+Yerel geliştirme sunucusunda giriş ekranında ayrı bir **Yerel Geliştirme** paneli olarak sunulan **Doktor arayüzünü demo olarak aç** seçeneğiyle hesap oluşturmadan arayüz gezilebilir. Demo yalnızca `localhost` / `127.0.0.1` üzerinde ve geliştirme derlemesinde açılır; gerçek oturum oluşturmaz, veriler yüklenmez, API ve SignalR işlemleri engellenir. Üretim derlemesinde demo kapalıdır. Demo gerçek sağlık hizmeti veya yetkilendirme testi değildir.
 
-To start a local development server, run:
+Yerel geliştirme sunucusunu başlatmak için:
 
 ```bash
 ng serve
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Sunucu çalışmaya başladığında tarayıcınızda `http://localhost:4200/` adresini açın. Kaynak dosyaları değiştirdiğinizde uygulama otomatik olarak yeniden yüklenir.
 
-## Code scaffolding
+## Kod iskeleti oluşturma
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Angular CLI kod iskeleti oluşturma araçları içerir. Yeni bir bileşen oluşturmak için:
 
 ```bash
 ng generate component component-name
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Kullanılabilir şablonların (bileşenler, yönergeler veya dönüşüm araçları gibi) tam listesini görmek için:
 
 ```bash
 ng generate --help
 ```
 
-## Building
+## Derleme
 
-To build the project run:
+Projeyi derlemek için:
 
 ```bash
 ng build
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Bu komut projeyi derler ve derleme çıktılarını `dist/` klasörüne kaydeder. Üretim derlemesi varsayılan olarak uygulamayı performans ve hız için iyileştirir.
 
-## Running unit tests
+## Birim testlerini çalıştırma
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+[Vitest](https://vitest.dev/) test çalıştırıcısıyla birim testlerini çalıştırmak için:
 
 ```bash
 ng test
 ```
 
-## Running end-to-end tests
+## Uçtan uca testleri çalıştırma
 
-For end-to-end (e2e) testing, run:
+Uçtan uca test için:
 
 ```bash
 ng e2e
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Angular CLI varsayılan olarak bir uçtan uca test çerçevesiyle birlikte gelmez. İhtiyaçlarınıza uygun bir çerçeve seçebilirsiniz.
 
-## Additional Resources
+## Ek kaynaklar
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Angular CLI kullanımı ve ayrıntılı komutlar hakkında daha fazla bilgi için [Angular CLI genel bakış ve komut başvurusu](https://angular.dev/tools/cli) sayfasını ziyaret edin.
