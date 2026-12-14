@@ -365,6 +365,7 @@ namespace MyProject.Infrastructure.Persistence
                 entity.ToTable("Ambulances");
                 entity.Property(p => p.Name).HasMaxLength(150).IsRequired();
                 entity.Property(p => p.PlateNumber).HasMaxLength(30).IsRequired();
+                entity.Property(p => p.PhoneNumber).HasMaxLength(30);
                 entity.Property(p => p.DeviceTokenHash).HasMaxLength(64);
                 entity.Property(p => p.Capabilities).HasConversion(
                     value => System.Text.Json.JsonSerializer.Serialize(value, (System.Text.Json.JsonSerializerOptions?)null),

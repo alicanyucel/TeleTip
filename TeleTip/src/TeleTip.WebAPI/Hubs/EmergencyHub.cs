@@ -145,12 +145,14 @@ public sealed class EmergencyHub(AppDbContext db) : Hub
     public async Task JoinAmbulanceTracking()
     {
         if (!ConsultationAccess.TryGetIdentity(Context.User, out var identity) ||
+            db.CurrentTenantId is not string tenantId ||
             identity.Role is not (ApiParticipantRole.Doctor or ApiParticipantRole.Operator))
             throw new HubException("Only authorized operators can track all ambulances.");
 
-        await Groups.AddToGroupAsync(Context.ConnectionId, "emergency-ambulances", Context.ConnectionAborted);
+        await Groups.AddToGroupAsync(Context.ConnectionId, AmbulanceTrackingGroup(tenantId), Context.ConnectionAborted);
     }
 
+    public static string AmbulanceTrackingGroup(string tenantId) => $"emergency-ambulances-{tenantId}";
     private static string EmergencyGroupName(Guid incidentId) => $"emergency-{incidentId:N}";
     private static string AmbulanceGroupName(Guid ambulanceId) => $"emergency-ambulance-{ambulanceId:N}";
 }

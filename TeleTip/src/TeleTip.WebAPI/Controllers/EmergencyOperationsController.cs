@@ -54,7 +54,7 @@ public sealed class EmergencyOperationsController(
 
         await db.SaveChangesAsync(ct);
         var response = MapAmbulance(ambulance);
-        await emergencyHub.Clients.Group("emergency-ambulances").SendAsync("AmbulanceStatusUpdated", response, ct);
+        await emergencyHub.Clients.Group(EmergencyHub.AmbulanceTrackingGroup(ambulance.TenantId!)).SendAsync("AmbulanceStatusUpdated", response, ct);
         return Ok(response);
     }
 

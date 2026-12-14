@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../services/auth.service';
 import { EmergencyAmbulance, EmergencyIncident, EmergencyService } from '../../services/emergency.service';
 import { EmergencyFleetComponent } from './emergency-fleet.component';
+import { EmergencyDeviceService } from '../../services/emergency-device.service';
 
 describe('EmergencyFleetComponent', () => {
   const ambulance: EmergencyAmbulance = {
@@ -21,6 +22,7 @@ describe('EmergencyFleetComponent', () => {
   const route = vi.fn();
   const cancelAmbulanceAssignment = vi.fn(() => of(otherIncident));
   const dispatch = vi.fn(() => of({ incident: { ...otherIncident, ambulanceId: 'a1' }, ambulance }));
+  const createAmbulance = vi.fn(() => of(ambulance));
   const error = vi.fn();
 
   function setup(vehicle: EmergencyAmbulance = ambulance, incidents: EmergencyIncident[] = [otherIncident]) {
@@ -28,9 +30,10 @@ describe('EmergencyFleetComponent', () => {
       imports: [EmergencyFleetComponent],
       providers: [
         { provide: AuthService, useValue: { session: () => ({ role: 'Admin' }), isDemo: () => false, getToken: (): string | null => null } },
+        { provide: EmergencyDeviceService, useValue: {} },
         { provide: EmergencyService, useValue: {
           ambulances: () => of([vehicle]), myIncidents: () => of(incidents), openIncidents: () => of([]),
-          updateAmbulanceStatus, updateAvailability, cancelAmbulanceAssignment, dispatch, route
+          updateAmbulanceStatus, updateAvailability, cancelAmbulanceAssignment, dispatch, route, createAmbulance
         } },
         { provide: ToastrService, useValue: { success: vi.fn(), error, info: vi.fn() } }
       ]
@@ -159,6 +162,36 @@ describe('EmergencyFleetComponent', () => {
     const button = Array.from(root.querySelectorAll('button')).find(item => item.textContent?.trim() === 'Müsait yap');
     expect(button?.disabled).toBe(true);
     expect(updateAmbulanceStatus).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('creates an ambulance with its phone number and displays fleet contacts', () => {
+    const fixture = setup({ ...ambulance, phoneNumber: '+90 555 123 45 67' });
+    expect(fixture.nativeElement.textContent).toContain('+90 555 123 45 67');
+    const component = fixture.componentInstance;
+    component.name = ' Test ';
+    component.plateNumber = ' 34 TEST ';
+    component.phoneNumber = ' +90 555 123 45 67 ';
+    component.latitude = 41;
+    component.longitude = 29;
+    component.create();
+    expect(createAmbulance).toHaveBeenCalledWith({
+      name: 'Test', plateNumber: '34 TEST', phoneNumber: '+90 555 123 45 67', latitude: 41, longitude: 29
+    });
+    fixture.destroy();
+  });
+
+  it('rejects invalid phone numbers before creating an ambulance', () => {
+    const fixture = setup();
+    const component = fixture.componentInstance;
+    component.name = 'Test';
+    component.plateNumber = '34 TEST';
+    component.phoneNumber = '123';
+    component.latitude = 41;
+    component.longitude = 29;
+    component.create();
+    expect(createAmbulance).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
     fixture.destroy();
   });
 });

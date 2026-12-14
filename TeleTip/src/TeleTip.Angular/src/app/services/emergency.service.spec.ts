@@ -47,6 +47,12 @@ describe('EmergencyService', () => {
   });
 
   it('uses the status, histories and fleet endpoint contracts', () => {
+    const newAmbulance = { name: 'Test', plateNumber: '34 TEST', phoneNumber: '+90 555 123 45 67', latitude: 41, longitude: 29 };
+    service.createAmbulance(newAmbulance).subscribe();
+    const createAmbulance = http.expectOne(`${environment.apiUrl}/emergency/ambulances`);
+    expect(createAmbulance.request.method).toBe('POST');
+    expect(createAmbulance.request.body).toEqual(newAmbulance);
+    createAmbulance.flush({});
     service.updateIncidentStatus('id/one', 5).subscribe();
     const status = http.expectOne(`${environment.apiUrl}/emergency/incidents/id%2Fone/status`);
     expect(status.request.method).toBe('PUT');

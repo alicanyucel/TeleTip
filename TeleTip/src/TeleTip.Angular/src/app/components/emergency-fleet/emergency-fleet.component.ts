@@ -11,10 +11,11 @@ import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
 import { EmergencyIncident } from '../../services/emergency.service';
 import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-route-map.component';
+import { EmergencyLocationShareComponent } from '../emergency-location-share/emergency-location-share.component';
 
 @Component({
   selector: 'app-emergency-fleet',
-  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent],
+  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent, EmergencyLocationShareComponent],
   styles: [`
     .fleet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: .75rem; margin: 1rem 0; }
     .fleet-card { display: grid; gap: .35rem; align-content: start; border-radius: 12px; padding: .8rem; }
@@ -47,6 +48,7 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
               <span class="fleet-badge" [class.offline]="item.status === 4">{{ labels[item.status] ?? item.status }}</span>
             </div>
             <p>{{ item.locationIsStale ? 'Konum eski' : 'Konum güncel' }} · Son sinyal: {{ item.lastHeartbeatAt ? (item.lastHeartbeatAt | date:'dd.MM.yyyy HH:mm:ss') : 'Yok' }}</p>
+            <p>Telefon: {{ item.phoneNumber || 'Belirtilmemiş' }}</p>
             <div class="card-actions">
               @if (item.status === 0) {
                 <button type="button" class="primary" [disabled]="busy" (click)="assignToIncident(item)">
@@ -109,6 +111,7 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
                 @if (item.status === 3 || item.status === 4) {
                   <p>Araç yeniden aktif edildiğinde müsait olur; iptal edilen görev yeniden başlamaz.</p>
                 }
+                <app-emergency-location-share [ambulance]="item" />
                 @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
                   <form (ngSubmit)="saveAvailability()">
                     <label>Yetenekler (virgülle ayırın)<input name="capabilities" [(ngModel)]="capabilities"></label>
@@ -126,6 +129,7 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
         <h3>Araç kaydet</h3>
         <label>Araç adı<input name="name" [(ngModel)]="name" required></label>
         <label>Plaka<input name="plate" [(ngModel)]="plateNumber" required></label>
+        <label>Telefon<input type="tel" name="phoneNumber" [(ngModel)]="phoneNumber" maxlength="30" autocomplete="tel" required></label>
         <label>Enlem<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>
         <label>Boylam<input type="number" step="any" name="longitude" [(ngModel)]="longitude" min="-180" max="180" required></label>
         <button type="submit" class="primary" [disabled]="busy || createForm.invalid">
@@ -143,6 +147,7 @@ export class EmergencyFleetComponent implements OnInit {
   selected: EmergencyAmbulance | null = null;
   name = '';
   plateNumber = '';
+  phoneNumber = '';
   latitude: number | null = null;
   longitude: number | null = null;
   selectedLatitude: number | null = null;
@@ -314,7 +319,13 @@ export class EmergencyFleetComponent implements OnInit {
       this.toastr.error('Araç adı, plaka ve geçerli konum girin.'); return;
     }
     if (latitude === null || longitude === null) return;
-    this.run(this.api.createAmbulance({ name: this.name.trim(), plateNumber: this.plateNumber.trim(), latitude, longitude }), 'Araç kaydedildi.');
+    const phoneNumber = this.phoneNumber.trim();
+    const digitCount = (phoneNumber.match(/[0-9]/g) ?? []).length;
+    if (phoneNumber.length > 30 || digitCount < 7 || digitCount > 15 || !/^\+?[0-9 ()-]+$/.test(phoneNumber)) {
+      this.toastr.error('7 ila 15 rakam içeren geçerli bir telefon numarası girin.');
+      return;
+    }
+    this.run(this.api.createAmbulance({ name: this.name.trim(), plateNumber: this.plateNumber.trim(), phoneNumber, latitude, longitude }), 'Araç kaydedildi.');
   }
   updateLocation(): void {
     const latitude = this.selectedLatitude, longitude = this.selectedLongitude;

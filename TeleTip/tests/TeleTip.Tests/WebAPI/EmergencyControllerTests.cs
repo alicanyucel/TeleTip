@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -17,6 +19,87 @@ namespace MyProject.Tests.WebAPI;
 
 public sealed class EmergencyControllerTests
 {
+    [Fact]
+    public async Task DeviceLocation_ValidTokenWithoutUserTenant_UpdatesOnlyDeviceTenantIncident()
+    {
+        await using var db = CreateDatabase(null);
+        const string token = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        var ambulance = Ambulance.Create("Test", "GPS-1", 41, 29).Value;
+        ambulance.SetTenant("tenant-test");
+        ambulance.SetDeviceTokenHash(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))));
+        var incident = EmergencyIncident.Create(Guid.NewGuid(), 41, 29, null, null).Value;
+        incident.SetTenant("tenant-test");
+        incident.AssignOperator(Guid.NewGuid());
+        incident.AssignAmbulance(ambulance.Id);
+        var otherTenantIncident = EmergencyIncident.Create(Guid.NewGuid(), 41, 29, null, null).Value;
+        otherTenantIncident.SetTenant("other-tenant");
+        otherTenantIncident.AssignOperator(Guid.NewGuid());
+        otherTenantIncident.AssignAmbulance(ambulance.Id);
+        db.Ambulances.Add(ambulance);
+        db.EmergencyIncidents.AddRange(incident, otherTenantIncident);
+        await db.SaveChangesAsync();
+        var controller = CreateAdminController(db, Guid.NewGuid());
+
+        var result = await controller.UpdateAmbulanceDeviceLocation(ambulance.Id, new(42, 30, 10), token, CancellationToken.None);
+
+        result.Should().BeOfType<OkObjectResult>();
+        ambulance.Latitude.Should().Be(42);
+        var snapshot = await db.EmergencyLocationSnapshots.IgnoreQueryFilters()
+            .SingleAsync(item => item.Source == EmergencyLocationSource.Ambulance);
+        snapshot.TenantId.Should().Be("tenant-test");
+        snapshot.IncidentId.Should().Be(incident.Id);
+        var audit = await db.EmergencyIncidentEvents.IgnoreQueryFilters().SingleAsync();
+        audit.TenantId.Should().Be("tenant-test");
+        audit.IncidentId.Should().Be(incident.Id);
+    }
+
+    [Fact]
+    public async Task DeviceLocation_InvalidToken_DoesNotChangeLocation()
+    {
+        await using var db = CreateDatabase(null);
+        var ambulance = Ambulance.Create("Test", "GPS-1", 41, 29).Value;
+        ambulance.SetTenant("tenant-test");
+        ambulance.SetDeviceTokenHash(new string('A', 64));
+        db.Ambulances.Add(ambulance);
+        await db.SaveChangesAsync();
+        var controller = CreateAdminController(db, Guid.NewGuid());
+
+        var result = await controller.UpdateAmbulanceDeviceLocation(ambulance.Id, new(42, 30, 10), new string('B', 64), CancellationToken.None);
+
+        result.Should().BeOfType<UnauthorizedResult>();
+        ambulance.Latitude.Should().Be(41);
+    }
+
+    [Fact]
+    public async Task CreateAmbulance_StoresPhoneAndReturnsItInFleet()
+    {
+        await using var db = CreateDatabase();
+        var controller = CreateAdminController(db, Guid.NewGuid());
+
+        var result = await controller.CreateAmbulance(new("Test", "TEST-1", 41, 29, " +90 555 123 45 67 "), CancellationToken.None);
+
+        var created = result.Should().BeOfType<CreatedAtActionResult>().Subject.Value
+            .Should().BeOfType<EmergencyController.AmbulanceResponse>().Subject;
+        created.PhoneNumber.Should().Be("+90 555 123 45 67");
+        (await db.Ambulances.SingleAsync()).PhoneNumber.Should().Be(created.PhoneNumber);
+        var fleet = (await controller.GetAmbulances(CancellationToken.None))
+            .Should().BeOfType<OkObjectResult>().Subject.Value
+            .Should().BeAssignableTo<IEnumerable<EmergencyController.AmbulanceResponse>>().Subject;
+        fleet.Should().ContainSingle().Which.PhoneNumber.Should().Be(created.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task CreateAmbulance_InvalidPhone_IsRejected()
+    {
+        await using var db = CreateDatabase();
+        var controller = CreateAdminController(db, Guid.NewGuid());
+
+        var result = await controller.CreateAmbulance(new("Test", "TEST-1", 41, 29, "123"), CancellationToken.None);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+        (await db.Ambulances.CountAsync()).Should().Be(0);
+    }
+
     [Fact]
     public async Task AdminWithOwnPatientProfile_CanCreateAndRetrieveIncident()
     {
@@ -102,13 +185,13 @@ public sealed class EmergencyControllerTests
         incident.Status.Should().Be(EmergencyIncidentStatus.Dispatched);
     }
 
-    private static AppDbContext CreateDatabase()
+    private static AppDbContext CreateDatabase(string? tenantId = "tenant-test")
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning)).Options;
         var tenant = Substitute.For<ITenantService>();
-        tenant.GetCurrentTenantId().Returns("tenant-test");
+        tenant.GetCurrentTenantId().Returns(tenantId);
         return new AppDbContext(options, Substitute.For<IPublisher>(), tenant);
     }
 

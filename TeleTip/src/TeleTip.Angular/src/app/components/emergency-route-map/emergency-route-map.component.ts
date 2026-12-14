@@ -7,6 +7,7 @@ import { EmergencyAmbulance, EmergencyIncident, EmergencyRoute, EmergencyService
 import { getHubUrl } from '../../services/mobile-hub-url';
 
 interface SvgPoint { x: number; y: number; }
+interface AmbulanceLocationUpdate { ambulanceId?: string; latitude?: number; longitude?: number; updatedAt?: string; }
 
 @Component({
   selector: 'app-emergency-route-map',
@@ -36,7 +37,7 @@ interface SvgPoint { x: number; y: number; }
       <div class="track-head">
         <h4><i class="fa-solid fa-route" aria-hidden="true"></i> Canlı Ambulans ve Rota Takibi</h4>
         @if (ambulanceId && liveEnabled) {
-          <span class="live-pill"><span class="live-dot"></span> Otomatik yenileme (15 sn)</span>
+          <span class="live-pill"><span class="live-dot"></span> Otomatik yenileme (5 sn)</span>
         } @else if (!ambulanceId) {
           <span class="badge-wait"><i class="fa-regular fa-clock" aria-hidden="true"></i> Ambulans bekleniyor</span>
         }
@@ -199,7 +200,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     this.refresh();
     if (this.liveEnabled && (!this.incident || this.incident.status < 4)) {
       this.startPolling();
-      if (this.incident) void this.connectHub();
+      void this.connectHub();
     }
   }
 
@@ -217,7 +218,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     if (this.liveEnabled) {
       this.refresh();
       this.startPolling();
-      if (this.incident) void this.connectHub();
+      void this.connectHub();
     } else {
       this.stopAll();
     }
@@ -241,10 +242,17 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
         const found = ambulances.find(a => a.id === ambulanceId);
         this.trackingFailed = !found;
         if (found) {
-          this.ambulance = found;
-          this.currentAmbLat = found.latitude;
-          this.currentAmbLon = found.longitude;
-          this.lastUpdatedAt = found.lastHeartbeatAt ? new Date(found.lastHeartbeatAt) : null;
+          const foundTime = found.lastHeartbeatAt ? new Date(found.lastHeartbeatAt) : null;
+          if (this.lastUpdatedAt && (!foundTime || foundTime < this.lastUpdatedAt) &&
+              this.currentAmbLat !== null && this.currentAmbLon !== null) {
+            this.ambulance = { ...found, latitude: this.currentAmbLat, longitude: this.currentAmbLon,
+              lastHeartbeatAt: this.lastUpdatedAt.toISOString(), locationIsStale: Date.now() - this.lastUpdatedAt.getTime() > 120000 };
+          } else {
+            this.ambulance = found;
+            this.currentAmbLat = found.latitude;
+            this.currentAmbLon = found.longitude;
+            this.lastUpdatedAt = foundTime;
+          }
         }
         this.routeData = route;
         this.recalculateMap();
@@ -352,11 +360,11 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
 
   private startPolling(): void {
     if (this.pollTimer) return;
-    this.pollTimer = setInterval(() => this.refresh(), 15000);
+    this.pollTimer = setInterval(() => this.refresh(), 5000);
   }
 
   private async connectHub(): Promise<void> {
-    if (this.auth.isDemo() || !this.incident) return;
+    if (this.auth.isDemo() || !this.ambulanceId) return;
     const token = this.auth.getToken();
     if (!token) return;
     try {
@@ -364,26 +372,43 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
         .withUrl(getHubUrl('emergency'), { accessTokenFactory: () => this.auth.getToken() ?? '' })
         .withAutomaticReconnect()
         .build();
-      this.hub.on('AmbulanceLocationUpdated', (payload: { ambulanceId?: string; latitude?: number; longitude?: number; updatedAt?: string }) => {
-        if (payload.latitude !== undefined && payload.longitude !== undefined) {
-          this.currentAmbLat = payload.latitude;
-          this.currentAmbLon = payload.longitude;
-          this.lastUpdatedAt = payload.updatedAt ? new Date(payload.updatedAt) : new Date();
-          this.recalculateMap();
-          this.changeDetector.markForCheck();
-        }
-      });
+      this.hub.on('AmbulanceLocationUpdated', (payload: AmbulanceLocationUpdate) => this.applyLocationUpdate(payload));
       this.hub.on('EmergencyAmbulanceAssignmentCancelled', (payload: { incident: EmergencyIncident }) => {
         if (payload.incident?.id !== this.incident?.id) return;
         this.incident = payload.incident;
         this.ngOnChanges();
         this.changeDetector.markForCheck();
       });
+      this.hub.onreconnected(() => {
+        const hub = this.hub;
+        if (!hub || !this.ambulanceId) return;
+        const join = this.incident ? hub.invoke('JoinEmergency', this.incident.id) : hub.invoke('JoinAmbulanceTracking');
+        void join.catch(() => {
+          this.trackingFailed = true;
+          this.changeDetector.markForCheck();
+        });
+      });
       await this.hub.start();
       if (this.incident) await this.hub.invoke('JoinEmergency', this.incident.id);
+      else await this.hub.invoke('JoinAmbulanceTracking');
     } catch {
-      // Fallback to 15s polling when SignalR is unavailable.
+      // Fallback to polling when SignalR is unavailable.
     }
+  }
+
+  private applyLocationUpdate(payload: AmbulanceLocationUpdate): void {
+    if (payload.ambulanceId !== this.ambulanceId || payload.latitude === undefined || payload.longitude === undefined) return;
+    const updatedAt = payload.updatedAt ? new Date(payload.updatedAt) : new Date();
+    if (!Number.isFinite(updatedAt.getTime()) || (this.lastUpdatedAt && updatedAt < this.lastUpdatedAt)) return;
+    this.currentAmbLat = payload.latitude;
+    this.currentAmbLon = payload.longitude;
+    this.lastUpdatedAt = updatedAt;
+    if (this.ambulance) {
+      this.ambulance = { ...this.ambulance, latitude: payload.latitude, longitude: payload.longitude,
+        lastHeartbeatAt: updatedAt.toISOString(), locationIsStale: false };
+    }
+    this.recalculateMap();
+    this.changeDetector.markForCheck();
   }
 
   private startDemoSimulation(): void {

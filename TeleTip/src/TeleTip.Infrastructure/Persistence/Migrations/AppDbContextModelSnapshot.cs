@@ -111,6 +111,10 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("PlateNumber")
                         .IsRequired()
                         .HasMaxLength(30)

@@ -42,6 +42,7 @@ export interface EmergencyAmbulance {
   id: string;
   name: string;
   plateNumber: string;
+  phoneNumber?: string | null;
   latitude: number;
   longitude: number;
   status: number;
@@ -200,7 +201,7 @@ export class EmergencyService {
   events(id: string) { return this.http.get<EmergencyEvent[]>(`${this.incidentUrl(id)}/events`); }
   snapshot() { return this.http.get<EmergencySnapshot>(`${this.base}/tracking/live`); }
   ambulances() { return this.http.get<EmergencyAmbulance[]>(`${this.base}/ambulances`); }
-  createAmbulance(request: { name: string; plateNumber: string; latitude: number; longitude: number }) {
+  createAmbulance(request: { name: string; plateNumber: string; phoneNumber: string; latitude: number; longitude: number }) {
     return this.http.post<EmergencyAmbulance>(`${this.base}/ambulances`, request);
   }
   updateAmbulanceLocation(id: string, location: EmergencyLocation) {

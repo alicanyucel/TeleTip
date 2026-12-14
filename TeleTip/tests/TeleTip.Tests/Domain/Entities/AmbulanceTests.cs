@@ -5,6 +5,24 @@ namespace MyProject.Tests.Domain.Entities;
 
 public sealed class AmbulanceTests
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData("123456")]
+    [InlineData("1234567x")]
+    [InlineData("1234567890123456")]
+    public void Create_InvalidPhone_ShouldFail(string phoneNumber)
+    {
+        var result = Ambulance.Create("Ambulance 1", "34 ABC 123", 41.0, 29.0, phoneNumber);
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Create_ValidPhone_ShouldTrimAndStoreIt()
+    {
+        var result = Ambulance.Create("Ambulance 1", "34 ABC 123", 41.0, 29.0, " +90 555 123 45 67 ");
+        result.Value.PhoneNumber.Should().Be("+90 555 123 45 67");
+    }
+
     [Fact]
     public void SetDeviceTokenHash_ShouldStoreOnlyHash()
     {

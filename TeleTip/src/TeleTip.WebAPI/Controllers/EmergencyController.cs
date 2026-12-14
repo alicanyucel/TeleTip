@@ -263,7 +263,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         await emergencyHub.Clients.Group(EmergencyGroupName(id)).SendAsync("EmergencyAmbulanceAssignmentCancelled", notification, ct);
         await emergencyHub.Clients.Group(AmbulanceGroupName(ambulanceId)).SendAsync("EmergencyAmbulanceAssignmentCancelled", notification, ct);
         await emergencyHub.Clients.Group("emergency-operators").SendAsync("EmergencyAmbulanceAssignmentCancelled", notification, ct);
-        await emergencyHub.Clients.Group("emergency-ambulances").SendAsync("AmbulanceStatusUpdated", notification.Ambulance, ct);
+        await emergencyHub.Clients.Group(EmergencyHub.AmbulanceTrackingGroup(ambulance.TenantId!)).SendAsync("AmbulanceStatusUpdated", notification.Ambulance, ct);
         return Ok(response);
     }
 
@@ -441,7 +441,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
             .OrderBy(item => item.Status == AmbulanceStatus.Offline)
             .ThenBy(item => item.Name)
             .ToListAsync(ct);
-        return Ok(ambulances.Select(MapAmbulance));
+        return Ok(ambulances.Select(MapFleetAmbulance));
     }
 
     /// <summary>Operatör yetkisiyle yeni bir ambulans kaydı oluşturur.</summary>
@@ -449,7 +449,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
     [Authorize(Policy = "DoctorOrOperator")]
     public async Task<IActionResult> CreateAmbulance(CreateAmbulanceRequest request, CancellationToken ct)
     {
-        var result = Ambulance.Create(request.Name, request.PlateNumber, request.Latitude, request.Longitude);
+        var result = Ambulance.Create(request.Name, request.PlateNumber, request.Latitude, request.Longitude, request.PhoneNumber);
         if (result.IsFailure)
             return BadRequest(result.Error);
 
@@ -460,7 +460,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         db.Ambulances.Add(result.Value);
         await db.SaveChangesAsync(ct);
         var ambulance = result.Value;
-        return CreatedAtAction(nameof(GetAmbulances), new { }, MapAmbulance(ambulance));
+        return CreatedAtAction(nameof(GetAmbulances), new { }, MapFleetAmbulance(ambulance));
     }
 
     /// <summary>Ambulans cihazı için tek sefer gösterilen yeni GPS erişim anahtarı üretir; önceki anahtar geçersiz olur.</summary>
@@ -488,8 +488,11 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         [FromHeader(Name = "X-Ambulance-Token")] string? deviceToken,
         CancellationToken ct)
     {
-        var ambulance = await db.Ambulances.FirstOrDefaultAsync(item => item.Id == id, ct);
-        if (ambulance?.DeviceTokenHash is not string storedHash || deviceToken?.Length != 64)
+        var ambulance = await db.Ambulances.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted, ct);
+        if (ambulance?.DeviceTokenHash is not string storedHash || deviceToken?.Length != 64 ||
+            string.IsNullOrWhiteSpace(ambulance.TenantId) ||
+            (db.CurrentTenantId is string currentTenant && currentTenant != ambulance.TenantId))
             return Unauthorized();
 
         var providedHash = HashAmbulanceDeviceToken(deviceToken);
@@ -510,24 +513,28 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
             return BadRequest(ex.Message);
         }
 
-        var incident = await db.EmergencyIncidents
-            .FirstOrDefaultAsync(item => item.AmbulanceId == id &&
+        var incident = await db.EmergencyIncidents.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(item => !item.IsDeleted && item.TenantId == ambulance.TenantId && item.AmbulanceId == id &&
                 (item.Status == EmergencyIncidentStatus.Dispatched || item.Status == EmergencyIncidentStatus.Arrived), ct);
         if (incident is not null)
         {
-            db.EmergencyLocationSnapshots.Add(EmergencyLocationSnapshot.Create(
-                incident.Id, EmergencyLocationSource.Ambulance, request.Latitude, request.Longitude, request.AccuracyMeters));
-            db.EmergencyIncidentEvents.Add(EmergencyIncidentEvent.Create(
+            var snapshot = EmergencyLocationSnapshot.Create(
+                incident.Id, EmergencyLocationSource.Ambulance, request.Latitude, request.Longitude, request.AccuracyMeters);
+            snapshot.SetTenant(ambulance.TenantId);
+            db.EmergencyLocationSnapshots.Add(snapshot);
+            var incidentEvent = EmergencyIncidentEvent.Create(
                 incident.Id,
                 EmergencyIncidentEventType.AmbulanceLocationUpdated,
                 null,
                 EmergencyActorRole.System,
-                "Ambulance device location updated."));
+                "Ambulance device location updated.");
+            incidentEvent.SetTenant(ambulance.TenantId);
+            db.EmergencyIncidentEvents.Add(incidentEvent);
         }
 
         await db.SaveChangesAsync(ct);
         var location = new LocationResponse(request.Latitude, request.Longitude, request.AccuracyMeters, ambulance.UpdatedAt ?? ambulance.CreatedAt);
-        await emergencyHub.Clients.Group("emergency-ambulances").SendAsync("AmbulanceLocationUpdated", new
+        await emergencyHub.Clients.Group(EmergencyHub.AmbulanceTrackingGroup(ambulance.TenantId)).SendAsync("AmbulanceLocationUpdated", new
         {
             AmbulanceId = id,
             request.Latitude,
@@ -592,7 +599,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
 
         await db.SaveChangesAsync(ct);
 
-        await emergencyHub.Clients.Group("emergency-ambulances").SendAsync("AmbulanceLocationUpdated", new
+        await emergencyHub.Clients.Group(EmergencyHub.AmbulanceTrackingGroup(ambulance.TenantId!)).SendAsync("AmbulanceLocationUpdated", new
         {
             AmbulanceId = id,
             request.Latitude,
@@ -671,7 +678,7 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         await db.SaveChangesAsync(ct);
 
         var response = MapAmbulance(ambulance);
-        await emergencyHub.Clients.Group("emergency-ambulances").SendAsync("AmbulanceStatusUpdated", response, ct);
+        await emergencyHub.Clients.Group(EmergencyHub.AmbulanceTrackingGroup(ambulance.TenantId!)).SendAsync("AmbulanceStatusUpdated", response, ct);
         return Ok(response);
     }
 
@@ -719,6 +726,9 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
             isLocationStale, updatedAt);
     }
 
+    private static AmbulanceResponse MapFleetAmbulance(Ambulance ambulance) =>
+        MapAmbulance(ambulance) with { PhoneNumber = ambulance.PhoneNumber };
+
     private static string NavigationUrl(double latitude, double longitude)
         => $"https://www.google.com/maps/dir/?api=1&destination={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}&travelmode=driving";
 
@@ -729,9 +739,10 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
     public sealed record UpdateEmergencyLocationRequest(double Latitude, double Longitude, double? AccuracyMeters);
     public sealed record UpdateEmergencyIncidentStatusRequest(EmergencyIncidentStatus Status);
     public sealed record UpdateAmbulanceStatusRequest(AmbulanceStatus Status);
-    public sealed record CreateAmbulanceRequest(string Name, string PlateNumber, double Latitude, double Longitude);
+    /// <summary>Yeni ambulansın kimlik, konum ve isteğe bağlı telefon bilgileri.</summary>
+    public sealed record CreateAmbulanceRequest(string Name, string PlateNumber, double Latitude, double Longitude, string? PhoneNumber = null);
     public sealed record EmergencyIncidentResponse(Guid Id, Guid PatientId, Guid? OperatorId, double Latitude, double Longitude, double? AccuracyMeters, string? AddressHint, EmergencyIncidentStatus Status, Guid? AmbulanceId, DateTime CreatedAt, DateTime? DispatchedAt, DateTime? ArrivedAt, DateTime? CompletedAt);
-    public sealed record AmbulanceResponse(Guid Id, string Name, string PlateNumber, double Latitude, double Longitude, AmbulanceStatus Status, string[] Capabilities, DateTime? LastHeartbeatAt, bool LocationIsStale, DateTime UpdatedAt);
+    public sealed record AmbulanceResponse(Guid Id, string Name, string PlateNumber, double Latitude, double Longitude, AmbulanceStatus Status, string[] Capabilities, DateTime? LastHeartbeatAt, bool LocationIsStale, DateTime UpdatedAt, string? PhoneNumber = null);
     public sealed record AmbulanceDeviceTokenResponse(Guid AmbulanceId, string DeviceToken, string HeaderName);
     public sealed record LiveTrackingSnapshotResponse(List<AmbulanceResponse> Ambulances, List<EmergencyIncidentResponse> OpenIncidents, List<EmergencyIncidentResponse> MyIncidents);
     public sealed record AmbulanceDispatchResponse(EmergencyIncidentResponse Incident, AmbulanceResponse Ambulance, double DestinationLatitude, double DestinationLongitude, string NavigationUrl);
