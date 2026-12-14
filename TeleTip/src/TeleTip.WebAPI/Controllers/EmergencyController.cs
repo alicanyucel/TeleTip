@@ -388,6 +388,10 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         if (result.IsFailure)
             return BadRequest(result.Error);
 
+        var plate = result.Value.PlateNumber;
+        if (await db.Ambulances.IgnoreQueryFilters().AnyAsync(item => item.PlateNumber == plate && !item.IsDeleted, ct))
+            return Conflict(new ProblemDetails { Title = $"'{plate}' plakalı ambulans zaten kayıtlı. Farklı bir plaka girin." });
+
         db.Ambulances.Add(result.Value);
         await db.SaveChangesAsync(ct);
         var ambulance = result.Value;

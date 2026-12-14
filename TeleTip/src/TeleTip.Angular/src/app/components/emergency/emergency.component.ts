@@ -213,6 +213,7 @@ export class EmergencyComponent implements OnInit {
     this.api.dispatch(item.id).subscribe({
       next: result => {
         this.busy = false;
+        this.selected = result.incident;
         this.toastr.success(`Uygulamada ${result.ambulance.name} atandı.`);
         this.loadQueues();
       },
