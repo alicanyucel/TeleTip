@@ -29,6 +29,7 @@ import type { LiveSupportChatComponent } from './components/live-support-chat/li
     '@if (theme.persistenceUnavailable()) { <p class="theme-warning" role="status">Tema tercihi bu tarayıcıda kaydedilemiyor; sayfa yenilenince sıfırlanabilir.</p> }' +
     '<main class="container"><router-outlet /></main>' +
     '<app-footer />' +
+    '<app-calendar-overlay />' +
     '<div [hidden]="!chatOpen"><ng-template #chatHost /></div>' +
     '<button type="button" class="support-fab" (click)="toggleChat()" [attr.aria-expanded]="chatOpen" aria-label="Canlı Yardım">' +
     '<i class="fa-solid" [class.fa-headset]="!chatOpen" [class.fa-xmark]="chatOpen" aria-hidden="true"></i> ' +

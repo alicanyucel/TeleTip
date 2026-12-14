@@ -10,6 +10,7 @@ import { LoginComponent } from './components/login/login.component';
 import { RegisterComponent } from './components/register/register.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { FooterComponent } from './components/footer/footer.component';
+import { CalendarOverlayComponent } from './components/calendar-overlay/calendar-overlay.component';
 import { authInterceptor } from './interceptors/auth.interceptor';
 
 @NgModule({
@@ -22,7 +23,8 @@ import { authInterceptor } from './interceptors/auth.interceptor';
     BrowserModule,
     AppRoutingModule,
     FormsModule,
-    FooterComponent
+    FooterComponent,
+    CalendarOverlayComponent
   ],
   providers: [
     provideBrowserGlobalErrorListeners(),

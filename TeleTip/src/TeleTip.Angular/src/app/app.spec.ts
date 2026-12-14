@@ -3,6 +3,7 @@ import { provideRouter, RouterModule } from '@angular/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './app';
 import { FooterComponent } from './components/footer/footer.component';
+import { CalendarOverlayComponent } from './components/calendar-overlay/calendar-overlay.component';
 import { AuthService } from './services/auth.service';
 
 describe('App theme control', () => {
@@ -15,7 +16,7 @@ describe('App theme control', () => {
     localStorage.removeItem('teletip.theme');
     TestBed.configureTestingModule({
       declarations: [App],
-      imports: [FooterComponent, RouterModule],
+      imports: [FooterComponent, CalendarOverlayComponent, RouterModule],
       providers: [provideRouter([]), { provide: AuthService, useValue: { session: (): null => null, isDemo: () => false } }]
     });
     const fixture = TestBed.createComponent(App);

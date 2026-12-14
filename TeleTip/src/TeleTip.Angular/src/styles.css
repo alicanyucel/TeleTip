@@ -68,6 +68,7 @@ footer { text-align: center; padding: 1rem; color: var(--muted); font-size: .9re
 form { display: grid; gap: 1rem; }
 label { display: grid; gap: .35rem; font-weight: 600; }
 input, select, textarea { width: 100%; padding: .7rem; border: 1px solid var(--input-border); border-radius: 6px; color: var(--text); background: var(--surface); }
+input[type='date'], input[type='datetime-local'] { cursor: pointer; }
 input[type='checkbox'], input[type='radio'] { width: auto; accent-color: var(--primary-bg); }
 textarea { resize: vertical; }
 small, .muted { color: var(--muted); font-weight: 400; }
