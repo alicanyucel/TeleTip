@@ -9,17 +9,33 @@ import { EmergencyIncident, EmergencyService } from '../../services/emergency.se
 import { EmergencyIncidentDetailsComponent } from '../emergency-incident-details/emergency-incident-details.component';
 import { EmergencyProfileComponent } from '../emergency-profile/emergency-profile.component';
 import { EmergencyFleetComponent } from '../emergency-fleet/emergency-fleet.component';
+import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-route-map.component';
 import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-emergency',
-  imports: [DatePipe, FormsModule, RouterLink, EmergencyIncidentDetailsComponent, EmergencyProfileComponent, EmergencyFleetComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [DatePipe, FormsModule, RouterLink, EmergencyIncidentDetailsComponent, EmergencyProfileComponent, EmergencyFleetComponent, EmergencyRouteMapComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Acil durum</h1>
     <p role="alert"><strong>Gerçek acil durumda 112'yi arayın.</strong> Bu ekran 112'ye bağlı değildir ve acil hizmetlerin yerine geçmez.</p>
+    <section class="card" style="margin: 1rem 0;">
+      <div class="toolbar" style="margin: 0; justify-content: space-between;">
+        <div>
+          <strong>Canlı Ambulans Takip Demosu</strong>
+          <div class="muted">Ambulansın rota boyunca ilerleyişini, kalan km ve dakikayı canlı olarak izleyin.</div>
+        </div>
+        <button type="button" class="primary" (click)="demoActive = !demoActive">
+          <i class="fa-solid" [class.fa-play]="!demoActive" [class.fa-xmark]="demoActive" aria-hidden="true"></i>
+          {{ demoActive ? 'Demoyu kapat' : 'Canlı Ambulans Demosunu Başlat' }}
+        </button>
+      </div>
+      @if (demoActive) {
+        <app-emergency-route-map [incident]="demoIncident" [demoMode]="true" />
+      }
+    </section>
     <p>Bu ekranın uçtan uca çalışması henüz doğrulanmamıştır; gerçek acil durum operasyonlarında kullanmayın.</p>
     <p>Bu ekran otomatik güncellenmez. Durumu görmek için yenileyin; bilgiler güncel olmayabilir.</p>
     @if (auth.session()?.role === 'Patient') {
@@ -105,6 +121,19 @@ export class EmergencyComponent implements OnInit {
   failed = false;
   busy = false;
   creationUncertain = false;
+  demoActive = false;
+  readonly demoIncident: EmergencyIncident = {
+    id: 'demo-incident-1',
+    patientId: 'demo-patient',
+    operatorId: null,
+    latitude: 41.0480,
+    longitude: 29.0290,
+    accuracyMeters: 10,
+    addressHint: 'Örnek Demo Konumu',
+    status: 2,
+    ambulanceId: 'demo-amb-1',
+    createdAt: new Date().toISOString()
+  };
 
   constructor(
     public readonly auth: AuthService,

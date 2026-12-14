@@ -9,14 +9,16 @@ import { EmergencyEvent, EmergencyIncident, EmergencyLocationHistory, EmergencyP
 import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
+import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-route-map.component';
 
 @Component({
   selector: 'app-emergency-incident-details',
-  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent],
   template: `
     <section class="card">
       <h3>Olay ayrıntıları: {{ incident.id }}</h3>
-      <p>Bilgiler otomatik güncellenmez. 112'ye bildirim değildir.</p>
+      <p>112'ye bildirim değildir.</p>
+      <app-emergency-route-map [incident]="incident" />
       <div class="toolbar">
         <button type="button" [disabled]="busy || loading" (click)="loadHistory()">Olay ve konum geçmişini getir</button>
         @if (incident.status < 4) {

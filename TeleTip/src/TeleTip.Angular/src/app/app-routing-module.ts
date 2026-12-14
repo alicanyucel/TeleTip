@@ -15,7 +15,6 @@ import { ProductsComponent } from './components/products/products.component';
 import { WaitlistComponent } from './components/waitlist/waitlist.component';
 import { IoTDevicesComponent } from './components/iot-devices/iot-devices.component';
 import { ProfileComponent } from './components/profile/profile.component';
-import { EmergencyComponent } from './components/emergency/emergency.component';
 import { DicomComponent } from './components/dicom/dicom.component';
 import { CareConferencesComponent } from './components/care-conferences/care-conferences.component';
 
@@ -26,7 +25,7 @@ const routes: Routes = [
   { path: 'register', component: RegisterComponent },
   { path: 'dashboard', component: DashboardComponent },
   { path: 'profile', component: ProfileComponent },
-  { path: 'emergency', component: EmergencyComponent },
+  { path: 'emergency', loadComponent: () => import('./components/emergency/emergency.component').then(module => module.EmergencyComponent) },
   { path: 'dicom', component: DicomComponent },
   { path: 'radiology', loadComponent: () => import('./components/radiology/radiology.component').then(module => module.RadiologyComponent) },
   { path: 'patients', component: ListComponent, data: { title: 'Hastalarım', resource: 'patients' } },
