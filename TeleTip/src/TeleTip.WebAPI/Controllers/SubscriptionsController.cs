@@ -111,6 +111,19 @@ namespace MyProject.WebAPI.Controllers
                     Detail = $"Mevcut aboneliğiniz {existing.EndsAtUtc:O} tarihine kadar geçerli."
                 });
 
+            var iyzico = iyzicoOptions.Value;
+            if (string.IsNullOrWhiteSpace(iyzico.ApiKey) ||
+                string.IsNullOrWhiteSpace(iyzico.SecretKey) ||
+                string.IsNullOrWhiteSpace(iyzico.BaseUrl))
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new ProblemDetails
+                {
+                    Status = StatusCodes.Status503ServiceUnavailable,
+                    Title = "Ödeme servisi yapılandırılmamış",
+                    Detail = "Iyzico ApiKey ve SecretKey bilgileri sunucuda tanımlı değil. Lütfen User Secrets veya ortam değişkenleri ile yapılandırın."
+                });
+            }
+
             var subscription = Subscription.Create(identity.UserId, plan);
             db.Subscriptions.Add(subscription);
             await db.SaveChangesAsync(cancellationToken);
