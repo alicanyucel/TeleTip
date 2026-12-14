@@ -65,7 +65,9 @@ Radyoloji ekranında doktor istek oluşturabilir, atama yapabilir; atanan doktor
 - **Canlı Yardım Chatbot'u (`LiveSupportChatComponent`):** Uygulamanın sağ alt köşesindeki **Canlı Yardım** düğmesiyle açılan, üst başlığından sürüklenebilen ve genişletilebilen destek penceresi (lazy chunk). Kategori sekmeleri (`Görüşme`, `Sağlık & Ölçüm`, `Görüntüleme`, `Acil & Destek`, `Hesap & Plan`), hızlı sorular ve Türkçe anahtar kelime eşleştirme ile kullanıcıyı doğrudan ilgili Angular sayfasına yönlendirir.
 - **Takip Görevleri ve Abonelik İyileştirmeleri:** `/care-tasks` sayfası `care-action-items` API grubundaki tüm liste, filtre, özet, düzenleme ve yeniden atama uçlarına bağlanmıştır. `/subscriptions` sayfası durum rozetli özet kartı, fiyatlandırma grid'i ve 2 sütunlu fatura formuyla yenilenmiştir (yıllık plan `2.600 TRY`).
 - **Ortak Hata ve Tekrar Dene Tasarımı:** Tüm `[role="alert"]` hata kutuları ve içindeki **Tekrar dene** düğmeleri açık/koyu tema uyumlu renkler ve yenileme ikonuyla ortak CSS üzerinden biçimlendirilmiştir.
-- **İlk Admin Kullanıcısı (Backend Middleware):** Veritabanında hiç kullanıcı yokken `InitialAdminSeedMiddleware` varsayılan olarak `admin@teletip.local` / `Alican123.` hesabını (`Admin` rolü; Doktor, Hasta ve Operatör yetkileriyle) hashleyerek oluşturur.
+- **İlk Admin Kullanıcısı (Backend Middleware):** Veritabanında hiç kullanıcı yokken `InitialAdminSeedMiddleware` ilk açılışta tüm yetkilere (`Admin` rolü — Doktor, Hasta ve Operatör yetkileri) sahip varsayılan hesabı hashleyerek oluşturur:
+  - **E-posta (Kullanıcı adı):** `admin@teletip.local`
+  - **Şifre:** `Alican123.`
 
 ## Bağımlılıklar ve API
 
