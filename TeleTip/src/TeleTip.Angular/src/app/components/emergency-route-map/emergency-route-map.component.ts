@@ -171,7 +171,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     this.refresh();
     if (this.liveEnabled && this.incident.status < 4) {
       this.startPolling();
-      void this.connectHub();
+      if (!this.incident.id.startsWith('fleet-preview-')) void this.connectHub();
     }
   }
 
@@ -204,9 +204,10 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     if (!ambulanceId || this.refreshing) return;
     this.refreshing = true;
 
+    const isPreview = this.incident.id.startsWith('fleet-preview-');
     forkJoin({
       ambulances: this.api.ambulances().pipe(catchError(() => of([] as EmergencyAmbulance[]))),
-      route: this.api.route(this.incident.id, ambulanceId).pipe(catchError(() => of(null)))
+      route: isPreview ? of(null) : this.api.route(this.incident.id, ambulanceId).pipe(catchError(() => of(null)))
     }).subscribe({
       next: ({ ambulances, route }) => {
         const found = ambulances.find(a => a.id === ambulanceId) ?? this.ambulance;
@@ -218,6 +219,11 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
         this.routeData = route;
         this.lastUpdatedAt = new Date();
         this.recalculateMap();
+        if (isPreview) {
+          this.distanceKm = 0;
+          this.etaMinutes = 0;
+          this.routeSourceNote = 'Araç henüz bir olaya atanmadığı için yalnızca güncel konumu izleniyor.';
+        }
         this.refreshing = false;
         this.changeDetector.markForCheck();
       },

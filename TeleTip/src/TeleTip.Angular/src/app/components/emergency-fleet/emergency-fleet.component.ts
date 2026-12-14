@@ -69,19 +69,12 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
         </section>
       }
 
-      <form class="form-card" #createForm="ngForm" (ngSubmit)="createForm.valid && create()">
-        <h3>Araç kaydet</h3>
-        <label>Araç adı<input name="name" [(ngModel)]="name" required></label>
-        <label>Plaka<input name="plate" [(ngModel)]="plateNumber" required></label>
-        <label>Enlem<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>
-        <label>Boylam<input type="number" step="any" name="longitude" [(ngModel)]="longitude" min="-180" max="180" required></label>
-        <button type="submit" class="primary" [disabled]="busy || createForm.invalid">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i> Kaydet
-        </button>
-      </form>
       @if (selected; as item) {
         <section class="form-card">
-          <h3>{{ item.name }} yönetimi</h3>
+          <div class="fleet-head">
+            <h3>{{ item.name }} yönetimi</h3>
+            <button type="button" (click)="selected = null">Kapat</button>
+          </div>
           <form #locationForm="ngForm" (ngSubmit)="locationForm.valid && updateLocation()">
             <label>Enlem<input type="number" step="any" name="lat" [(ngModel)]="selectedLatitude" min="-90" max="90" required></label>
             <label>Boylam<input type="number" step="any" name="lon" [(ngModel)]="selectedLongitude" min="-180" max="180" required></label>
@@ -109,6 +102,17 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
           }
         </section>
       }
+
+      <form class="form-card" #createForm="ngForm" (ngSubmit)="createForm.valid && create()">
+        <h3>Araç kaydet</h3>
+        <label>Araç adı<input name="name" [(ngModel)]="name" required></label>
+        <label>Plaka<input name="plate" [(ngModel)]="plateNumber" required></label>
+        <label>Enlem<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>
+        <label>Boylam<input type="number" step="any" name="longitude" [(ngModel)]="longitude" min="-180" max="180" required></label>
+        <button type="submit" class="primary" [disabled]="busy || createForm.invalid">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Kaydet
+        </button>
+      </form>
       <section class="form-card">
         <h3>Çevrimdışı aracı müsait yap</h3>
         <p>Çevrimdışı araçlar listede görünmez; bilinen araç numarasını girin.</p>
@@ -201,6 +205,7 @@ export class EmergencyFleetComponent implements OnInit {
   select(item: EmergencyAmbulance): void {
     this.selected = item; this.selectedLatitude = item.latitude; this.selectedLongitude = item.longitude;
     this.capabilities = item.capabilities.join(', '); this.available = item.status === 0;
+    this.changeDetector.markForCheck();
   }
   create(): void {
     const latitude = this.latitude, longitude = this.longitude;
