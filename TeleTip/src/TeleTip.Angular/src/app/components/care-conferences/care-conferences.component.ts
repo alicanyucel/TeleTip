@@ -33,7 +33,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         <button type="button" [disabled]="busy || detailLoading" (click)="open(item.id)">Ayrıntılar</button>
       </article>
     }
-    @if (auth.session()?.role === 'Doctor') {
+    @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
       <section class="form-card">
         <h2>Toplantı kaydı oluştur</h2>
         @if (patientsFailed) { <p role="alert">Hasta listesi yüklenemedi. <button type="button" (click)="loadPatients()">Tekrar dene</button></p> }
@@ -100,7 +100,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         <app-search-box label="Kararlarda ara" [(query)]="decisionQuery" [(page)]="decisionPage" [paginate]="true"
           [count]="(data.decisions | search:decisionQuery:['decision']).length" />
         @for (item of (data.decisions | search:decisionQuery:['decision'] | paginate:decisionPage); track item.id) { <p>{{ item.decision }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</p> }
-        @if (auth.session()?.role === 'Doctor') {
+        @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
           <form #decisionForm="ngForm" (ngSubmit)="decisionForm.valid && addDecision()">
             <label>Karar<textarea name="decision" [(ngModel)]="decision" maxlength="4000" required></textarea></label>
             <button type="submit" [disabled]="busy || detailUncertain || decisionForm.invalid">Karar ekle</button>
@@ -121,7 +121,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             </div>
           }
         }
-        @if (auth.session()?.role === 'Doctor') {
+        @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
           <form class="form-card" #taskForm="ngForm" (ngSubmit)="taskForm.valid && addTask()">
             <label>Atanan doktor numarası<input name="assignedDoctorId" [(ngModel)]="assignedDoctorId" required></label>
             <label>Görev<textarea name="task" [(ngModel)]="task" maxlength="1000" required></textarea></label>
@@ -133,7 +133,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
           <h3>Yapay zekâ özeti</h3>
           <p>Bu bir taslaktır; klinik karar yerine geçmez.</p><p>{{ data.conference.aiSummary }}</p>
         }
-        @if (auth.session()?.role === 'Doctor') {
+        @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
           <button type="button" [disabled]="busy || detailUncertain" (click)="generateSummary()">Yapay zekâ özeti oluştur</button>
           <p>Özet oluşturma sağlık verilerini yapılandırılmış yapay zekâ servisine gönderebilir. Gerekli izinleri önceden doğrulayın.</p>
         }
@@ -181,18 +181,19 @@ export class CareConferencesComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadList();
-    if (this.auth.session()?.role === 'Doctor') this.loadPatients();
+    const role = this.auth.session()?.role;
+    if (role === 'Doctor' || role === 'Admin') this.loadPatients();
   }
   conferenceStatus(status: number): string { return ['Planlandı', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'][status] ?? `Bilinmeyen: ${status}`; }
   participantStatus(status: number): string { return ['Davet edildi', 'Kabul etti', 'İptal edildi'][status] ?? `Bilinmeyen: ${status}`; }
   taskStatus(status: number): string { return ['Açık', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'][status] ?? `Bilinmeyen: ${status}`; }
   isCreator(item: CareConference): boolean {
     const user = this.auth.session();
-    return user?.role === 'Doctor' && item.createdByDoctorId === user.userId;
+    return user?.role === 'Admin' || (user?.role === 'Doctor' && item.createdByDoctorId === user.userId);
   }
   canManageTask(item: CareConferenceDetails['actionItems'][number]): boolean {
     const user = this.auth.session();
-    return user?.role === 'Doctor' && (item.createdByDoctorId === user.userId || item.assignedDoctorId === user.userId);
+    return user?.role === 'Admin' || (user?.role === 'Doctor' && (item.createdByDoctorId === user.userId || item.assignedDoctorId === user.userId));
   }
   hasConsent(item: CareConference): boolean {
     return !!item.patientSharingConsentAtUtc &&

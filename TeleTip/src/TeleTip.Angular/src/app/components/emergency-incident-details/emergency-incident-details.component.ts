@@ -70,7 +70,7 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
           <button type="submit" [disabled]="busy || locationForm.invalid">Konumu kaydet</button>
         </form>
       }
-      @if (auth.session()?.role === 'Doctor') {
+      @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
         <div class="toolbar">
           <button type="button" [disabled]="busy" (click)="loadProfile()">Paylaşıma açık acil profili getir</button>
           @if (incident.status < 4) {

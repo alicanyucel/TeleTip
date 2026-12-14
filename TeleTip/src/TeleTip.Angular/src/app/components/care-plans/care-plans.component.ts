@@ -19,7 +19,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>Bakım planları</h1>
     <p>Planlar ve hedefler sağlık profesyonelinizin değerlendirmesinin yerini almaz.</p>
-    @if (auth.session()?.role === 'Doctor') {
+    @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
       <label>Hasta
         <select [(ngModel)]="patientId" (ngModelChange)="patientChanged()" [disabled]="loading || detailLoading || busy">
           <option value="">Hasta seçin</option>
@@ -51,7 +51,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         <span>Sayfa {{ page }} · {{ total }} kayıt</span>
         <button type="button" (click)="page = page + 1; load()" [disabled]="page * pageSize >= total || loading || detailLoading || busy">Sonraki</button>
       </div>
-      @if (auth.session()?.role === 'Doctor') {
+      @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
         <form class="form-card" #planForm="ngForm" (ngSubmit)="planForm.valid && savePlan()">
           <h2>{{ editingPlanId ? 'Planı düzenle' : 'Plan oluştur' }}</h2>
           <label>Başlık<input name="title" [(ngModel)]="title" maxlength="160" required></label>
@@ -156,7 +156,7 @@ export class CarePlansComponent implements OnInit {
   ngOnInit(): void {
     const user = this.auth.session();
     if (user?.role === 'Patient') { this.patientId = user.userId; this.load(); }
-    if (user?.role === 'Doctor') this.loadPatients();
+    if (user?.role === 'Doctor' || user?.role === 'Admin') this.loadPatients();
   }
   loadPatients(): void {
     this.patientsFailed = false;
@@ -194,7 +194,10 @@ export class CarePlansComponent implements OnInit {
     });
   }
   status(value: number): string { return ['Taslak', 'Etkin', 'Duraklatıldı', 'Tamamlandı', 'İptal edildi'][value] ?? `Bilinmeyen: ${value}`; }
-  isOwner(plan: CarePlan): boolean { return this.auth.session()?.role === 'Doctor' && this.auth.session()?.userId === plan.createdByDoctorId; }
+  isOwner(plan: CarePlan): boolean {
+    const user = this.auth.session();
+    return user?.role === 'Admin' || (user?.role === 'Doctor' && user?.userId === plan.createdByDoctorId);
+  }
   editPlan(plan: CarePlan): void {
     this.editingPlanId = plan.id; this.title = plan.title; this.summaryText = plan.summary ?? '';
     this.starts = this.localDate(new Date(plan.startsAtUtc)); this.target = plan.targetReviewAtUtc ? this.localDate(new Date(plan.targetReviewAtUtc)) : '';

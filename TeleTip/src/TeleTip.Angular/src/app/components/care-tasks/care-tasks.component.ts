@@ -84,7 +84,7 @@ type CareTaskResult = Page<CareActionItem> | CareActionItem[];
         <span>Hasta: {{ item.patientId }} · Atanan doktor: {{ item.assignedDoctorId }}</span>
         @if (item.dueAt) { <time>Son tarih: {{ item.dueAt | date:'dd.MM.yyyy HH:mm' }}</time> }
         <button type="button" (click)="open(item.id)" [disabled]="loading || detailLoading || busy">Ayrıntılar</button>
-        @if (auth.session()?.role === 'Doctor' && item.status < 2) {
+        @if ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && item.status < 2) {
           <div class="toolbar">
             @if (item.status === 0) {
               <button type="button" (click)="act(item, 'start')" [disabled]="busy || uncertain">Çalışmaya al</button>
@@ -288,7 +288,7 @@ export class CareTasksComponent implements OnInit {
 
   canManage(item: CareActionItem): boolean {
     const user = this.auth.session();
-    return user?.role === 'Doctor' && item.createdByDoctorId === user.userId;
+    return user?.role === 'Admin' || (user?.role === 'Doctor' && item.createdByDoctorId === user.userId);
   }
 
   update(item: CareActionItem): void {

@@ -23,7 +23,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
     @if (patientsFailed) { <p role="alert">Hasta listesi yüklenemedi. <button type="button" (click)="loadPatients()">Tekrar dene</button></p> }
     <form class="form-card" #deviceForm="ngForm" (ngSubmit)="deviceForm.valid && save()">
       <h2>{{ editingId ? 'Cihazı düzenle' : 'Cihaz kaydet' }}</h2>
-      @if (auth.session()?.role === 'Doctor' && !editingId) {
+      @if ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && !editingId) {
         <label>Hasta<select name="patientId" [(ngModel)]="patientId" required>
           <option value="">Hasta seçin</option>
           @for (patient of patients; track patient.id) {
@@ -36,7 +36,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
       <label>Cihaz türü<select name="type" [(ngModel)]="form.type">
         <option [ngValue]="0">Akıllı saat</option><option [ngValue]="1">Tansiyon ölçer</option><option [ngValue]="2">Şeker ölçer</option>
       </select></label>
-      <button type="submit" class="primary" [disabled]="deviceForm.invalid || saving || (auth.session()?.role === 'Doctor' && !editingId && patientsFailed)">Kaydet</button>
+      <button type="submit" class="primary" [disabled]="deviceForm.invalid || saving || ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && !editingId && patientsFailed)">Kaydet</button>
       @if (editingId) { <button type="button" (click)="resetForm()">Vazgeç</button> }
     </form>
     @if (loading) { <p>Cihazlar yükleniyor…</p> }
@@ -127,7 +127,7 @@ export class IoTDevicesComponent implements OnInit {
   ngOnInit(): void {
     this.patientId = this.auth.session()?.role === 'Patient' ? this.auth.session()?.userId ?? '' : '';
     this.load();
-    if (this.auth.session()?.role === 'Doctor') this.loadPatients();
+    if (this.auth.session()?.role === 'Doctor' || this.auth.session()?.role === 'Admin') this.loadPatients();
   }
   load(): void {
     this.loading = true; this.failed = false;

@@ -17,7 +17,7 @@ namespace MyProject.WebAPI.Controllers
     [Route("api/telecare")]
     public sealed class TeleCareController(ISender sender, AppDbContext db, INotificationDeliveryService notificationDeliveryService) : ControllerBase
     {
-        /// <summary>Giriş yapan doktorun danışmanlık ilişkisi bulunan hastalarını listeler.</summary>
+        /// <summary>Giriş yapan doktorun danışmanlık ilişkisi bulunan hastalarını; Admin için tüm hastaları listeler.</summary>
         [HttpGet("patients")]
         [Authorize(Policy = "Doctor")]
         public async Task<IActionResult> GetPatients(CancellationToken ct)
@@ -25,11 +25,13 @@ namespace MyProject.WebAPI.Controllers
             if (!ConsultationAccess.TryGetIdentity(User, out var identity))
                 return Forbid();
 
-            var patients = await db.Patients
-                .AsNoTracking()
-                .Where(patient => db.TelemedicineConsultations.Any(consultation =>
-                    consultation.DoctorId == identity.UserId && consultation.PatientId == patient.Id))
-                .ToListAsync(ct);
+            var patients = identity.IsAdmin
+                ? await db.Patients.AsNoTracking().ToListAsync(ct)
+                : await db.Patients
+                    .AsNoTracking()
+                    .Where(patient => db.TelemedicineConsultations.Any(consultation =>
+                        consultation.DoctorId == identity.UserId && consultation.PatientId == patient.Id))
+                    .ToListAsync(ct);
 
             return Ok(patients);
         }

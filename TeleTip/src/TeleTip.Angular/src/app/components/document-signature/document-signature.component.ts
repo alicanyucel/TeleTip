@@ -10,7 +10,7 @@ import { DocumentSignature, DocumentSignatureVerification, SignableDocument, Tel
   template: `
     <div class="toolbar">
       <button type="button" [disabled]="busy" (click)="verify()">Bütünlük imzasını kontrol et</button>
-      @if (auth.session()?.role === 'Doctor') {
+      @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
         <button type="button" [disabled]="busy" (click)="sign()">Bütünlük imzası oluştur</button>
       }
     </div>

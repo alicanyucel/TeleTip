@@ -148,7 +148,7 @@ export class MeasurementInsightsComponent implements OnInit {
   ngOnInit(): void {
     const user = this.auth.session();
     if (user?.role === 'Patient') this.patientId = user.userId;
-    if (user?.role === 'Doctor') this.loadPatients();
+    if (user?.role === 'Doctor' || user?.role === 'Admin') this.loadPatients();
   }
   loadPatients(): void {
     this.patientsFailed = false;

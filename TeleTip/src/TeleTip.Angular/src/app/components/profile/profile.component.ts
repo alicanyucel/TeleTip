@@ -60,7 +60,7 @@ export class ProfileComponent implements OnInit {
   ngOnInit(): void { this.load(); }
   load(): void {
     const user = this.auth.session();
-    if (!user || (user.role !== 'Patient' && user.role !== 'Doctor')) {
+    if (!user || (user.role !== 'Patient' && user.role !== 'Doctor' && user.role !== 'Admin')) {
       this.failed = true;
       return;
     }
@@ -97,7 +97,7 @@ export class ProfileComponent implements OnInit {
   }
   async deactivate(): Promise<void> {
     const user = this.auth.session();
-    if (!user || (user.role !== 'Patient' && user.role !== 'Doctor')) return;
+    if (!user || (user.role !== 'Patient' && user.role !== 'Doctor' && user.role !== 'Admin')) return;
     const result = await Swal.fire({
       title: 'Profil pasife alınsın mı?',
       text: 'Profil pasife alınır; giriş hesabı silinmez. İşlemden sonra oturum kapatılır.',

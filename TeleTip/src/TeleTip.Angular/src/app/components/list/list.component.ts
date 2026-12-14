@@ -54,7 +54,7 @@ interface ListRow {
         @if (row.clinical && canEdit(row.clinical)) {
           <app-clinical-record-actions [record]="row.clinical" (changed)="load()" />
         }
-        @if (auth.session()?.role === 'Doctor' && blockchainType; as type) {
+        @if ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && blockchainType; as type) {
           <app-blockchain-record [recordType]="type" [recordId]="row.id" [revision]="revision" />
         }
       </article>
@@ -89,6 +89,7 @@ export class ListComponent implements OnInit {
 
   canEdit(record: ClinicalRecord): boolean {
     const session = this.auth.session();
+    if (session?.role === 'Admin') return true;
     if (record.kind === 'devices') return session?.role === 'Patient' || session?.role === 'Doctor';
     if (session?.role !== 'Doctor') return false;
     return record.kind !== 'prescriptions' && record.kind !== 'reports' || record.value.doctorId === session.userId;
