@@ -3,8 +3,9 @@ import { provideRouter } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import Swal from 'sweetalert2';
 import { AuthService } from '../../services/auth.service';
-import { EmergencyService } from '../../services/emergency.service';
+import { EmergencyIncident, EmergencyService } from '../../services/emergency.service';
 import { EmergencyComponent } from './emergency.component';
 
 describe('EmergencyComponent', () => {
@@ -49,5 +50,44 @@ describe('EmergencyComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Ambulans filosu');
     expect(fixture.nativeElement.querySelectorAll('app-emergency-fleet').length).toBe(1);
+  });
+
+  it('lets an admin create their own incident and refreshes the queue', async () => {
+    const incident: EmergencyIncident = {
+      id: 'incident-1', patientId: 'admin-1', operatorId: null, latitude: 41, longitude: 29,
+      accuracyMeters: null, addressHint: 'Test', status: 0, ambulanceId: null, createdAt: new Date().toISOString()
+    };
+    const createIncident = vi.fn(() => of(incident));
+    const openIncidents = vi.fn(() => of([incident]));
+    const confirm = vi.spyOn(Swal, 'fire').mockResolvedValue({
+      isConfirmed: true, isDenied: false, isDismissed: false
+    });
+    try {
+      TestBed.configureTestingModule({
+        imports: [EmergencyComponent],
+        providers: [
+          provideRouter([]),
+          { provide: AuthService, useValue: { session: () => ({ role: 'Admin', userId: 'admin-1' }) } },
+          { provide: EmergencyService, useValue: {
+            createIncident, openIncidents, myIncidents: () => of([]), ambulances: () => of([])
+          } },
+          { provide: ToastrService, useValue: { error: vi.fn(), success: vi.fn() } }
+        ]
+      });
+      const fixture = TestBed.createComponent(EmergencyComponent);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('kendi hasta profiliniz adına');
+      fixture.componentInstance.latitude = 41;
+      fixture.componentInstance.longitude = 29;
+      fixture.componentInstance.addressHint = ' Test ';
+      await fixture.componentInstance.create();
+      fixture.detectChanges();
+      expect(createIncident).toHaveBeenCalledWith({ latitude: 41, longitude: 29, accuracyMeters: null, addressHint: 'Test' });
+      expect(openIncidents).toHaveBeenCalledTimes(2);
+      expect(fixture.nativeElement.textContent).toContain('incident-1');
+      expect(fixture.nativeElement.textContent).toContain('Kaydı üstlen');
+    } finally {
+      confirm.mockRestore();
+    }
   });
 });

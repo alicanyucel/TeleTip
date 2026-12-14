@@ -26,6 +26,9 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
             return Forbid();
 
+        if (identity.IsAdmin && !await db.Patients.AnyAsync(patient => patient.Id == identity.UserId, ct))
+            return BadRequest(new ProblemDetails { Title = "Yönetici hesabına bağlı hasta profili bulunamadı." });
+
         var result = EmergencyIncident.Create(identity.UserId, request.Latitude, request.Longitude, request.AccuracyMeters, request.AddressHint);
         if (result.IsFailure)
             return BadRequest(result.Error);
@@ -36,8 +39,8 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
             incident.Id,
             EmergencyIncidentEventType.PanicTriggered,
             identity.UserId,
-            EmergencyActorRole.Patient,
-            "Patient pressed the panic button."));
+            identity.IsAdmin ? EmergencyActorRole.Operator : EmergencyActorRole.Patient,
+            identity.IsAdmin ? "Administrator created an incident for their own patient profile." : "Patient pressed the panic button."));
         await db.SaveChangesAsync(ct);
 
         await emergencyHub.Clients.Group("emergency-operators").SendAsync("EmergencyIncidentCreated", MapIncident(incident), ct);
@@ -225,7 +228,8 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         var incident = await db.EmergencyIncidents.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
         if (incident is null ||
             (identity.Role == ApiParticipantRole.Patient && incident.PatientId != identity.UserId) ||
-            (identity.Role is ApiParticipantRole.Doctor or ApiParticipantRole.Operator && incident.OperatorId != identity.UserId))
+            (identity.Role is ApiParticipantRole.Doctor or ApiParticipantRole.Operator && incident.OperatorId != identity.UserId &&
+             !(identity.IsAdmin && incident.PatientId == identity.UserId)))
             return NotFound();
 
         return Ok(MapIncident(incident));

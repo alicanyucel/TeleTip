@@ -36,10 +36,13 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         <app-emergency-route-map [incident]="demoIncident" [demoMode]="true" />
       }
     </section>
-    @if (auth.session()?.role === 'Patient') {
+    @if (auth.session()?.role === 'Patient' || auth.session()?.role === 'Admin') {
       <section class="form-card">
         <h2>Uygulama içi acil kayıt</h2>
         <p>Bu kayıt resmi acil çağrı veya ambulans sevki değildir.</p>
+        @if (auth.session()?.role === 'Admin') {
+          <p>Kayıt yönetici hesabınıza bağlı kendi hasta profiliniz adına oluşturulur.</p>
+        }
         <form #incidentForm="ngForm" (ngSubmit)="incidentForm.valid && create()">
           <label>Enlem<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>
           <label>Boylam<input type="number" step="any" name="longitude" [(ngModel)]="longitude" min="-180" max="180" required></label>
@@ -49,7 +52,12 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         @if (creationUncertain) {
           <p role="alert">Kayıt sonucunun durumu doğrulanamadı. 112'yi arayın; tekrar göndermeden önce yetkiliyle kontrol edin.</p>
         }
+        @if (auth.session()?.role === 'Admin' && incident; as item) {
+          <p>Kayıt numarası: {{ item.id }}. Ambulans atamak için kaydı aşağıdan üstlenin.</p>
+        }
       </section>
+    }
+    @if (auth.session()?.role === 'Patient') {
       <app-emergency-profile />
       <section class="form-card">
         <h2>Kayıt durumu</h2>
@@ -93,7 +101,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
           <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.addressHint || 'Adres tarifi yok' }}</p>
           <button type="button" [disabled]="busy" (click)="selected = item">Ayrıntılar</button>
           @if (item.status === 1) {
-            <button type="button" [disabled]="busy" (click)="dispatch(item)">Uygulamada ambulans ata</button>
+            <button type="button" [disabled]="busy" (click)="dispatch(item)">En yakın uygun ambulansı ata</button>
           }
         </article>
       }
@@ -160,6 +168,7 @@ export class EmergencyComponent implements OnInit {
       next: item => {
         this.busy = false; this.incident = item; this.incidentId = item.id;
         this.toastr.success('Uygulama içi kayıt oluşturuldu. Acil durumda 112’yi arayın.');
+        if (this.auth.session()?.role === 'Admin') this.loadQueues();
         this.changeDetector.markForCheck();
       },
       error: () => { this.busy = false; this.creationUncertain = true; this.changeDetector.markForCheck(); }
@@ -203,7 +212,7 @@ export class EmergencyComponent implements OnInit {
   }
   async dispatch(item: EmergencyIncident): Promise<void> {
     const result = await Swal.fire({ title: 'Uygulamada ambulans atansın mı?',
-      text: 'Bu işlem 112 entegrasyonu değildir. Atama durumu uygulamadaki filo verilerine bağlıdır.',
+      text: 'Son iki dakikada konum bildiren müsait araçlar arasından kuş uçuşu en yakını seçilir. Bu işlem 112 entegrasyonu değildir ve gerçek sevki garanti etmez.',
       icon: 'warning', showCancelButton: true, confirmButtonText: 'Ata', cancelButtonText: 'Vazgeç' });
     if (!result.isConfirmed || this.busy) return;
     this.busy = true;
