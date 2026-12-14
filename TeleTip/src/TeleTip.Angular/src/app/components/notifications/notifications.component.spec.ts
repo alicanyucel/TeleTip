@@ -15,6 +15,7 @@ describe('NotificationsComponent advanced inbox', () => {
     TestBed.configureTestingModule({
       imports: [NotificationsComponent],
       providers: [
+        provideRouter([]),
         { provide: AuthService, useValue: { session: () => ({ role: 'Doctor' }) } },
         { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } },
         { provide: TelecareMutationsService, useValue: {} },
@@ -38,6 +39,7 @@ describe('NotificationsComponent advanced inbox', () => {
     TestBed.configureTestingModule({
       imports: [NotificationsComponent],
       providers: [
+        provideRouter([]),
         { provide: AuthService, useValue: { session: () => ({ role: 'Doctor' }) } },
         { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } },
         { provide: TelecareMutationsService, useValue: {} },
