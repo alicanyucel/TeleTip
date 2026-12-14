@@ -12,7 +12,6 @@ import { NotFoundComponent } from './components/not-found/not-found.component';
 import { CareTasksComponent } from './components/care-tasks/care-tasks.component';
 import { PrivacyComponent } from './components/privacy/privacy.component';
 import { ProductsComponent } from './components/products/products.component';
-import { SubscriptionsComponent } from './components/subscriptions/subscriptions.component';
 import { WaitlistComponent } from './components/waitlist/waitlist.component';
 import { IoTDevicesComponent } from './components/iot-devices/iot-devices.component';
 import { ProfileComponent } from './components/profile/profile.component';
@@ -49,9 +48,9 @@ const routes: Routes = [
   { path: 'symptoms', component: SymptomsComponent },
   { path: 'privacy', component: PrivacyComponent },
   { path: 'products', component: ProductsComponent },
-  { path: 'subscriptions/success', component: SubscriptionsComponent, data: { result: 'success' } },
-  { path: 'subscriptions/failure', component: SubscriptionsComponent, data: { result: 'failure' } },
-  { path: 'subscriptions', component: SubscriptionsComponent },
+  { path: 'subscriptions/success', loadComponent: () => import('./components/subscriptions/subscriptions.component').then(module => module.SubscriptionsComponent), data: { result: 'success' } },
+  { path: 'subscriptions/failure', loadComponent: () => import('./components/subscriptions/subscriptions.component').then(module => module.SubscriptionsComponent), data: { result: 'failure' } },
+  { path: 'subscriptions', loadComponent: () => import('./components/subscriptions/subscriptions.component').then(module => module.SubscriptionsComponent) },
   { path: 'not-found', component: NotFoundComponent },
   { path: '**', redirectTo: 'not-found' }
 ];
