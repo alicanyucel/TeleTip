@@ -1,6 +1,7 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { HubConnection, HubConnectionBuilder } from '@microsoft/signalr';
 import { AuthService } from './auth.service';
+import { getHubUrl } from './mobile-hub-url';
 
 export type ConsultationConnectionState = 'connecting' | 'connected' | 'disconnected';
 
@@ -18,7 +19,7 @@ export const CONSULTATION_HUB_FACTORY = new InjectionToken<(accessTokenFactory: 
   {
     providedIn: 'root',
     factory: () => accessTokenFactory => new HubConnectionBuilder()
-      .withUrl('/hubs/consultation', { accessTokenFactory })
+    .withUrl(getHubUrl('consultation'), { accessTokenFactory })
       .withAutomaticReconnect()
       .build()
   }

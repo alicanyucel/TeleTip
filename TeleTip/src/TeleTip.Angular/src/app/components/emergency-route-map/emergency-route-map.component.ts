@@ -4,6 +4,7 @@ import { HubConnection, HubConnectionBuilder } from '@microsoft/signalr';
 import { catchError, forkJoin, of } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { EmergencyAmbulance, EmergencyIncident, EmergencyRoute, EmergencyService } from '../../services/emergency.service';
+import { getHubUrl } from '../../services/mobile-hub-url';
 
 interface SvgPoint { x: number; y: number; }
 
@@ -337,7 +338,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     if (!token) return;
     try {
       this.hub = new HubConnectionBuilder()
-        .withUrl('/hubs/emergency', { accessTokenFactory: () => this.auth.getToken() ?? '' })
+        .withUrl(getHubUrl('emergency'), { accessTokenFactory: () => this.auth.getToken() ?? '' })
         .withAutomaticReconnect()
         .build();
       this.hub.on('AmbulanceLocationUpdated', (payload: { ambulanceId?: string; latitude?: number; longitude?: number; updatedAt?: string }) => {

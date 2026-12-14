@@ -87,6 +87,18 @@ Hasta ve doktorlar IoT cihazlarını ve cihaz ölçümlerini yönetebilir. Dokto
 
 `/devices` sayfasında yetkili hasta ve doktorlar TeleCare cihaz kayıtlarını düzenleyebilir veya arşivleyebilir. Arşivleme cihazı fiziksel olarak kapatmaz ve veri gönderimini durdurduğunu garanti etmez. `/iot-devices` sayfası ayrı IoT endpoint'lerini kullanır.
 
+## Android uygulaması (Capacitor)
+
+Capacitor Android uygulaması aynı Angular arayüzünü, rotalarını ve `src/app/services` altındaki API servislerini kullanır; bunlar Android projesine web bundle olarak dahil edilir. Geliştirme sırasında değişiklikleri Android projesine aktarmak ve APK üretmek için Angular klasöründe:
+
+```powershell
+npm run android:apk
+```
+
+Debug APK `android/app/build/outputs/apk/debug/app-debug.apk` konumunda oluşturulur. Android Studio'da açmak için `npx cap open android` komutunu kullanın.
+
+Backend henüz hazır değilse uygulamanın arayüzü açılır; giriş, API ve canlı güncelleme servisleri çalışır durumda bir backend gerektirir. Backend kullanıma açıldığında `src/app/environments/environment.ts` içindeki `apiUrl` değerini telefonun erişebileceği HTTPS API adresine güncelleyin (`https://localhost:7139/api` telefonun kendisini gösterir), ardından APK'yı yeniden oluşturun. HTTP servisleri Capacitor'un native HTTP desteğini kullanır; SignalR canlı bağlantıları aynı API sunucusunun `/hubs` uçlarına bağlanır. Canlı SignalR kullanımı için backend'in HTTPS/WebSocket erişimi de açık olmalıdır.
+
 ## Docker
 
 Bu klasörde `docker compose up --build` komutu Angular uygulamasını `http://localhost:4200` adresinde sunar. Container yalnızca ön yüzü çalıştırır; backend ayrıca çalışıyor olmalıdır. Angular API istekleri varsayılan olarak tarayıcıdan doğrudan `https://localhost:7139/api` adresine gider; `localhost` tarayıcının çalıştığı makineyi ifade eder. Docker API'sine veya uzak bir sunucuya erişmek için derlemeden önce environment adresini ve backend CORS ayarlarını uygun şekilde değiştirin.
