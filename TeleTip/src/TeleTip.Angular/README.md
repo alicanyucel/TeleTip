@@ -8,7 +8,8 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 
 | Sayfa | Rota | Erişim ve kapsam |
 | --- | --- | --- |
-| Giriş ve kayıt | `/login`, `/register` | Herkese açık; hesap oluşturma ve oturum açma. |
+| Giriş ve kayıt | `/login`, `/register` | Herkese açık; e-posta/şifre ve QR kod ile giriş, hesap oluşturma. |
+| QR giriş onayı | `/qr-approve` | Oturumu açık kullanıcı; başka bir cihazdaki QR giriş oturumunu onaylama. |
 | Genel bakış | `/dashboard` | Giriş yapan kullanıcı; role göre bağlantılar ve özet. |
 | Profil | `/profile` | Hasta ve doktor; profil güncelleme ve pasife alma. |
 | Hasta ve doktorlar | `/patients`, `/doctors` | Hasta listesi doktora; doktor listesi hasta ve doktora açık. |
@@ -16,7 +17,7 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | Bekleme listesi | `/waitlist` | Hasta ve doktor; uygunluk, teklif ve kabul işlemleri. |
 | Bakım toplantıları | `/care-conferences` | Hasta ve doktor; toplantı kayıtları, paylaşım izni, notlar, kararlar ve görevler. |
 | Bakım planları | `/care-plans` | Hasta ve doktor; planlar, hedef ilerlemesi ve doktor değerlendirmeleri. |
-| Takip görevleri | `/care-tasks` | Hasta ve doktor; toplantılardan oluşturulan görevler. |
+| Takip görevleri | `/care-tasks` | Hasta ve doktor; özet, durum/tarih/hasta/toplantı filtreleri, ayrıntı, düzenleme, yeniden atama ve durum işlemleri. |
 | Acil durum | `/emergency` | Hasta, doktor ve operatör; uygulama içi kayıt ve filo işlemleri. **112 bağlantısı değildir.** |
 | Cihazlar ve IoT | `/devices`, `/iot-devices` | Hasta ve doktor; cihaz listesi, IoT cihaz ve ölçüm işlemleri. |
 | Sağlık kayıtları | `/measurements`, `/prescriptions`, `/reports`, `/analyses` | Hasta ve doktor; listeler, yetkiye bağlı kayıt ve blockchain işlemleri. |
@@ -58,6 +59,14 @@ DICOM ekranı dosya yükleme/indirme ve metadata işlemlerini sunar; görüntül
 
 Radyoloji ekranında doktor istek oluşturabilir, atama yapabilir; atanan doktor rapor ve iş durumunu yönetebilir. Hasta kendi istek ve raporlarını, taslak ve ön rapor etiketleriyle görüntüler. İstek, iş listesi ve rapor listesi sunucuda en fazla 200 kayıtla sınırlıdır; arama ve sayfalama yüklenen kayıtlar üzerinde çalışır. İmzalama ve doğrulama, resmi elektronik imza veya imzalayanın kimlik doğrulaması değil, sunucu bütünlük kaydıdır. Düzeltme rapor içeriğini değiştirir ve mevcut bütünlük imzasını kaldırır. Kritik sonuç için uygulama içi onay bildirim teslimini garanti etmez; önceki onay durumu listede gösterilmez. Canlı klinik kullanım öncesinde yetkilendirme ve iş akışları uçtan uca doğrulanmalıdır.
 
+## Son eklenen özellikler
+
+- **QR Kod ile Giriş (`/login`, `/qr-approve`):** Giriş ekranında **QR Kod ile Giriş** sekmesi seçildiğinde sunucuda 2 dakikalık tek kullanımlık QR oturumu (`POST /api/auth/qr-session`) başlatılır ve `qrcode` paketiyle dinamik QR görseli üretilir. Ekranda canlı geri sayım ve onay durumu gösterilir; oturumu açık olan başka bir cihazdan `/qr-approve` bağlantısı onaylandığında (`POST /api/auth/qr-session/{sessionId}/approve`) giriş ekranı otomatik olarak oturum açar.
+- **Canlı Yardım Chatbot'u (`LiveSupportChatComponent`):** Uygulamanın sağ alt köşesindeki **Canlı Yardım** düğmesiyle açılan, üst başlığından sürüklenebilen ve genişletilebilen destek penceresi (lazy chunk). Kategori sekmeleri (`Görüşme`, `Sağlık & Ölçüm`, `Görüntüleme`, `Acil & Destek`, `Hesap & Plan`), hızlı sorular ve Türkçe anahtar kelime eşleştirme ile kullanıcıyı doğrudan ilgili Angular sayfasına yönlendirir.
+- **Takip Görevleri ve Abonelik İyileştirmeleri:** `/care-tasks` sayfası `care-action-items` API grubundaki tüm liste, filtre, özet, düzenleme ve yeniden atama uçlarına bağlanmıştır. `/subscriptions` sayfası durum rozetli özet kartı, fiyatlandırma grid'i ve 2 sütunlu fatura formuyla yenilenmiştir (yıllık plan `2.600 TRY`).
+- **Ortak Hata ve Tekrar Dene Tasarımı:** Tüm `[role="alert"]` hata kutuları ve içindeki **Tekrar dene** düğmeleri açık/koyu tema uyumlu renkler ve yenileme ikonuyla ortak CSS üzerinden biçimlendirilmiştir.
+- **İlk Admin Kullanıcısı (Backend Middleware):** Veritabanında hiç kullanıcı yokken `InitialAdminSeedMiddleware` varsayılan olarak `admin@teletip.local` / `Alican123.` hesabını (`Admin` rolü; Doktor, Hasta ve Operatör yetkileriyle) hashleyerek oluşturur.
+
 ## Bağımlılıklar ve API
 
 Angular 22 ile `ngx-toastr` 20'nin peer bağımlılığı resmen uyumlu değildir. Bu nedenle paketleri aşağıdaki komutla yükleyin; bağımlılık değişikliklerinde uyumluluğu tekrar doğrulayın:
@@ -66,7 +75,7 @@ Angular 22 ile `ngx-toastr` 20'nin peer bağımlılığı resmen uyumlu değildi
 npm ci --legacy-peer-deps
 ```
 
-Angular API adresi `src/app/environments/environment.ts` dosyasında `https://localhost:7139/api` olarak ayarlanmıştır; istekler tarayıcıdan bu adrese doğrudan gider. Backend'i HTTPS profiliyle başlatın ve geliştirme sertifikasının tarayıcıda güvenilir olduğundan emin olun. Backend geliştirme CORS politikası `http://localhost:4200` ve `http://127.0.0.1:4200` adreslerine izin verir; değişiklik için backend'i yeniden başlatın. Farklı bir ortamda API adresini ve backend CORS izinlerini o ortama göre yapılandırın.
+Angular API adresi üretim ortamında (`src/app/environments/environment.ts`) `https://localhost:7139/api`, yerel geliştirme ortamında (`src/app/environments/environment.development.ts`) ise `/api` olarak ayarlanmıştır; `ng serve` geliştirme isteklerini `proxy.conf.json` üzerinden backend'e (`https://localhost:7139` ve `/hubs` için `http://localhost:5270`) yönlendirir. Backend'i HTTPS profiliyle başlatın ve farklı bir ortamda API adresini/CORS izinlerini o ortama göre yapılandırın.
 
 Görüşme sohbetinde canlı güncellemeler için `/hubs/consultation` SignalR bağlantısı kullanılır; `/hubs` proxy hedefi API adresinden bağımsızdır ve canlı sohbet sunucusuna göre ayarlanmalıdır. Canlı bağlantı yoksa sohbet geçmişi elle yenilenebilir ve mesajlar HTTP üzerinden gönderilir. Sunucu ortamında `/hubs` için WebSocket destekli proxy gerekir.
 
@@ -95,7 +104,7 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 ## Development server
 
-Yerel geliştirme sunucusunda giriş ekranındaki **Verisiz doktor demosu** ile hesap oluşturmadan arayüz gezilebilir. Demo yalnızca `localhost` / `127.0.0.1` üzerinde ve development derlemesinde açılır; gerçek oturum oluşturmaz, veriler yüklenmez, API ve SignalR işlemleri engellenir. Üretim derlemesinde demo kapalıdır. Demo gerçek sağlık hizmeti veya yetkilendirme testi değildir.
+Yerel geliştirme sunucusunda giriş ekranında ayrı bir **Yerel Geliştirme** paneli olarak sunulan **Doktor arayüzünü demo olarak aç** seçeneğiyle hesap oluşturmadan arayüz gezilebilir. Demo yalnızca `localhost` / `127.0.0.1` üzerinde ve development derlemesinde açılır; gerçek oturum oluşturmaz, veriler yüklenmez, API ve SignalR işlemleri engellenir. Üretim derlemesinde demo kapalıdır. Demo gerçek sağlık hizmeti veya yetkilendirme testi değildir.
 
 To start a local development server, run:
 
