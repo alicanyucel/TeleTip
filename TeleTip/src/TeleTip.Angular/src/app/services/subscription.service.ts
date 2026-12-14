@@ -55,5 +55,6 @@ export class SubscriptionService {
   plans() { return this.http.get<SubscriptionPlan[]>(`${this.base}/plans`); }
   current() { return this.http.get<CurrentSubscription>(`${this.base}/current`); }
   checkout(request: CheckoutRequest) { return this.http.post<CheckoutResponse>(`${this.base}/checkout`, request); }
+  updatePlan(id: string, planCode: string) { return this.http.put<Subscription>(`${this.base}/${encodeURIComponent(id)}`, { planCode }); }
   cancel(id: string) { return this.http.post<Subscription>(`${this.base}/${encodeURIComponent(id)}/cancel`, {}); }
 }

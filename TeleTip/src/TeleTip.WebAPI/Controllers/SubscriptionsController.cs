@@ -234,6 +234,46 @@ namespace MyProject.WebAPI.Controllers
             return Ok(Map(subscription));
         }
 
+        /// <summary>Beklemedeki aboneliğin planını günceller.</summary>
+        [HttpPut("{id:guid}")]
+        public async Task<IActionResult> UpdatePlan(
+            Guid id,
+            [FromBody] UpdateSubscriptionPlanRequest request,
+            CancellationToken cancellationToken)
+        {
+            if (!ConsultationAccess.TryGetIdentity(User, out var identity))
+                return Unauthorized();
+
+            await EnsurePlansAsync(cancellationToken);
+
+            var subscription = await db.Subscriptions
+                .Include(item => item.Plan)
+                .FirstOrDefaultAsync(item => item.Id == id && item.UserId == identity.UserId,
+                    cancellationToken);
+            if (subscription is null)
+                return NotFound();
+            if (subscription.Status != SubscriptionStatus.Pending)
+                return Conflict(new ProblemDetails
+                {
+                    Status = StatusCodes.Status409Conflict,
+                    Title = "Yalnızca beklemedeki abonelik güncellenebilir."
+                });
+
+            var plan = await db.SubscriptionPlans
+                .FirstOrDefaultAsync(item => item.Code == request.PlanCode.Trim().ToUpperInvariant() && item.IsActive,
+                    cancellationToken);
+            if (plan is null)
+                return NotFound(new ProblemDetails
+                {
+                    Status = StatusCodes.Status404NotFound,
+                    Title = "Abonelik planı bulunamadı"
+                });
+
+            subscription.ChangePlan(plan);
+            await db.SaveChangesAsync(cancellationToken);
+            return Ok(Map(subscription));
+        }
+
         private async Task EnsurePlansAsync(CancellationToken cancellationToken)
         {
             var plans = new[]
@@ -303,6 +343,8 @@ namespace MyProject.WebAPI.Controllers
             string? Address,
             string? City,
             string? ZipCode);
+
+        public sealed record UpdateSubscriptionPlanRequest(string PlanCode);
 
         public sealed record SubscriptionCheckoutResponse(
             Guid SubscriptionId,

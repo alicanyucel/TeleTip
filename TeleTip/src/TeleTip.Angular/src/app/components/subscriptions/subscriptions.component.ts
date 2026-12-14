@@ -22,7 +22,23 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
     .status-top h2 { margin: 0; font-size: 1.2rem; }
     .badge { display: inline-flex; align-items: center; gap: .35rem; padding: .28rem .7rem; border-radius: 999px; font-size: .85rem; font-weight: 700; border: 1px solid var(--border); background: var(--page-bg); color: var(--muted); }
     .badge.active { border-color: #15803d; background: color-mix(in srgb, #16a34a 14%, var(--surface)); color: #166534; }
+    .badge.pending, .pending-trigger { border-color: var(--notice-border); background: var(--notice-bg); color: var(--notice-border); cursor: pointer; }
+    .pending-trigger { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .6rem; border-radius: 6px; border: 1px solid var(--notice-border); font-weight: 700; font-size: .92rem; }
     :host-context([data-theme='dark']) .badge.active { color: #86efac; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 1250; background: #0007; backdrop-filter: blur(2px); display: grid; place-items: center; padding: 1rem; }
+    .modal-card { width: min(580px, 100%); display: grid; gap: 1rem; padding: 1.5rem; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px #0005; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .modal-head h3 { margin: 0; display: flex; align-items: center; gap: .5rem; font-size: 1.15rem; }
+    .modal-close { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--page-bg); display: grid; place-items: center; }
+    .modal-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    .modal-box { padding: .7rem .85rem; border-radius: 10px; background: var(--page-bg); border: 1px solid var(--border); display: grid; gap: .2rem; }
+    .modal-box.full { grid-column: 1 / -1; }
+    .modal-box small { font-size: .78rem; color: var(--muted); }
+    .modal-id-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+    .modal-id-pill { font-family: ui-monospace, monospace; font-size: .85rem; font-weight: 700; color: var(--accent); letter-spacing: .02em; word-break: break-all; }
+    .copy-btn { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border: 1px solid var(--input-border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: .78rem; font-weight: 600; white-space: nowrap; }
+    .modal-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .65rem; padding-top: .5rem; border-top: 1px solid var(--border); }
+    .modal-actions-right { display: flex; flex-wrap: wrap; gap: .5rem; }
     .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; padding-top: .5rem; border-top: 1px solid var(--border); }
     .meta-item { display: grid; gap: .2rem; }
     .meta-item small { font-size: .8rem; color: var(--muted); }
@@ -79,10 +95,16 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
       <div class="status-top">
         <h2><i class="fa-solid fa-id-card" aria-hidden="true"></i> Abonelik durumum</h2>
         @if (current; as state) {
-          <span class="badge" [class.active]="state.hasSubscription">
-            <i class="fa-solid" [class.fa-circle-check]="state.hasSubscription" [class.fa-circle-minus]="!state.hasSubscription" aria-hidden="true"></i>
-            {{ state.hasSubscription ? 'Aktif Abonelik' : 'Aktif Abonelik Yok' }}
-          </span>
+          @if (state.subscription?.status === 'Beklemede') {
+            <button type="button" class="badge pending" (click)="openModal(state.subscription!)">
+              <i class="fa-regular fa-clock" aria-hidden="true"></i> Beklemede
+            </button>
+          } @else {
+            <span class="badge" [class.active]="state.hasSubscription">
+              <i class="fa-solid" [class.fa-circle-check]="state.hasSubscription" [class.fa-circle-minus]="!state.hasSubscription" aria-hidden="true"></i>
+              {{ state.hasSubscription ? 'Aktif Abonelik' : 'Aktif Abonelik Yok' }}
+            </span>
+          }
         }
       </div>
 
@@ -97,7 +119,13 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             </div>
             <div class="meta-item">
               <small>Durum</small>
-              <strong>{{ subscription.status }}</strong>
+              @if (subscription.status === 'Beklemede') {
+                <button type="button" class="pending-trigger" (click)="openModal(subscription)">
+                  <i class="fa-regular fa-clock" aria-hidden="true"></i> {{ subscription.status }}
+                </button>
+              } @else {
+                <strong>{{ subscription.status }}</strong>
+              }
             </div>
             @if (subscription.startedAtUtc) {
               <div class="meta-item">
@@ -118,10 +146,17 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
               </div>
             }
           </div>
-          @if (state.hasSubscription) {
-            <button type="button" class="danger-btn" (click)="cancel(subscription.id)" [disabled]="busy">
-              <i class="fa-solid fa-ban" aria-hidden="true"></i> Aboneliği iptal et
-            </button>
+          @if (state.hasSubscription || subscription.status === 'Beklemede') {
+            <div class="toolbar" style="margin:0">
+              @if (subscription.status === 'Beklemede') {
+                <button type="button" class="ghost-btn" (click)="openModal(subscription)" [disabled]="busy">
+                  <i class="fa-solid fa-pen" aria-hidden="true"></i> Planı güncelle
+                </button>
+              }
+              <button type="button" class="danger-btn" (click)="cancel(subscription.id)" [disabled]="busy">
+                <i class="fa-solid fa-ban" aria-hidden="true"></i> Aboneliği iptal et
+              </button>
+            </div>
           }
         } @else {
           <p class="muted">Henüz tanımlı bir aboneliğiniz bulunmuyor. Aşağıdaki planlardan birini seçerek hemen başlayabilirsiniz.</p>
@@ -221,6 +256,63 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         </form>
       </section>
     }
+
+    @if (modalSubscription; as sub) {
+      <div class="modal-backdrop" (click)="modalSubscription = null">
+        <section class="modal-card" role="dialog" aria-modal="true" aria-label="Abonelik ayrıntıları" (click)="$event.stopPropagation()">
+          <div class="modal-head">
+            <h3><i class="fa-regular fa-clock" aria-hidden="true"></i> Bekleyen Abonelik Ayrıntıları</h3>
+            <button type="button" class="modal-close" (click)="modalSubscription = null" aria-label="Kapat">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="modal-info-grid">
+            <div class="modal-box"><small>Plan</small><strong>{{ sub.planName }} ({{ sub.planCode }})</strong></div>
+            <div class="modal-box"><small>Durum</small><strong>{{ sub.status }}</strong></div>
+            <div class="modal-box"><small>Ödeme Kaydı</small><strong>{{ sub.paymentId || 'Henüz tamamlanmadı' }}</strong></div>
+            <div class="modal-box"><small>Başlangıç / Bitiş</small><strong>{{ sub.startedAtUtc ? (sub.startedAtUtc | date:'dd.MM.yyyy') : 'Onay bekleniyor' }}</strong></div>
+            <div class="modal-box full">
+              <small>Abonelik Referans No</small>
+              <div class="modal-id-row">
+                <span class="modal-id-pill">#{{ sub.id.slice(0, 8).toUpperCase() }} · {{ sub.id }}</span>
+                <button type="button" class="copy-btn" (click)="copyId(sub.id)">
+                  <i class="fa-regular fa-copy" aria-hidden="true"></i> Kopyala
+                </button>
+              </div>
+            </div>
+          </div>
+          @if (sub.status === 'Beklemede' && plans.length > 0) {
+            <label>Planı güncelle
+              <select name="editPlanCode" [(ngModel)]="editPlanCode" [disabled]="busy">
+                @for (plan of plans; track plan.id) {
+                  <option [value]="plan.code">{{ plan.name }} ({{ plan.price | number:'1.2-2' }} {{ plan.currency }})</option>
+                }
+              </select>
+            </label>
+          }
+          <p class="security-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Ödeme sağlayıcı tarafından onaylandığında abonelik otomatik olarak aktif olur.</p>
+          <div class="modal-actions">
+            @if (sub.status === 'Beklemede') {
+              <button type="button" class="danger-btn" (click)="cancel(sub.id)" [disabled]="busy">
+                <i class="fa-solid fa-ban" aria-hidden="true"></i> İptal et
+              </button>
+            } @else {
+              <span></span>
+            }
+            <div class="modal-actions-right">
+              <button type="button" class="ghost-btn" (click)="loadCurrent(); modalSubscription = null" [disabled]="busy">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Yenile
+              </button>
+              @if (sub.status === 'Beklemede') {
+                <button type="button" class="primary" (click)="updatePendingPlan(sub.id)" [disabled]="busy || !editPlanCode || editPlanCode === sub.planCode">
+                  <i class="fa-solid fa-check" aria-hidden="true"></i> Planı güncelle
+                </button>
+              }
+            </div>
+          </div>
+        </section>
+      </div>
+    }
   `
 })
 export class SubscriptionsComponent implements OnInit {
@@ -228,6 +320,8 @@ export class SubscriptionsComponent implements OnInit {
   query = '';
   searchPage = 1;
   current: CurrentSubscription | null = null;
+  modalSubscription: CurrentSubscription['subscription'] | null = null;
+  editPlanCode = '';
   selectedPlan: SubscriptionPlan | null = null;
   identityNumber = '';
   address = '';
@@ -253,6 +347,30 @@ export class SubscriptionsComponent implements OnInit {
   refreshAll(): void {
     this.loadPlans();
     this.loadCurrent();
+  }
+
+  openModal(subscription: NonNullable<CurrentSubscription['subscription']>): void {
+    this.modalSubscription = subscription;
+    this.editPlanCode = subscription.planCode;
+  }
+
+  copyId(id: string): void {
+    void navigator.clipboard?.writeText(id);
+    this.toastr.success('Abonelik numarası kopyalandı.');
+  }
+
+  updatePendingPlan(id: string): void {
+    if (this.busy || !this.editPlanCode) return;
+    this.busy = true;
+    this.api.updatePlan(id, this.editPlanCode).subscribe({
+      next: updated => {
+        this.busy = false;
+        this.modalSubscription = updated;
+        this.toastr.success('Beklemedeki abonelik planı güncellendi.');
+        this.loadCurrent();
+      },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
   }
 
   loadPlans(): void {
@@ -305,7 +423,9 @@ export class SubscriptionsComponent implements OnInit {
   }
 
   async cancel(id: string): Promise<void> {
-    if (this.busy || !this.current?.hasSubscription || this.current.subscription?.id !== id) return;
+    const sub = this.current?.subscription;
+    const canCancel = !!this.current?.hasSubscription || sub?.status === 'Beklemede';
+    if (this.busy || !canCancel || sub?.id !== id) return;
     this.busy = true;
     const result = await Swal.fire({
       title: 'Abonelik iptal edilsin mi?',
@@ -317,7 +437,7 @@ export class SubscriptionsComponent implements OnInit {
     });
     if (!result.isConfirmed) { this.busy = false; this.changeDetector.markForCheck(); return; }
     this.api.cancel(id).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Abonelik iptal edildi.'); this.loadCurrent(); },
+      next: () => { this.busy = false; this.modalSubscription = null; this.toastr.success('Abonelik iptal edildi.'); this.loadCurrent(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }

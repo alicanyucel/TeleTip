@@ -82,6 +82,17 @@ namespace MyProject.Domain.Entities
             MarkUpdated();
         }
 
+        public void ChangePlan(SubscriptionPlan plan)
+        {
+            ArgumentNullException.ThrowIfNull(plan);
+            if (Status != SubscriptionStatus.Pending)
+                throw new InvalidOperationException("Only pending subscriptions can change plans.");
+
+            PlanId = plan.Id;
+            Plan = plan;
+            MarkUpdated();
+        }
+
         public void Expire(DateTime utcNow)
         {
             if (EndsAtUtc is not null && EndsAtUtc <= utcNow && Status == SubscriptionStatus.Active)
