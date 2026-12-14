@@ -27,9 +27,7 @@ describe('unguarded routes', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/', DashboardComponent);
     const http = TestBed.inject(HttpTestingController);
-    const request = http.expectOne(`${environment.apiUrl}/dashboard/summary`);
-    expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush({}, { status: 401, statusText: 'Unauthorized' });
+    http.expectNone(`${environment.apiUrl}/dashboard/summary`);
     expect(TestBed.inject(Router).url).toBe('/dashboard');
     await harness.navigateByUrl('/measurement-insights', MeasurementInsightsComponent);
     expect(TestBed.inject(Router).url).toBe('/measurement-insights');

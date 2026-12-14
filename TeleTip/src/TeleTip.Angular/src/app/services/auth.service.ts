@@ -81,7 +81,7 @@ export class AuthService {
       const claims = jwtDecode(session.accessToken);
       return typeof claims.exp === 'number' && claims.exp * 1000 > Date.now()
         && Date.parse(session.expiresAtUtc) > Date.now()
-        && ['Patient', 'Doctor', 'Operator'].includes(session.role);
+        && ['Patient', 'Doctor', 'Operator', 'Admin'].includes(session.role);
     } catch {
       return false;
     }

@@ -5,7 +5,7 @@ using MyProject.WebAPI.Contracts;
 
 namespace MyProject.WebAPI.Security;
 
-public sealed record ConsultationIdentity(Guid UserId, ConsultationParticipantRole Role);
+public sealed record ConsultationIdentity(Guid UserId, ConsultationParticipantRole Role, bool IsAdmin = false);
 
 public static class ConsultationAccess
 {
@@ -23,8 +23,10 @@ public static class ConsultationAccess
         if (roleValues.Length != 1)
             return false;
 
+        var isAdmin = string.Equals(roleValues[0], "Admin", StringComparison.OrdinalIgnoreCase);
         var role = roleValues[0] switch
         {
+            var value when string.Equals(value, "Admin", StringComparison.OrdinalIgnoreCase) => ConsultationParticipantRole.Doctor,
             var value when string.Equals(value, "Doctor", StringComparison.OrdinalIgnoreCase) => ConsultationParticipantRole.Doctor,
             var value when string.Equals(value, "Patient", StringComparison.OrdinalIgnoreCase) => ConsultationParticipantRole.Patient,
             var value when string.Equals(value, "Operator", StringComparison.OrdinalIgnoreCase) => ConsultationParticipantRole.Operator,
@@ -40,7 +42,7 @@ public static class ConsultationAccess
         if (!Guid.TryParse(userIdValue, out var userId) || userId == Guid.Empty)
             return false;
 
-        identity = new ConsultationIdentity(userId, role.Value);
+        identity = new ConsultationIdentity(userId, role.Value, isAdmin);
         return true;
     }
 
@@ -49,30 +51,34 @@ public static class ConsultationAccess
         Guid consultationId,
         ConsultationIdentity identity,
         CancellationToken cancellationToken = default)
-        => identity.Role switch
-        {
-            ConsultationParticipantRole.Doctor => db.TelemedicineConsultations
-                .AsNoTracking()
-                .AnyAsync(consultation => consultation.Id == consultationId && consultation.DoctorId == identity.UserId, cancellationToken),
-            ConsultationParticipantRole.Patient => db.TelemedicineConsultations
-                .AsNoTracking()
-                .AnyAsync(consultation => consultation.Id == consultationId && consultation.PatientId == identity.UserId, cancellationToken),
-            _ => Task.FromResult(false)
-        };
+        => identity.IsAdmin
+            ? Task.FromResult(true)
+            : identity.Role switch
+            {
+                ConsultationParticipantRole.Doctor => db.TelemedicineConsultations
+                    .AsNoTracking()
+                    .AnyAsync(consultation => consultation.Id == consultationId && consultation.DoctorId == identity.UserId, cancellationToken),
+                ConsultationParticipantRole.Patient => db.TelemedicineConsultations
+                    .AsNoTracking()
+                    .AnyAsync(consultation => consultation.Id == consultationId && consultation.PatientId == identity.UserId, cancellationToken),
+                _ => Task.FromResult(false)
+            };
 
     public static Task<bool> CanAccessPatientAsync(
         AppDbContext db,
         Guid patientId,
         ConsultationIdentity identity,
         CancellationToken cancellationToken = default)
-        => identity.Role switch
-        {
-            ConsultationParticipantRole.Patient => Task.FromResult(patientId == identity.UserId),
-            ConsultationParticipantRole.Doctor => db.TelemedicineConsultations
-                .AsNoTracking()
-                .AnyAsync(consultation => consultation.DoctorId == identity.UserId &&
-                    consultation.PatientId == patientId,
-                    cancellationToken),
-            _ => Task.FromResult(false)
-        };
+        => identity.IsAdmin
+            ? Task.FromResult(true)
+            : identity.Role switch
+            {
+                ConsultationParticipantRole.Patient => Task.FromResult(patientId == identity.UserId),
+                ConsultationParticipantRole.Doctor => db.TelemedicineConsultations
+                    .AsNoTracking()
+                    .AnyAsync(consultation => consultation.DoctorId == identity.UserId &&
+                        consultation.PatientId == patientId,
+                        cancellationToken),
+                _ => Task.FromResult(false)
+            };
 }

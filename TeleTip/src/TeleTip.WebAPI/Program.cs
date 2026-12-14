@@ -177,12 +177,12 @@ builder.Services.AddAuthentication("Bearer")
 
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("Doctor", policy => policy.RequireRole("Doctor"));
-    options.AddPolicy("Patient", policy => policy.RequireRole("Patient"));
-    options.AddPolicy("Operator", policy => policy.RequireRole("Operator"));
-    options.AddPolicy("DoctorOrOperator", policy => policy.RequireRole("Doctor", "Operator"));
-    options.AddPolicy("DoctorOrPatient", policy => policy.RequireRole("Doctor", "Patient"));
-    options.AddPolicy("EmergencyUser", policy => policy.RequireRole("Doctor", "Patient", "Operator"));
+    options.AddPolicy("Doctor", policy => policy.RequireRole("Doctor", "Admin"));
+    options.AddPolicy("Patient", policy => policy.RequireRole("Patient", "Admin"));
+    options.AddPolicy("Operator", policy => policy.RequireRole("Operator", "Admin"));
+    options.AddPolicy("DoctorOrOperator", policy => policy.RequireRole("Doctor", "Operator", "Admin"));
+    options.AddPolicy("DoctorOrPatient", policy => policy.RequireRole("Doctor", "Patient", "Admin"));
+    options.AddPolicy("EmergencyUser", policy => policy.RequireRole("Doctor", "Patient", "Operator", "Admin"));
 });
 
 builder.Services.AddOptions<TurnServerOptions>()
@@ -255,6 +255,7 @@ using (var scope = app.Services.CreateScope())
 // ── Pipeline ──────────────────────────────────────────────────────────────
 app.UseRequestLocalization();
 app.UseMiddleware<ApiLanguageHeaderMiddleware>();
+app.UseMiddleware<InitialAdminSeedMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 

@@ -26,7 +26,7 @@ public sealed class UserAccount : Entity
             return Result.Failure<UserAccount>(Error.Validation(nameof(FirstName), "First name is required."));
         if (string.IsNullOrWhiteSpace(lastName))
             return Result.Failure<UserAccount>(Error.Validation(nameof(LastName), "Last name is required."));
-        if (role is not ("Patient" or "Doctor" or "Operator"))
+        if (role is not ("Patient" or "Doctor" or "Operator" or "Admin"))
             return Result.Failure<UserAccount>(Error.Validation(nameof(Role), "Role is not supported."));
 
         return Result.Success(new UserAccount
