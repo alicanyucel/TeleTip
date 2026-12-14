@@ -37,7 +37,8 @@ namespace MyProject.Infrastructure
         {
             // EF Core
             services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(configuration.GetConnectionString("SqlServer")));
+                options.UseSqlServer(configuration.GetConnectionString("SqlServer"),
+                    sql => sql.UseCompatibilityLevel(100)));
 
             services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
             services.AddScoped<ITeleCareRepository, TeleCareRepository>();

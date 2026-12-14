@@ -47,9 +47,15 @@ public sealed class NotificationInboxController(AppDbContext db, IOptions<Extern
     {
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
             return Forbid();
-        var rows = await GetUserQuery(identity).GroupBy(item => new { item.Type, item.IsRead })
-            .Select(group => new NotificationTypeSummary(group.Key.Type, group.Key.IsRead, group.Count()))
-            .OrderBy(item => item.Type).ThenBy(item => item.IsRead).ToListAsync(ct);
+        var grouped = await GetUserQuery(identity)
+            .GroupBy(item => new { item.Type, item.IsRead })
+            .Select(group => new { group.Key.Type, group.Key.IsRead, Count = group.Count() })
+            .OrderBy(item => item.Type)
+            .ThenBy(item => item.IsRead)
+            .ToListAsync(ct);
+        var rows = grouped
+            .Select(item => new NotificationTypeSummary(item.Type, item.IsRead, item.Count))
+            .ToList();
         return Ok(rows);
     }
 
@@ -245,8 +251,9 @@ public sealed class NotificationInboxController(AppDbContext db, IOptions<Extern
     private async Task<IActionResult> ToPage(IQueryable<Notification> query, int page, int pageSize, CancellationToken ct)
     {
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var fetched = await query.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
+            .Take(page * pageSize).ToListAsync(ct);
+        var items = fetched.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         return Ok(new NotificationPage(page, pageSize, total, items));
     }
 

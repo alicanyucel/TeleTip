@@ -207,8 +207,9 @@ public sealed class CareActionItemsController(AppDbContext db) : ControllerBase
     private async Task<IActionResult> ToPage(IQueryable<CareActionItem> query, int page, int pageSize, CancellationToken ct)
     {
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(item => item.DueAt).ThenBy(item => item.CreatedAt)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var fetched = await query.OrderBy(item => item.DueAt).ThenBy(item => item.CreatedAt)
+            .Take(page * pageSize).ToListAsync(ct);
+        var items = fetched.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         return Ok(new CareActionItemsPage(page, pageSize, total, items));
     }
 
