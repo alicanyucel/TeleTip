@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, EventEmitter, Output } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, EventEmitter, OnDestroy, Output, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
@@ -29,10 +29,10 @@ interface ChatEntry {
     .chat-panel {
       position: fixed;
       right: 1.25rem;
-      bottom: 5rem;
+      bottom: 4.75rem;
       z-index: 1200;
-      width: min(440px, calc(100vw - 2rem));
-      height: min(640px, calc(100vh - 7rem));
+      width: min(620px, calc(100vw - 2rem));
+      height: min(560px, calc(100vh - 6rem));
       display: grid;
       grid-template-rows: auto auto 1fr auto auto;
       background: var(--surface);
@@ -43,18 +43,22 @@ interface ChatEntry {
       overflow: hidden;
     }
     .chat-panel.expanded {
-      width: min(760px, calc(100vw - 2rem));
-      height: min(82vh, calc(100vh - 6.5rem));
+      width: min(920px, calc(100vw - 2rem));
+      height: min(680px, calc(100vh - 6rem));
     }
     .chat-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: .75rem;
-      padding: .9rem 1.1rem;
+      padding: .8rem 1.1rem;
       background: var(--primary-bg);
       color: var(--primary-text);
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
     }
+    .chat-header:active { cursor: grabbing; }
     .chat-brand { display: flex; align-items: center; gap: .65rem; }
     .chat-avatar {
       width: 36px; height: 36px; border-radius: 50%;
@@ -74,7 +78,7 @@ interface ChatEntry {
       color: var(--primary-text);
     }
     .category-bar {
-      display: flex; gap: .4rem; overflow-x: auto; padding: .6rem .85rem;
+      display: flex; flex-wrap: wrap; gap: .4rem; padding: .55rem .85rem;
       background: var(--page-bg); border-bottom: 1px solid var(--border);
     }
     .cat-btn {
@@ -125,8 +129,11 @@ interface ChatEntry {
     }
   `],
   template: `
-    <section class="chat-panel" [class.expanded]="expanded" role="dialog" aria-label="Teletıp Canlı Yardım">
-      <header class="chat-header">
+    <section #panel class="chat-panel" [class.expanded]="expanded"
+      [style.left.px]="posX" [style.top.px]="posY"
+      [style.right]="posX === null ? null : 'auto'" [style.bottom]="posY === null ? null : 'auto'"
+      role="dialog" aria-label="Teletıp Canlı Yardım">
+      <header class="chat-header" (pointerdown)="startDrag($event)">
         <div class="chat-brand">
           <span class="chat-avatar"><i class="fa-solid fa-headset" aria-hidden="true"></i></span>
           <div class="chat-title">
@@ -188,14 +195,32 @@ interface ChatEntry {
     </section>
   `
 })
-export class LiveSupportChatComponent {
+export class LiveSupportChatComponent implements OnDestroy {
+  @ViewChild('panel') private panelRef?: ElementRef<HTMLElement>;
   @Output() closed = new EventEmitter<void>();
 
   expanded = false;
   typing = false;
   draft = '';
   selectedCategory = 'Tümü';
+  posX: number | null = null;
+  posY: number | null = null;
   private nextId = 1;
+  private dragOffsetX = 0;
+  private dragOffsetY = 0;
+  private readonly onPointerMove = (event: PointerEvent) => {
+    const el = this.panelRef?.nativeElement;
+    if (!el) return;
+    const maxX = Math.max(8, window.innerWidth - el.offsetWidth - 8);
+    const maxY = Math.max(8, window.innerHeight - el.offsetHeight - 8);
+    this.posX = Math.min(maxX, Math.max(8, event.clientX - this.dragOffsetX));
+    this.posY = Math.min(maxY, Math.max(8, event.clientY - this.dragOffsetY));
+    this.changeDetector.markForCheck();
+  };
+  private readonly onPointerUp = () => {
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+  };
 
   readonly categories = ['Tümü', 'Görüşme', 'Sağlık & Ölçüm', 'Görüntüleme', 'Acil & Destek', 'Hesap & Plan'];
 
@@ -245,6 +270,23 @@ export class LiveSupportChatComponent {
     private readonly changeDetector: ChangeDetectorRef
   ) {
     this.resetChat();
+  }
+
+  ngOnDestroy(): void {
+    this.onPointerUp();
+  }
+
+  startDrag(event: PointerEvent): void {
+    if ((event.target as HTMLElement).closest('button')) return;
+    const el = this.panelRef?.nativeElement;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    this.posX = rect.left;
+    this.posY = rect.top;
+    this.dragOffsetX = event.clientX - rect.left;
+    this.dragOffsetY = event.clientY - rect.top;
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerup', this.onPointerUp);
   }
 
   resetChat(): void {
