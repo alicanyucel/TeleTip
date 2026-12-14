@@ -5,6 +5,18 @@ import { tap } from 'rxjs';
 import { environment } from '../environments/environment';
 import { AuthResponse, LoginRequest, RegisterRequest } from '../models/auth.model';
 
+export interface QrSessionCreated {
+  sessionId: string;
+  secret: string;
+  expiresAtUtc: string;
+}
+
+export interface QrSessionStatus {
+  status: 'Pending' | 'Approved' | 'Expired';
+  expiresAtUtc?: string | null;
+  auth?: AuthResponse | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly storageKey = 'teletip.session';
@@ -33,6 +45,22 @@ export class AuthService {
   register(request: RegisterRequest) {
     return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, request)
       .pipe(tap(response => this.saveSession(response)));
+  }
+
+  createQrSession() {
+    return this.http.post<QrSessionCreated>(`${environment.apiUrl}/auth/qr-session`, {});
+  }
+
+  getQrSessionStatus(sessionId: string) {
+    return this.http.get<QrSessionStatus>(`${environment.apiUrl}/auth/qr-session/${encodeURIComponent(sessionId)}`);
+  }
+
+  approveQrSession(sessionId: string, secret: string) {
+    return this.http.post<{ status: string }>(`${environment.apiUrl}/auth/qr-session/${encodeURIComponent(sessionId)}/approve`, { secret });
+  }
+
+  completeQrLogin(response: AuthResponse): void {
+    this.saveSession(response);
   }
 
   getToken(): string | null {

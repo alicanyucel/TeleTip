@@ -22,6 +22,7 @@ import { CareConferencesComponent } from './components/care-conferences/care-con
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: 'login', component: LoginComponent },
+  { path: 'qr-approve', loadComponent: () => import('./components/qr-approve/qr-approve.component').then(module => module.QrApproveComponent) },
   { path: 'register', component: RegisterComponent },
   { path: 'dashboard', component: DashboardComponent },
   { path: 'profile', component: ProfileComponent },

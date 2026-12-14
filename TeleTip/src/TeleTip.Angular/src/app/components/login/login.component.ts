@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
@@ -10,10 +10,17 @@ import { ErrorService } from '../../services/error.service';
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
-export class LoginComponent {
+export class LoginComponent implements OnDestroy {
   email = '';
   password = '';
   loading = false;
+  mode: 'password' | 'qr' = 'password';
+  qrLoading = false;
+  qrExpired = false;
+  qrDataUrl = '';
+  qrSessionId = '';
+  qrSecret = '';
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     public readonly auth: AuthService,
@@ -23,8 +30,85 @@ export class LoginComponent {
     private readonly route: ActivatedRoute,
   ) {}
 
+  ngOnDestroy(): void {
+    this.stopPolling();
+  }
+
+  setMode(mode: 'password' | 'qr'): void {
+    this.mode = mode;
+    if (mode === 'qr') {
+      this.startQrSession();
+    } else {
+      this.stopPolling();
+    }
+  }
+
+  startQrSession(): void {
+    if (this.qrLoading) return;
+    this.stopPolling();
+    this.qrLoading = true;
+    this.qrExpired = false;
+    this.qrDataUrl = '';
+    this.auth.createQrSession().subscribe({
+      next: async session => {
+        this.qrSessionId = session.sessionId;
+        this.qrSecret = session.secret;
+        const approveUrl = `${window.location.origin}/qr-approve?session=${encodeURIComponent(session.sessionId)}&secret=${encodeURIComponent(session.secret)}`;
+        try {
+          const QRCode = await import('qrcode');
+          this.qrDataUrl = await QRCode.toDataURL(approveUrl, { width: 220, margin: 1 });
+        } catch {
+          this.qrDataUrl = '';
+        }
+        this.qrLoading = false;
+        this.changeDetector.markForCheck();
+        this.pollTimer = setInterval(() => this.pollQrStatus(), 2000);
+      },
+      error: () => {
+        this.qrLoading = false;
+        this.qrExpired = true;
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+
+  private pollQrStatus(): void {
+    if (!this.qrSessionId || this.mode !== 'qr') return;
+    this.auth.getQrSessionStatus(this.qrSessionId).subscribe({
+      next: status => {
+        if (status.status === 'Approved' && status.auth) {
+          this.stopPolling();
+          this.auth.completeQrLogin(status.auth);
+          this.navigateAfterLogin();
+        } else if (status.status === 'Expired') {
+          this.stopPolling();
+          this.qrExpired = true;
+          this.changeDetector.markForCheck();
+        }
+      },
+      error: () => {
+        this.stopPolling();
+        this.qrExpired = true;
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  private navigateAfterLogin(): void {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    void this.router.navigateByUrl(returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/dashboard');
+  }
+
   enterDemo(): void {
     if (!this.auth.demoAvailable || this.loading) return;
+    this.stopPolling();
     this.auth.startDemo();
     void this.router.navigateByUrl('/dashboard');
   }
@@ -36,8 +120,7 @@ export class LoginComponent {
       next: () => {
         this.loading = false;
         this.changeDetector.markForCheck();
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-        void this.router.navigateByUrl(returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/dashboard');
+        this.navigateAfterLogin();
       },
       error: (error: unknown) => {
         this.loading = false;

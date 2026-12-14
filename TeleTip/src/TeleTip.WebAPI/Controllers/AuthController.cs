@@ -1,8 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 using MyProject.Domain.Entities;
 using MyProject.Infrastructure.Persistence;
+using MyProject.WebAPI.Security;
 using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -20,7 +23,8 @@ namespace MyProject.WebAPI.Controllers;
 public sealed class AuthController(
     AppDbContext db,
     IConfiguration configuration,
-    IPasswordHasher<UserAccount> passwordHasher) : ControllerBase
+    IPasswordHasher<UserAccount> passwordHasher,
+    IMemoryCache cache) : ControllerBase
 {
     private static readonly string[] SupportedRoles = ["Patient", "Doctor", "Operator"];
 
@@ -128,6 +132,94 @@ public sealed class AuthController(
 
         return Ok(CreateAuthResponse(account, tenantId));
     }
+
+    /// <summary>
+    /// QR kod ile giriş için kısa ömürlü, tek kullanımlık bir QR oturumu başlatır.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("qr-session")]
+    public IActionResult CreateQrSession()
+    {
+        var sessionId = Guid.NewGuid().ToString("N");
+        var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var expiresAtUtc = DateTime.UtcNow.AddMinutes(2);
+        var entry = new QrSessionEntry(secret, expiresAtUtc, null);
+
+        cache.Set(QrCacheKey(sessionId), entry, expiresAtUtc);
+        return Ok(new QrSessionCreatedResponse(sessionId, secret, expiresAtUtc));
+    }
+
+    /// <summary>
+    /// QR giriş oturumunun onay durumunu sorgular; onaylandıysa tek seferlik JWT yanıtı döndürür.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("qr-session/{sessionId}")]
+    public IActionResult GetQrSessionStatus(string sessionId)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId) || !cache.TryGetValue<QrSessionEntry>(QrCacheKey(sessionId), out var entry) || entry is null)
+            return Ok(new QrSessionStatusResponse("Expired", null, null));
+
+        if (entry.ExpiresAtUtc <= DateTime.UtcNow)
+        {
+            cache.Remove(QrCacheKey(sessionId));
+            return Ok(new QrSessionStatusResponse("Expired", null, null));
+        }
+
+        if (entry.Auth is not null)
+        {
+            cache.Remove(QrCacheKey(sessionId));
+            return Ok(new QrSessionStatusResponse("Approved", entry.ExpiresAtUtc, entry.Auth));
+        }
+
+        return Ok(new QrSessionStatusResponse("Pending", entry.ExpiresAtUtc, null));
+    }
+
+    /// <summary>
+    /// Oturumu açık olan kullanıcının QR kod ile başka bir cihazdaki girişi onaylamasını sağlar.
+    /// </summary>
+    [Authorize]
+    [HttpPost("qr-session/{sessionId}/approve")]
+    public async Task<IActionResult> ApproveQrSession(string sessionId, [FromBody] ApproveQrSessionRequest request, CancellationToken ct)
+    {
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity))
+            return Unauthorized();
+
+        var key = QrCacheKey(sessionId);
+        if (!cache.TryGetValue<QrSessionEntry>(key, out var entry) || entry is null || entry.ExpiresAtUtc <= DateTime.UtcNow)
+        {
+            cache.Remove(key);
+            return NotFound(new ProblemDetails { Title = "QR oturumu bulunamadı veya süresi doldu." });
+        }
+
+        if (entry.Auth is not null)
+            return Conflict(new ProblemDetails { Title = "QR oturumu zaten onaylandı." });
+
+        var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(entry.Secret));
+        var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(request.Secret?.Trim() ?? string.Empty));
+        if (!CryptographicOperations.FixedTimeEquals(expectedHash, suppliedHash))
+            return BadRequest(new ProblemDetails { Title = "QR doğrulama kodu geçersiz." });
+
+        var tenantId = configuration["Auth:TenantId"];
+        if (string.IsNullOrWhiteSpace(tenantId))
+            tenantId = "tenant-1";
+
+        var account = await db.UserAccounts.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(user => user.Id == identity.UserId && !user.IsDeleted, ct);
+        if (account is null)
+            return Unauthorized();
+
+        var authResponse = CreateAuthResponse(account, tenantId);
+        cache.Set(key, entry with { Auth = authResponse }, entry.ExpiresAtUtc);
+
+        return Ok(new { status = "Approved" });
+    }
+
+    private static string QrCacheKey(string sessionId) => $"qr-login:{sessionId}";
+
+    private sealed record QrSessionEntry(string Secret, DateTime ExpiresAtUtc, AuthResponse? Auth);
+    public sealed record QrSessionCreatedResponse(string SessionId, string Secret, DateTime ExpiresAtUtc);
+    public sealed record QrSessionStatusResponse(string Status, DateTime? ExpiresAtUtc, AuthResponse? Auth);
+    public sealed record ApproveQrSessionRequest([property: Required] string Secret);
 
     private AuthResponse CreateAuthResponse(UserAccount account, string tenantId)
     {

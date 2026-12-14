@@ -21,18 +21,20 @@
     "@angular/router": "^22.3.0",
     "@fortawesome/fontawesome-free": "^7.3.1",
     "@microsoft/signalr": "^10.0.0",
+    "jest-editor-support": "*",
     "jwt-decode": "^4.0.0",
     "ngx-toastr": "^20.0.5",
+    "qrcode": "^1.5.4",
     "rxjs": "^7.8.2",
     "sweetalert2": "^11.26.27",
-    "zone.js": "~0.16.0",
     "tslib": "^2.3.0",
-    "jest-editor-support": "*"
+    "zone.js": "~0.16.0"
   },
   "devDependencies": {
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@types/qrcode": "^1.5.6",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",

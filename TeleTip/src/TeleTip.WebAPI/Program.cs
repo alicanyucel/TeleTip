@@ -137,6 +137,7 @@ if (tokenLifetimeMinutes is < 5 or > 1440)
     throw new InvalidOperationException("Jwt:AccessTokenMinutes must be between 5 and 1440.");
 
 builder.Services.AddSingleton<OfflineRelayEncryptionService>();
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>

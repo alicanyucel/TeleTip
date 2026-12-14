@@ -1,11 +1,37 @@
 <section class="auth-card">
   <h1>Giriş yap</h1>
   <p>Teletıp hesabınıza giriş yapın.</p>
-  <form #form="ngForm" (ngSubmit)="form.valid && submit()">
-    <label>E-posta<input type="email" name="email" [(ngModel)]="email" required email autocomplete="username"></label>
-    <label>Şifre<input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"></label>
-    <button class="primary" type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Giriş yapılıyor…' : 'Giriş yap' }}</button>
-  </form>
+  <div class="login-tabs" role="tablist" aria-label="Giriş yöntemi">
+    <button type="button" role="tab" [attr.aria-selected]="mode === 'password'" [class.active]="mode === 'password'" (click)="setMode('password')">
+      <i class="fa-solid fa-envelope" aria-hidden="true"></i> E-posta & Şifre
+    </button>
+    <button type="button" role="tab" [attr.aria-selected]="mode === 'qr'" [class.active]="mode === 'qr'" (click)="setMode('qr')">
+      <i class="fa-solid fa-qrcode" aria-hidden="true"></i> QR Kod ile Giriş
+    </button>
+  </div>
+
+  @if (mode === 'password') {
+    <form #form="ngForm" (ngSubmit)="form.valid && submit()">
+      <label>E-posta<input type="email" name="email" [(ngModel)]="email" required email autocomplete="username"></label>
+      <label>Şifre<input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"></label>
+      <button class="primary" type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Giriş yapılıyor…' : 'Giriş yap' }}</button>
+    </form>
+  } @else {
+    <div class="qr-box">
+      @if (qrLoading) {
+        <p class="muted">QR kod hazırlanıyor…</p>
+      } @else if (qrExpired) {
+        <p role="alert">QR kodun süresi doldu veya oluşturulamadı. <button type="button" (click)="startQrSession()">Yenile</button></p>
+      } @else if (qrDataUrl) {
+        <img [src]="qrDataUrl" alt="Teletıp QR giriş kodu" width="220" height="220" class="qr-image">
+        <p class="qr-hint">Oturumu açık olan cihazınızdan QR kodu okutun veya <a routerLink="/qr-approve" [queryParams]="{ session: qrSessionId, secret: qrSecret }">onay sayfasını</a> açın.</p>
+        <small class="muted">Oturum kodu: <code>{{ qrSessionId }}</code></small>
+        <button type="button" class="qr-refresh-btn" (click)="startQrSession()">
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Yeni QR oluştur
+        </button>
+      }
+    </div>
+  }
   @if (auth.demoAvailable) {
     <div class="demo-divider" role="separator"><span>veya</span></div>
     <section class="demo-panel" aria-label="Yerel demo">
