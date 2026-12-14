@@ -373,8 +373,8 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
     public async Task<IActionResult> GetAmbulances(CancellationToken ct)
     {
         var ambulances = await db.Ambulances.AsNoTracking()
-            .Where(item => item.Status != AmbulanceStatus.Offline)
-            .OrderBy(item => item.Name)
+            .OrderBy(item => item.Status == AmbulanceStatus.Offline)
+            .ThenBy(item => item.Name)
             .ToListAsync(ct);
         return Ok(ambulances.Select(MapAmbulance));
     }

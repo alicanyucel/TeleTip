@@ -20,13 +20,14 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
     .fleet-card { display: grid; gap: .55rem; align-content: start; border-radius: 12px; }
     .fleet-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
     .fleet-badge { padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 700; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+    .fleet-badge.offline { background: var(--page-bg); color: var(--muted); border: 1px solid var(--border); }
     .fleet-card p { margin: 0; font-size: .9rem; color: var(--muted); }
     .card-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .35rem; }
   `],
   template: `
     <section>
       <h2><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Ambulans filosu</h2>
-      <p>Bu liste elle yenilenir ve yalnızca çevrimdışı olmayan araçları gösterir.</p>
+      <p>Bu liste elle yenilenir; çevrimiçi ve çevrimdışı tüm araçları gösterir.</p>
       <div class="toolbar">
         <button type="button" [disabled]="loading || busy" (click)="load()">
           <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Filoyu yenile
@@ -42,7 +43,7 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
           <article class="card fleet-card">
             <div class="fleet-head">
               <strong>{{ item.name }} · {{ item.plateNumber }}</strong>
-              <span class="fleet-badge">{{ labels[item.status] ?? item.status }}</span>
+              <span class="fleet-badge" [class.offline]="item.status === 4">{{ labels[item.status] ?? item.status }}</span>
             </div>
             <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.locationIsStale ? 'Konum eski' : 'Konum güncel' }}</p>
             <p>Son sinyal: {{ item.lastHeartbeatAt ? (item.lastHeartbeatAt | date:'dd.MM.yyyy HH:mm:ss') : 'Yok' }}</p>
