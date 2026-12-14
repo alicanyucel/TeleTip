@@ -19,6 +19,7 @@ import { TelecareService } from '../../services/telecare.service';
     } @else {
       <p>Sağlık hizmetlerinize genel bakış.</p>
       @if (auth.isDemo()) { <p>Demo ekranı verisizdir. Sayfalardaki API işlemleri engellenir.</p> }
+      @if (!auth.session()) { <p>Özet bilgilerinizi görmek için <a routerLink="/login">giriş yapın</a>.</p> }
       @if (loading) { <p>Özet yükleniyor…</p> }
       @if (failed) { <p role="alert">Özet yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
       @if (summary; as data) {
@@ -71,7 +72,7 @@ export class DashboardComponent implements OnInit {
   constructor(public readonly auth: AuthService, private readonly telecare: TelecareService, private readonly changeDetector: ChangeDetectorRef) {}
 
   ngOnInit(): void {
-    if (!this.auth.isDemo() && this.auth.session()?.role !== 'Operator') this.load();
+    if (this.auth.session() && !this.auth.isDemo() && this.auth.session()?.role !== 'Operator') this.load();
   }
 
   load(): void {
