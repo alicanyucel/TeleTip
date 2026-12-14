@@ -7,7 +7,7 @@ COPY ["src/TeleTip.Infrastructure/TeleTip.Infrastructure.csproj", "src/TeleTip.I
 COPY ["src/TeleTip.WebAPI/TeleTip.WebAPI.csproj", "src/TeleTip.WebAPI/"]
 RUN dotnet restore "src/TeleTip.WebAPI/TeleTip.WebAPI.csproj"
 
-COPY . .
+COPY src/ src/
 RUN dotnet publish "src/TeleTip.WebAPI/TeleTip.WebAPI.csproj" \
     --configuration Release \
     --no-restore \
@@ -16,7 +16,8 @@ RUN dotnet publish "src/TeleTip.WebAPI/TeleTip.WebAPI.csproj" \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-ENV ASPNETCORE_HTTP_PORTS=8080
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 COPY --from=build /app/publish .
 RUN mkdir -p /app/logs && chown -R $APP_UID:$APP_UID /app

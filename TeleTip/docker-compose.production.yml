@@ -9,6 +9,10 @@ services:
       ConnectionStrings__SqlServer: ${TELETIP_SQLSERVER_CONNECTION:?Set TELETIP_SQLSERVER_CONNECTION}
       ConnectionStrings__Redis: ${TELETIP_REDIS_CONNECTION:?Set TELETIP_REDIS_CONNECTION}
       ConnectionStrings__RabbitMQ: ${TELETIP_RABBITMQ_CONNECTION:?Set TELETIP_RABBITMQ_CONNECTION}
+      Auth__TenantId: ${AUTH_TENANT_ID:?Set AUTH_TENANT_ID}
+      Jwt__Issuer: ${JWT_ISSUER:-Me}
+      Jwt__Audience: ${JWT_AUDIENCE:-My Projects}
+      Jwt__AccessTokenMinutes: ${JWT_ACCESS_TOKEN_MINUTES:-60}
       Jwt__SecretKey: ${TELETIP_JWT_SECRET:?Set TELETIP_JWT_SECRET}
       Mqtt__Host: ${MQTT_HOST:?Set MQTT_HOST to the TLS certificate hostname}
       Mqtt__Port: "8883"

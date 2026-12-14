@@ -19,7 +19,14 @@ services:
       Mqtt__Username: teletip-api
       Mqtt__Password: ${MQTT_API_PASSWORD:?Set MQTT_API_PASSWORD in .env}
       Mqtt__RequireTls: "true"
+      Auth__TenantId: ${AUTH_TENANT_ID:?Set AUTH_TENANT_ID in .env}
+      Jwt__Issuer: ${JWT_ISSUER:-Me}
+      Jwt__Audience: ${JWT_AUDIENCE:-My Projects}
+      Jwt__AccessTokenMinutes: ${JWT_ACCESS_TOKEN_MINUTES:-60}
       Jwt__SecretKey: "${TELETIP_JWT_SECRET:?Set TELETIP_JWT_SECRET in .env}"
+      Turn__Urls__0: ${TURN_URL:?Set TURN_URL to a turns:host:port endpoint}
+      Turn__SharedSecret: ${TURN_SHARED_SECRET:?Set TURN_SHARED_SECRET}
+      Turn__CredentialTtlMinutes: ${TURN_CREDENTIAL_TTL_MINUTES:-30}
     depends_on:
       - redis
       - rabbitmq
