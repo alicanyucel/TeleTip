@@ -182,7 +182,11 @@ export class EmergencyService {
   openIncidents() { return this.http.get<EmergencyIncident[]>(`${this.base}/incidents/open`); }
   myIncidents() { return this.http.get<EmergencyIncident[]>(`${this.base}/incidents/mine`); }
   claim(id: string) { return this.http.post<EmergencyIncident>(`${this.incidentUrl(id)}/claim`, {}); }
-  dispatch(id: string) { return this.http.post<AmbulanceDispatch>(`${this.incidentUrl(id)}/dispatch`, {}); }
+  dispatch(id: string, ambulanceId?: string) {
+    const params: Record<string, string> = {};
+    if (ambulanceId) params['ambulanceId'] = ambulanceId;
+    return this.http.post<AmbulanceDispatch>(`${this.incidentUrl(id)}/dispatch`, {}, { params });
+  }
   updateLocation(id: string, location: EmergencyLocation) {
     return this.http.put<EmergencyLocationResponse>(`${this.incidentUrl(id)}/patient-location`, location);
   }

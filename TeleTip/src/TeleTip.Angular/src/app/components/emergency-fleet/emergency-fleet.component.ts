@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
-import { Observable } from 'rxjs';
+import { forkJoin, Observable, of, switchMap } from 'rxjs';
 import Swal from 'sweetalert2';
 import { AuthService } from '../../services/auth.service';
 import { EmergencyAmbulance, EmergencyService } from '../../services/emergency.service';
@@ -49,7 +49,12 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
             <p>Son sinyal: {{ item.lastHeartbeatAt ? (item.lastHeartbeatAt | date:'dd.MM.yyyy HH:mm:ss') : 'Yok' }}</p>
             <p>Yetenekler: {{ item.capabilities.join(', ') || 'Belirtilmemiş' }}</p>
             <div class="card-actions">
-              <button type="button" class="primary" [disabled]="busy" (click)="track(item)">
+              @if (item.status === 0) {
+                <button type="button" class="primary" [disabled]="busy" (click)="assignToIncident(item)">
+                  <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Olaya ata
+                </button>
+              }
+              <button type="button" [disabled]="busy" (click)="track(item)">
                 <i class="fa-solid fa-route" aria-hidden="true"></i> Takip et
               </button>
               <button type="button" [disabled]="busy" (click)="select(item)">
@@ -84,7 +89,12 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
             </button>
           </form>
           <div class="toolbar">
-            <button type="button" class="primary" [disabled]="busy" (click)="track(item)">
+            @if (item.status === 0) {
+              <button type="button" class="primary" [disabled]="busy" (click)="assignToIncident(item)">
+                <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Olaya ata
+              </button>
+            }
+            <button type="button" [disabled]="busy" (click)="track(item)">
               <i class="fa-solid fa-route" aria-hidden="true"></i> Haritada takip et
             </button>
             <button type="button" [disabled]="busy" (click)="setStatus(0)">
@@ -114,14 +124,6 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
           <i class="fa-solid fa-plus" aria-hidden="true"></i> Kaydet
         </button>
       </form>
-      <section class="form-card">
-        <h3>Çevrimdışı aracı müsait yap</h3>
-        <p>Çevrimdışı araçlar listede görünmez; bilinen araç numarasını girin.</p>
-        <label>Araç numarası<input name="offlineId" [(ngModel)]="offlineId"></label>
-        <button type="button" class="primary" [disabled]="busy || !offlineId.trim()" (click)="enableOffline()">
-          <i class="fa-solid fa-check" aria-hidden="true"></i> Müsait yap
-        </button>
-      </section>
     </section>
   `
 })
@@ -139,12 +141,12 @@ export class EmergencyFleetComponent implements OnInit {
   selectedLongitude: number | null = null;
   capabilities = '';
   available = false;
-  offlineId = '';
   loading = false;
   failed = false;
   busy = false;
   trackedIncident: EmergencyIncident | null = null;
   trackedName = '';
+  @Output() assigned = new EventEmitter<EmergencyIncident>();
 
   constructor(
     public readonly auth: AuthService,
@@ -153,6 +155,69 @@ export class EmergencyFleetComponent implements OnInit {
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
   ngOnInit(): void { this.load(); }
+  assignToIncident(item: EmergencyAmbulance): void {
+    if (this.busy) return;
+    this.busy = true;
+    forkJoin({ mine: this.api.myIncidents(), open: this.api.openIncidents() }).subscribe({
+      next: async ({ mine, open }) => {
+        this.busy = false;
+        const candidates = [...mine.filter(inc => inc.status === 1), ...open.filter(inc => inc.status === 0)];
+        if (candidates.length === 0) {
+          this.toastr.info('Atanabilecek bekleyen veya üstlenilmiş bir acil olay bulunamadı.');
+          this.changeDetector.markForCheck();
+          return;
+        }
+        let target = candidates[0];
+        if (candidates.length > 1) {
+          const inputOptions: Record<string, string> = {};
+          for (const inc of candidates) {
+            inputOptions[inc.id] = `${inc.id.slice(0, 8)}… · ${inc.addressHint || `${inc.latitude}, ${inc.longitude}`} (${inc.status === 0 ? 'Bekliyor' : 'Üstlenildi'})`;
+          }
+          const pick = await Swal.fire({
+            title: `${item.plateNumber} hangi olaya atansın?`,
+            input: 'select',
+            inputOptions,
+            showCancelButton: true,
+            confirmButtonText: 'Ata',
+            cancelButtonText: 'Vazgeç'
+          });
+          if (!pick.isConfirmed || !pick.value) return;
+          target = candidates.find(c => c.id === pick.value) ?? target;
+        } else {
+          const confirm = await Swal.fire({
+            title: `${item.plateNumber} olaya atansın mı?`,
+            text: `Olay: ${target.addressHint || `${target.latitude}, ${target.longitude}`}`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ata',
+            cancelButtonText: 'Vazgeç'
+          });
+          if (!confirm.isConfirmed) return;
+        }
+
+        this.busy = true;
+        const claim$ = target.status === 0 ? this.api.claim(target.id) : of(target);
+        claim$.pipe(switchMap(() => this.api.dispatch(target.id, item.id))).subscribe({
+          next: res => {
+            this.busy = false;
+            this.toastr.success(`${item.name} (${item.plateNumber}) olaya atandı.`);
+            this.trackedName = `${item.name} (${item.plateNumber})`;
+            this.trackedIncident = res.incident;
+            this.assigned.emit(res.incident);
+            this.load();
+          },
+          error: () => {
+            this.busy = false;
+            this.changeDetector.markForCheck();
+          }
+        });
+      },
+      error: () => {
+        this.busy = false;
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
   track(item: EmergencyAmbulance): void {
     this.trackedName = `${item.name} (${item.plateNumber})`;
     this.api.myIncidents().subscribe({
@@ -229,13 +294,6 @@ export class EmergencyFleetComponent implements OnInit {
     const result = await Swal.fire({ title: status === 0 ? 'Araç müsait yapılsın mı?' : 'Araç çevrimdışı yapılsın mı?',
       icon: 'warning', showCancelButton: true, confirmButtonText: 'Onayla', cancelButtonText: 'Vazgeç' });
     if (result.isConfirmed && !this.busy) this.run(this.api.updateAmbulanceStatus(id, status), 'Araç durumu güncellendi.');
-  }
-  async enableOffline(): Promise<void> {
-    const id = this.offlineId.trim();
-    if (!id || this.busy) return;
-    const result = await Swal.fire({ title: 'Araç müsait yapılsın mı?', text: 'Araç numarasını doğrulayın.',
-      icon: 'warning', showCancelButton: true, confirmButtonText: 'Onayla', cancelButtonText: 'Vazgeç' });
-    if (result.isConfirmed && !this.busy) this.run(this.api.updateAmbulanceStatus(id, 0), 'Araç durumu güncellendi.');
   }
   async saveAvailability(): Promise<void> {
     if (!this.selected || this.busy) return;

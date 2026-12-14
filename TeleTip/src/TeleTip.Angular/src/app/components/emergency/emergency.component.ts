@@ -100,7 +100,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
           }
         </article>
       }
-      <app-emergency-fleet />
+      <app-emergency-fleet (assigned)="selected = $event; loadQueues()" />
     }
   `
 })

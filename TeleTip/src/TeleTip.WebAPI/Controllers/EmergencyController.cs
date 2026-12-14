@@ -141,10 +141,10 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         return Ok(MapIncident(incident));
     }
 
-    /// <summary>Çağrıya güncel GPS konumu olan en yakın müsait ambulansı atar ve görev bilgilerini canlı iletir.</summary>
+    /// <summary>Çağrıya seçilen veya en yakın müsait ambulansı atar ve görev bilgilerini canlı iletir.</summary>
     [HttpPost("incidents/{id:guid}/dispatch")]
     [Authorize(Policy = "DoctorOrOperator")]
-    public async Task<IActionResult> DispatchNearestAmbulance(Guid id, CancellationToken ct)
+    public async Task<IActionResult> DispatchNearestAmbulance(Guid id, [FromQuery] Guid? ambulanceId = null, CancellationToken ct = default)
     {
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
             return Forbid();
@@ -158,28 +158,40 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
         if (incident.Status != EmergencyIncidentStatus.OperatorAssigned)
             return Conflict("The incident must be claimed and not yet dispatched.");
 
-        var freshLocationSince = DateTime.UtcNow - TimeSpan.FromMinutes(2);
-        var availableAmbulances = await db.Ambulances
-            .Where(item => item.Status == AmbulanceStatus.Available && item.LastHeartbeatAt >= freshLocationSince)
-            .ToListAsync(ct);
-        var nearest = availableAmbulances
-            .Select(ambulance => new
-            {
-                Ambulance = ambulance,
-                Distance = DistanceInMeters(incident.Latitude, incident.Longitude, ambulance.Latitude, ambulance.Longitude)
-            })
-            .OrderBy(item => item.Distance)
-            .FirstOrDefault();
-        if (nearest is null)
+        Ambulance? selectedAmbulance;
+        if (ambulanceId is Guid requestedId)
+        {
+            selectedAmbulance = await db.Ambulances
+                .FirstOrDefaultAsync(item => item.Id == requestedId && item.Status == AmbulanceStatus.Available, ct);
+        }
+        else
+        {
+            var freshLocationSince = DateTime.UtcNow - TimeSpan.FromMinutes(2);
+            var availableAmbulances = await db.Ambulances
+                .Where(item => item.Status == AmbulanceStatus.Available && item.LastHeartbeatAt >= freshLocationSince)
+                .ToListAsync(ct);
+            selectedAmbulance = availableAmbulances
+                .Select(ambulance => new
+                {
+                    Ambulance = ambulance,
+                    Distance = DistanceInMeters(incident.Latitude, incident.Longitude, ambulance.Latitude, ambulance.Longitude)
+                })
+                .OrderBy(item => item.Distance)
+                .Select(item => item.Ambulance)
+                .FirstOrDefault();
+        }
+
+        if (selectedAmbulance is null)
             return Conflict("There are no available ambulances to dispatch.");
 
-        incident.AssignAmbulance(nearest.Ambulance.Id);
-        nearest.Ambulance.UpdateStatus(AmbulanceStatus.Dispatched);
+        selectedAmbulance.RecordHeartbeat();
+        incident.AssignAmbulance(selectedAmbulance.Id);
+        selectedAmbulance.UpdateStatus(AmbulanceStatus.Dispatched);
         db.EmergencyLocationSnapshots.Add(EmergencyLocationSnapshot.Create(
             incident.Id,
             EmergencyLocationSource.Ambulance,
-            nearest.Ambulance.Latitude,
-            nearest.Ambulance.Longitude,
+            selectedAmbulance.Latitude,
+            selectedAmbulance.Longitude,
             null));
         var navigationUrl = NavigationUrl(incident.Latitude, incident.Longitude);
         db.EmergencyIncidentEvents.Add(EmergencyIncidentEvent.Create(
@@ -187,17 +199,17 @@ public sealed class EmergencyController(AppDbContext db, IHubContext<EmergencyHu
             EmergencyIncidentEventType.AmbulanceDispatched,
             identity.UserId,
             EmergencyActorRole.Operator,
-            $"Ambulance {nearest.Ambulance.PlateNumber} dispatched; route: {navigationUrl}"));
+            $"Ambulance {selectedAmbulance.PlateNumber} dispatched; route: {navigationUrl}"));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
         var dispatch = new AmbulanceDispatchResponse(
             MapIncident(incident),
-            MapAmbulance(nearest.Ambulance),
+            MapAmbulance(selectedAmbulance),
             incident.Latitude,
             incident.Longitude,
             navigationUrl);
-        await emergencyHub.Clients.Group(AmbulanceGroupName(nearest.Ambulance.Id)).SendAsync("AmbulanceDispatched", dispatch, ct);
+        await emergencyHub.Clients.Group(AmbulanceGroupName(selectedAmbulance.Id)).SendAsync("AmbulanceDispatched", dispatch, ct);
         await emergencyHub.Clients.Group(EmergencyGroupName(id)).SendAsync("AmbulanceDispatched", dispatch, ct);
         await emergencyHub.Clients.Group("emergency-operators").SendAsync("EmergencyIncidentDispatched", dispatch, ct);
         return Ok(dispatch);
