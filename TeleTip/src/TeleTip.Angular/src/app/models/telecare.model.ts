@@ -147,9 +147,22 @@ export interface ChatMessage {
 
 export interface CareActionItem {
   id: string;
+  conferenceId: string;
+  patientId: string;
   description: string;
   status: number;
   dueAt: string | null;
   createdByDoctorId: string;
   assignedDoctorId: string;
+  completedAt: string | null;
+}
+
+export interface CareActionItemsSummary {
+  statusCounts: { status: number; count: number }[];
+  overdueOpenItems: number;
+}
+
+export interface CareActionItemUpdate {
+  description: string;
+  dueAtUtc: string | null;
 }

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../environments/environment';
-import { AgendaItem, AgendaRequest, AiAnalysis, CareActionItem, ChatMessage, Consultation, DashboardSummary, Device, Doctor, HealthMeasurement, MedicalReport, NotificationItem, NotificationPreferences, Page, Patient, Prescription, Symptom, SymptomRequest, WaitlistEntry } from '../models/telecare.model';
+import { AgendaItem, AgendaRequest, AiAnalysis, CareActionItem, CareActionItemUpdate, CareActionItemsSummary, ChatMessage, Consultation, DashboardSummary, Device, Doctor, HealthMeasurement, MedicalReport, NotificationItem, NotificationPreferences, Page, Patient, Prescription, Symptom, SymptomRequest, WaitlistEntry } from '../models/telecare.model';
 
 @Injectable({ providedIn: 'root' })
 export class TelecareService {
@@ -54,8 +54,36 @@ export class TelecareService {
   sendMessage(consultationId: string, message: string) {
     return this.http.post<string>(`${this.base}/telecare/chat-messages`, { consultationId, message });
   }
-  careTasks(page: number) {
-    return this.http.get<Page<CareActionItem>>(`${this.base}/care-action-items`, { params: { page } });
+  careTasks(page: number, pageSize = 50, filters: { status?: number; dueFromUtc?: string; dueToUtc?: string } = {}) {
+    const params: Record<string, string | number> = { page, pageSize };
+    if (filters.status !== undefined) params['status'] = filters.status;
+    if (filters.dueFromUtc) params['dueFromUtc'] = filters.dueFromUtc;
+    if (filters.dueToUtc) params['dueToUtc'] = filters.dueToUtc;
+    return this.http.get<Page<CareActionItem>>(`${this.base}/care-action-items`, { params });
+  }
+  myCareTasks(page: number, pageSize = 50, status?: number) {
+    const params: Record<string, string | number> = { page, pageSize };
+    if (status !== undefined) params['status'] = status;
+    return this.http.get<Page<CareActionItem>>(`${this.base}/care-action-items/mine`, { params });
+  }
+  overdueCareTasks() { return this.http.get<CareActionItem[]>(`${this.base}/care-action-items/overdue`); }
+  dueSoonCareTasks() { return this.http.get<CareActionItem[]>(`${this.base}/care-action-items/due-soon`); }
+  dueTodayCareTasks() { return this.http.get<CareActionItem[]>(`${this.base}/care-action-items/due-today`); }
+  careTasksSummary() { return this.http.get<CareActionItemsSummary>(`${this.base}/care-action-items/summary`); }
+  careTasksForPatient(patientId: string, page: number, pageSize = 50) {
+    return this.http.get<Page<CareActionItem>>(`${this.base}/care-action-items/patients/${encodeURIComponent(patientId)}`, { params: { page, pageSize } });
+  }
+  careTasksForConference(conferenceId: string) {
+    return this.http.get<CareActionItem[]>(`${this.base}/care-action-items/conferences/${encodeURIComponent(conferenceId)}`);
+  }
+  careTask(id: string) {
+    return this.http.get<CareActionItem>(`${this.base}/care-action-items/${encodeURIComponent(id)}`);
+  }
+  updateCareTask(id: string, request: CareActionItemUpdate) {
+    return this.http.put<CareActionItem>(`${this.base}/care-action-items/${encodeURIComponent(id)}`, request);
+  }
+  reassignCareTask(id: string, assignedDoctorId: string) {
+    return this.http.put<CareActionItem>(`${this.base}/care-action-items/${encodeURIComponent(id)}/assignee`, { assignedDoctorId });
   }
   careTaskAction(id: string, action: 'start' | 'complete' | 'cancel') {
     return this.http.post<CareActionItem>(`${this.base}/care-action-items/${encodeURIComponent(id)}/${action}`, {});
