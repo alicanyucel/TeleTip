@@ -32,7 +32,8 @@ public sealed class Ambulance : Entity
             PlateNumber = plateNumber.Trim().ToUpperInvariant(),
             Latitude = latitude,
             Longitude = longitude,
-            Status = AmbulanceStatus.Available
+            Status = AmbulanceStatus.Available,
+            LastHeartbeatAt = DateTime.UtcNow
         });
     }
 
@@ -78,6 +79,7 @@ public sealed class Ambulance : Entity
 
         Latitude = latitude;
         Longitude = longitude;
+        LastHeartbeatAt = DateTime.UtcNow;
         MarkUpdated();
     }
 

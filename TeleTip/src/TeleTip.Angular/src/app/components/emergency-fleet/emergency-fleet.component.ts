@@ -9,37 +9,75 @@ import { EmergencyAmbulance, EmergencyService } from '../../services/emergency.s
 import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
+import { EmergencyIncident } from '../../services/emergency.service';
+import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-route-map.component';
 
 @Component({
   selector: 'app-emergency-fleet',
-  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent],
+  styles: [`
+    .fleet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .fleet-card { display: grid; gap: .55rem; align-content: start; border-radius: 12px; }
+    .fleet-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+    .fleet-badge { padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 700; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+    .fleet-card p { margin: 0; font-size: .9rem; color: var(--muted); }
+    .card-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .35rem; }
+  `],
   template: `
     <section>
-      <h2>Ambulans filosu</h2>
-      <p>Bu liste elle yenilenir ve yalnızca çevrimdışı olmayan araçları gösterir. Konum ve durum güncel olmayabilir.</p>
+      <h2><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Ambulans filosu</h2>
+      <p>Bu liste elle yenilenir ve yalnızca çevrimdışı olmayan araçları gösterir.</p>
+      <div class="toolbar">
+        <button type="button" [disabled]="loading || busy" (click)="load()">
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Filoyu yenile
+        </button>
+      </div>
       <app-search-box label="Filoda ara" [(query)]="query" [(page)]="searchPage" [paginate]="true"
         [count]="(items | search:query:['name', 'plateNumber']).length" />
-      <button type="button" [disabled]="loading || busy" (click)="load()">Filoyu yenile</button>
       @if (loading) { <p>Filo yükleniyor…</p> }
       @if (failed) { <p role="alert">Filo yüklenemedi; önceki bilgileri güncel varsaymayın.</p> }
       @if (!loading && !failed && items.length === 0) { <p>Çevrimiçi araç bulunamadı.</p> }
-      @for (item of (items | search:query:['name', 'plateNumber'] | paginate:searchPage); track item.id) {
-        <article class="card">
-          <strong>{{ item.name }} · {{ item.plateNumber }}</strong>
-          <p>Durum: {{ labels[item.status] ?? item.status }}</p>
-          <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.locationIsStale ? 'Konum eski' : 'Konum güncel olarak işaretli' }}</p>
-          <p>Son cihaz sinyali: {{ item.lastHeartbeatAt ? (item.lastHeartbeatAt | date:'dd.MM.yyyy HH:mm:ss') : 'Yok' }}</p>
-          <p>Yetenekler: {{ item.capabilities.join(', ') || 'Belirtilmemiş' }}</p>
-          <button type="button" [disabled]="busy" (click)="select(item)">Yönet</button>
-        </article>
+      <div class="fleet-grid">
+        @for (item of (items | search:query:['name', 'plateNumber'] | paginate:searchPage); track item.id) {
+          <article class="card fleet-card">
+            <div class="fleet-head">
+              <strong>{{ item.name }} · {{ item.plateNumber }}</strong>
+              <span class="fleet-badge">{{ labels[item.status] ?? item.status }}</span>
+            </div>
+            <p>Konum: {{ item.latitude }}, {{ item.longitude }} · {{ item.locationIsStale ? 'Konum eski' : 'Konum güncel' }}</p>
+            <p>Son sinyal: {{ item.lastHeartbeatAt ? (item.lastHeartbeatAt | date:'dd.MM.yyyy HH:mm:ss') : 'Yok' }}</p>
+            <p>Yetenekler: {{ item.capabilities.join(', ') || 'Belirtilmemiş' }}</p>
+            <div class="card-actions">
+              <button type="button" class="primary" [disabled]="busy" (click)="track(item)">
+                <i class="fa-solid fa-route" aria-hidden="true"></i> Takip et
+              </button>
+              <button type="button" [disabled]="busy" (click)="select(item)">
+                <i class="fa-solid fa-sliders" aria-hidden="true"></i> Yönet
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+
+      @if (trackedIncident; as inc) {
+        <section class="card" style="margin: 1rem 0;">
+          <div class="fleet-head">
+            <h3><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Seçili Araç Takibi: {{ trackedName }}</h3>
+            <button type="button" (click)="trackedIncident = null">Kapat</button>
+          </div>
+          <app-emergency-route-map [incident]="inc" />
+        </section>
       }
+
       <form class="form-card" #createForm="ngForm" (ngSubmit)="createForm.valid && create()">
         <h3>Araç kaydet</h3>
         <label>Araç adı<input name="name" [(ngModel)]="name" required></label>
         <label>Plaka<input name="plate" [(ngModel)]="plateNumber" required></label>
         <label>Enlem<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>
         <label>Boylam<input type="number" step="any" name="longitude" [(ngModel)]="longitude" min="-180" max="180" required></label>
-        <button type="submit" [disabled]="busy || createForm.invalid">Kaydet</button>
+        <button type="submit" class="primary" [disabled]="busy || createForm.invalid">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Kaydet
+        </button>
       </form>
       @if (selected; as item) {
         <section class="form-card">
@@ -47,17 +85,26 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
           <form #locationForm="ngForm" (ngSubmit)="locationForm.valid && updateLocation()">
             <label>Enlem<input type="number" step="any" name="lat" [(ngModel)]="selectedLatitude" min="-90" max="90" required></label>
             <label>Boylam<input type="number" step="any" name="lon" [(ngModel)]="selectedLongitude" min="-180" max="180" required></label>
-            <button type="submit" [disabled]="busy || locationForm.invalid">Konumu elle güncelle</button>
+            <button type="submit" class="primary" [disabled]="busy || locationForm.invalid">
+              <i class="fa-solid fa-location-dot" aria-hidden="true"></i> Konumu elle güncelle
+            </button>
           </form>
           <div class="toolbar">
-            <button type="button" [disabled]="busy" (click)="setStatus(0)">Müsait yap</button>
-            <button type="button" [disabled]="busy" (click)="setStatus(4)">Çevrimdışı yap</button>
+            <button type="button" class="primary" [disabled]="busy" (click)="track(item)">
+              <i class="fa-solid fa-route" aria-hidden="true"></i> Haritada takip et
+            </button>
+            <button type="button" [disabled]="busy" (click)="setStatus(0)">
+              <i class="fa-solid fa-check" aria-hidden="true"></i> Müsait yap
+            </button>
+            <button type="button" [disabled]="busy" (click)="setStatus(4)">
+              <i class="fa-solid fa-power-off" aria-hidden="true"></i> Çevrimdışı yap
+            </button>
           </div>
-          @if (auth.session()?.role === 'Doctor') {
+          @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
             <form (ngSubmit)="saveAvailability()">
               <label>Yetenekler (virgülle ayırın)<input name="capabilities" [(ngModel)]="capabilities"></label>
-              <label><input type="checkbox" name="available" [(ngModel)]="available"> Müsait</label>
-              <button type="submit" [disabled]="busy">Müsaitlik ve yetenekleri kaydet</button>
+              <label class="checkbox"><input type="checkbox" name="available" [(ngModel)]="available"> Müsait</label>
+              <button type="submit" class="primary" [disabled]="busy">Müsaitlik ve yetenekleri kaydet</button>
             </form>
           }
         </section>
@@ -66,7 +113,9 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         <h3>Çevrimdışı aracı müsait yap</h3>
         <p>Çevrimdışı araçlar listede görünmez; bilinen araç numarasını girin.</p>
         <label>Araç numarası<input name="offlineId" [(ngModel)]="offlineId"></label>
-        <button type="button" [disabled]="busy || !offlineId.trim()" (click)="enableOffline()">Müsait yap</button>
+        <button type="button" class="primary" [disabled]="busy || !offlineId.trim()" (click)="enableOffline()">
+          <i class="fa-solid fa-check" aria-hidden="true"></i> Müsait yap
+        </button>
       </section>
     </section>
   `
@@ -89,6 +138,8 @@ export class EmergencyFleetComponent implements OnInit {
   loading = false;
   failed = false;
   busy = false;
+  trackedIncident: EmergencyIncident | null = null;
+  trackedName = '';
 
   constructor(
     public readonly auth: AuthService,
@@ -97,6 +148,45 @@ export class EmergencyFleetComponent implements OnInit {
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
   ngOnInit(): void { this.load(); }
+  track(item: EmergencyAmbulance): void {
+    this.trackedName = `${item.name} (${item.plateNumber})`;
+    this.api.myIncidents().subscribe({
+      next: incidents => {
+        const assigned = incidents.find(inc => inc.ambulanceId === item.id && inc.status < 4)
+          ?? incidents.find(inc => inc.status < 4);
+        this.trackedIncident = assigned
+          ? { ...assigned, ambulanceId: item.id }
+          : {
+              id: 'fleet-preview-' + item.id,
+              patientId: '',
+              operatorId: null,
+              latitude: item.latitude,
+              longitude: item.longitude,
+              accuracyMeters: null,
+              addressHint: 'Araç güncel konumu',
+              status: 2,
+              ambulanceId: item.id,
+              createdAt: item.updatedAt
+            };
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.trackedIncident = {
+          id: 'fleet-preview-' + item.id,
+          patientId: '',
+          operatorId: null,
+          latitude: item.latitude,
+          longitude: item.longitude,
+          accuracyMeters: null,
+          addressHint: 'Araç güncel konumu',
+          status: 2,
+          ambulanceId: item.id,
+          createdAt: item.updatedAt
+        };
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
   load(): void {
     this.loading = true; this.failed = false; this.items = [];
     this.api.ambulances().subscribe({
