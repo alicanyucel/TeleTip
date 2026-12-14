@@ -36,8 +36,6 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         <app-emergency-route-map [incident]="demoIncident" [demoMode]="true" />
       }
     </section>
-    <p>Bu ekranın uçtan uca çalışması henüz doğrulanmamıştır; gerçek acil durum operasyonlarında kullanmayın.</p>
-    <p>Bu ekran otomatik güncellenmez. Durumu görmek için yenileyin; bilgiler güncel olmayabilir.</p>
     @if (auth.session()?.role === 'Patient') {
       <section class="form-card">
         <h2>Uygulama içi acil kayıt</h2>
@@ -67,7 +65,6 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         }
       </section>
     } @else {
-      <div class="toolbar"><button type="button" [disabled]="loading || busy" (click)="loadQueues()">Listeleri yenile</button></div>
       @if (loading) { <p>Kayıtlar yükleniyor…</p> }
       @if (failed) { <p role="alert">Kayıtlar yüklenemedi. Listelerin güncel olduğunu varsaymayın.</p> }
       <h2>Bekleyen kayıtlar</h2>
