@@ -20,7 +20,10 @@ export class LoginComponent implements OnDestroy {
   qrDataUrl = '';
   qrSessionId = '';
   qrSecret = '';
+  qrSecondsLeft = 120;
+  qrTotalSeconds = 120;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private countdownTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     public readonly auth: AuthService,
@@ -53,6 +56,9 @@ export class LoginComponent implements OnDestroy {
       next: async session => {
         this.qrSessionId = session.sessionId;
         this.qrSecret = session.secret;
+        const seconds = Math.max(10, Math.round((Date.parse(session.expiresAtUtc) - Date.now()) / 1000) || 120);
+        this.qrTotalSeconds = seconds;
+        this.qrSecondsLeft = seconds;
         const approveUrl = `${window.location.origin}/qr-approve?session=${encodeURIComponent(session.sessionId)}&secret=${encodeURIComponent(session.secret)}`;
         try {
           const QRCode = await import('qrcode');
@@ -63,6 +69,14 @@ export class LoginComponent implements OnDestroy {
         this.qrLoading = false;
         this.changeDetector.markForCheck();
         this.pollTimer = setInterval(() => this.pollQrStatus(), 2000);
+        this.countdownTimer = setInterval(() => {
+          if (this.qrSecondsLeft > 0) this.qrSecondsLeft--;
+          if (this.qrSecondsLeft <= 0) {
+            this.stopPolling();
+            this.qrExpired = true;
+          }
+          this.changeDetector.markForCheck();
+        }, 1000);
       },
       error: () => {
         this.qrLoading = false;
@@ -99,6 +113,16 @@ export class LoginComponent implements OnDestroy {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+    if (this.countdownTimer) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+    }
+  }
+
+  get qrTimeLabel(): string {
+    const m = Math.floor(this.qrSecondsLeft / 60);
+    const s = this.qrSecondsLeft % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
   }
 
   private navigateAfterLogin(): void {

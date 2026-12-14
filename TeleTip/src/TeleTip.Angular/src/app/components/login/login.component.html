@@ -19,16 +19,36 @@
   } @else {
     <div class="qr-box">
       @if (qrLoading) {
-        <p class="muted">QR kod hazırlanıyor…</p>
+        <div class="qr-loading">
+          <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>Güvenli QR oturumu oluşturuluyor…</span>
+        </div>
       } @else if (qrExpired) {
         <p role="alert">QR kodun süresi doldu veya oluşturulamadı. <button type="button" (click)="startQrSession()">Yenile</button></p>
       } @else if (qrDataUrl) {
-        <img [src]="qrDataUrl" alt="Teletıp QR giriş kodu" width="220" height="220" class="qr-image">
-        <p class="qr-hint">Oturumu açık olan cihazınızdan QR kodu okutun veya <a routerLink="/qr-approve" [queryParams]="{ session: qrSessionId, secret: qrSecret }">onay sayfasını</a> açın.</p>
-        <small class="muted">Oturum kodu: <code>{{ qrSessionId }}</code></small>
-        <button type="button" class="qr-refresh-btn" (click)="startQrSession()">
-          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Yeni QR oluştur
-        </button>
+        <div class="qr-status-row">
+          <span class="qr-live"><span class="qr-pulse"></span> Onay bekleniyor</span>
+          <span class="qr-timer"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ qrTimeLabel }}</span>
+        </div>
+        <div class="qr-frame">
+          <img [src]="qrDataUrl" alt="Teletıp QR giriş kodu" width="210" height="210" class="qr-image">
+        </div>
+        <div class="qr-progress" aria-hidden="true">
+          <div class="qr-progress-fill" [style.width.%]="(qrSecondsLeft / qrTotalSeconds) * 100"></div>
+        </div>
+        <ol class="qr-steps">
+          <li>Oturumu açık cihazınızla QR kodu okutun</li>
+          <li>Açılan ekranda <strong>Girişi Onayla</strong>’ya dokunun</li>
+          <li>Bu sayfa otomatik olarak hesabınıza geçer</li>
+        </ol>
+        <div class="qr-actions">
+          <a class="qr-link" routerLink="/qr-approve" [queryParams]="{ session: qrSessionId, secret: qrSecret }">
+            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Onay sayfasını aç
+          </a>
+          <button type="button" class="qr-refresh-btn" (click)="startQrSession()">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Yenile
+          </button>
+        </div>
       }
     </div>
   }

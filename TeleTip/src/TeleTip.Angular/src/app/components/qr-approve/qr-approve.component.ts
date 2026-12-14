@@ -7,17 +7,31 @@ import { AuthService } from '../../services/auth.service';
 @Component({
   selector: 'app-qr-approve',
   imports: [FormsModule, RouterLink],
+  styles: [`
+    .qr-approve-card { display: grid; gap: 1rem; }
+    .user-chip { display: flex; align-items: center; gap: .65rem; padding: .75rem .9rem; border-radius: 10px; background: var(--page-bg); border: 1px solid var(--border); }
+    .user-chip i { color: var(--accent); font-size: 1.2rem; }
+  `],
   template: `
-    <section class="auth-card">
+    <section class="auth-card qr-approve-card">
       <a routerLink="/dashboard">← Genel bakış</a>
-      <h1>QR Girişi Onayla</h1>
+      <h1><i class="fa-solid fa-qrcode" aria-hidden="true"></i> QR Girişi Onayla</h1>
       @if (!auth.session() || auth.isDemo()) {
         <p class="notice">QR girişini onaylamak için önce bu cihazda gerçek hesabınızla giriş yapmalısınız.</p>
-        <a class="action-link" [routerLink]="['/login']" [queryParams]="{ returnUrl: currentUrl }">Giriş sayfasına git</a>
+        <a class="primary" style="text-align:center;text-decoration:none" [routerLink]="['/login']" [queryParams]="{ returnUrl: currentUrl }">Giriş sayfasına git</a>
       } @else if (approved) {
-        <p class="notice"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Giriş onaylandı. Diğer cihazınızda oturum açıldı.</p>
+        <p class="notice"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Giriş onaylandı! Diğer cihazınızda oturum açıldı.</p>
+        <a class="action-link" routerLink="/dashboard">Genel bakışa dön</a>
       } @else {
-        <p>Oturumunuz: <strong>{{ auth.session()?.email }}</strong></p>
+        @if (auth.session(); as user) {
+          <div class="user-chip">
+            <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+            <div>
+              <strong>{{ user.firstName }} {{ user.lastName }}</strong>
+              <div class="muted">{{ user.email }} · {{ user.role }}</div>
+            </div>
+          </div>
+        }
         <form #form="ngForm" (ngSubmit)="form.valid && approve()">
           <label>QR Oturum Kodu
             <input name="sessionId" [(ngModel)]="sessionId" required autocomplete="off">
@@ -26,7 +40,7 @@ import { AuthService } from '../../services/auth.service';
             <input name="secret" [(ngModel)]="secret" required autocomplete="off">
           </label>
           <button type="submit" class="primary" [disabled]="form.invalid || busy">
-            {{ busy ? 'Onaylanıyor…' : 'Girişi Onayla' }}
+            <i class="fa-solid fa-check-double" aria-hidden="true"></i> {{ busy ? 'Onaylanıyor…' : 'Girişi Onayla' }}
           </button>
         </form>
       }
