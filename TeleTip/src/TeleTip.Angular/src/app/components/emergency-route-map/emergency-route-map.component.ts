@@ -70,6 +70,9 @@ interface SvgPoint { x: number; y: number; }
             <rect width="640" height="320" fill="#0f2533"/>
             <rect width="640" height="320" fill="url(#grid)"/>
 
+            @if (fullRoutePolyline) {
+              <polyline [attr.points]="fullRoutePolyline" fill="none" stroke="#64748b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.45"/>
+            }
             @if (routePolyline) {
               <polyline [attr.points]="routePolyline" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.35"/>
               <polyline [attr.points]="routePolyline" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round"/>
@@ -84,7 +87,7 @@ interface SvgPoint { x: number; y: number; }
             }
 
             @if (ambulancePoint; as amb) {
-              <g class="amb-marker" [attr.transform]="'translate(' + amb.x + ',' + amb.y + ')'">
+              <g class="amb-marker" [style.transform]="'translate(' + amb.x + 'px, ' + amb.y + 'px)'">
                 <circle cx="0" cy="0" r="22" fill="#ef4444" fill-opacity="0.2"/>
                 <rect x="-18" y="-12" width="36" height="22" rx="5" fill="#ffffff" stroke="#dc2626" stroke-width="2"/>
                 <rect x="6" y="-8" width="9" height="8" rx="1.5" fill="#38bdf8"/>
@@ -130,6 +133,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
   etaMinutes: number | null = null;
   distanceKm: number | null = null;
   lastUpdatedAt: Date | null = null;
+  fullRoutePolyline = '';
   routePolyline = '';
   patientPoint: SvgPoint | null = null;
   ambulancePoint: SvgPoint | null = null;
@@ -141,6 +145,7 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
   private demoTimer: ReturnType<typeof setInterval> | null = null;
   private demoCoords: number[][] = [];
   private demoIndex = 0;
+  private fixedBounds: { minLon: number; maxLon: number; minLat: number; maxLat: number } | null = null;
   private hub: HubConnection | null = null;
   private currentAmbLat: number | null = null;
   private currentAmbLon: number | null = null;
@@ -153,6 +158,8 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(): void {
     this.stopAll();
+    this.fixedBounds = null;
+    this.fullRoutePolyline = '';
     if (this.demoMode) {
       this.startDemoSimulation();
       return;
@@ -270,10 +277,18 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
 
     const allLons = coords.map(c => c[0]).concat(pLon, ...(aLon !== null ? [aLon] : []));
     const allLats = coords.map(c => c[1]).concat(pLat, ...(aLat !== null ? [aLat] : []));
-    const minLon = Math.min(...allLons);
-    const maxLon = Math.max(...allLons);
-    const minLat = Math.min(...allLats);
-    const maxLat = Math.max(...allLats);
+    const baseCoords = this.demoMode && this.demoCoords.length ? this.demoCoords : coords;
+    if (!this.fixedBounds) {
+      const bLons = baseCoords.map(c => c[0]).concat(pLon, ...(aLon !== null ? [aLon] : []));
+      const bLats = baseCoords.map(c => c[1]).concat(pLat, ...(aLat !== null ? [aLat] : []));
+      this.fixedBounds = {
+        minLon: Math.min(...bLons),
+        maxLon: Math.max(...bLons),
+        minLat: Math.min(...bLats),
+        maxLat: Math.max(...bLats)
+      };
+    }
+    const { minLon, maxLon, minLat, maxLat } = this.fixedBounds;
     const spanLon = Math.max(0.004, maxLon - minLon);
     const spanLat = Math.max(0.004, maxLat - minLat);
 
@@ -282,6 +297,10 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
       y: Number((272 - ((lat - minLat) / spanLat) * 224).toFixed(1))
     });
 
+    this.fullRoutePolyline = baseCoords.map(c => {
+      const p = project(c[0], c[1]);
+      return `${p.x},${p.y}`;
+    }).join(' ');
     this.routePolyline = coords.map(c => {
       const p = project(c[0], c[1]);
       return `${p.x},${p.y}`;

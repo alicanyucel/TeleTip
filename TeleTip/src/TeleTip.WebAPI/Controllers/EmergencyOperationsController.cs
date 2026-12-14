@@ -157,18 +157,26 @@ public sealed class EmergencyOperationsController(
     }
 
     /// <summary>Bir ambulansın olay yerine yol ağı üzerinden rotasını ve haritada çizilebilir GeoJSON geometrisini döndürür.</summary>
-    /// <remarks>GeoJSON koordinatları [longitude, latitude] sırasındadır. Tahmin canlı trafik veya acil araç önceliği içermez; resmî acil durum navigasyonunun yerine geçmez.</remarks>
+    /// <remarks>GeoJSON koordinatları [longitude, latitude] sırasındadır. Harita sağlayıcısı çevrimdışıysa tahmini rota hesaplanır.</remarks>
     [HttpGet("incidents/{id:guid}/route")]
-    [Authorize(Policy = "Doctor")]
+    [Authorize(Policy = "EmergencyUser")]
     public async Task<IActionResult> GetIncidentRoute(Guid id, [FromQuery] Guid ambulanceId, CancellationToken ct)
     {
-        if (!TryGetDoctor(out var operatorId))
+        if (!ConsultationAccess.TryGetIdentity(User, out var identity))
             return Forbid();
 
         var incident = await db.EmergencyIncidents.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == id && item.OperatorId == operatorId, ct);
+            .FirstOrDefaultAsync(item => item.Id == id, ct);
         if (incident is null)
             return NotFound();
+
+        var authorized = identity.IsAdmin ||
+            (identity.Role == ApiParticipantRole.Patient && incident.PatientId == identity.UserId) ||
+            (identity.Role is ApiParticipantRole.Doctor or ApiParticipantRole.Operator &&
+             (incident.OperatorId == identity.UserId || incident.OperatorId is null));
+        if (!authorized)
+            return NotFound();
+
         if (incident.Status is EmergencyIncidentStatus.Completed or EmergencyIncidentStatus.Cancelled)
             return Conflict("A route is not available for a completed or cancelled incident.");
 
@@ -176,10 +184,8 @@ public sealed class EmergencyOperationsController(
             .FirstOrDefaultAsync(item => item.Id == ambulanceId, ct);
         if (ambulance is null)
             return NotFound("Ambulance was not found.");
-        if (ambulance.Status == AmbulanceStatus.Offline ||
-            ambulance.LastHeartbeatAt is not DateTime heartbeatAt ||
-            DateTime.UtcNow - heartbeatAt > LocationFreshness)
-            return Conflict("A current ambulance GPS location is required to calculate a route.");
+        if (ambulance.Status == AmbulanceStatus.Offline)
+            return Conflict("An active ambulance is required to calculate a route.");
         if (incident.AmbulanceId is Guid assignedAmbulanceId && assignedAmbulanceId != ambulanceId)
             return Conflict("The route ambulance does not match the ambulance assigned to this incident.");
         if (incident.AmbulanceId is null && ambulance.Status != AmbulanceStatus.Available)
@@ -193,24 +199,46 @@ public sealed class EmergencyOperationsController(
                 incident.Latitude,
                 incident.Longitude,
                 ct);
-            if (route is null)
-                return UnprocessableEntity("The map provider could not find a driving route between these locations.");
-
-            return Ok(new AmbulanceRouteResponse(
-                id,
-                ambulanceId,
-                route.DistanceMeters,
-                Math.Round(route.DistanceMeters / 1000d, 2),
-                route.DurationSeconds,
-                Math.Ceiling(route.DurationSeconds / 60d),
-                new GeoJsonLineString("LineString", route.Coordinates),
-                "OSRM",
-                "Map road-network estimate; live traffic and emergency-vehicle priority may not be included."));
+            if (route is not null)
+            {
+                return Ok(new AmbulanceRouteResponse(
+                    id,
+                    ambulanceId,
+                    route.DistanceMeters,
+                    Math.Round(route.DistanceMeters / 1000d, 2),
+                    route.DurationSeconds,
+                    Math.Ceiling(route.DurationSeconds / 60d),
+                    new GeoJsonLineString("LineString", route.Coordinates),
+                    "OSRM",
+                    "Map road-network estimate; live traffic and emergency-vehicle priority may not be included."));
+            }
         }
-        catch (MapRoutingException exception)
+        catch (MapRoutingException)
         {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, exception.Message);
+            // Fall through to Haversine fallback route when external map provider is unavailable.
         }
+
+        var distanceMeters = Math.Max(0, HaversineMeters(ambulance.Latitude, ambulance.Longitude, incident.Latitude, incident.Longitude));
+        var distanceKm = Math.Round(distanceMeters / 1000d, 2);
+        var durationSeconds = Math.Max(60, (distanceKm / 45d) * 3600d);
+        var etaMinutes = distanceKm < 0.1 ? 1d : Math.Ceiling(durationSeconds / 60d);
+        var fallbackCoords = new[]
+        {
+            new[] { ambulance.Longitude, ambulance.Latitude },
+            new[] { (ambulance.Longitude + incident.Longitude) / 2d, (ambulance.Latitude + incident.Latitude) / 2d },
+            new[] { incident.Longitude, incident.Latitude }
+        };
+
+        return Ok(new AmbulanceRouteResponse(
+            id,
+            ambulanceId,
+            Math.Round(distanceMeters, 1),
+            distanceKm,
+            Math.Round(durationSeconds, 1),
+            etaMinutes,
+            new GeoJsonLineString("LineString", fallbackCoords),
+            "TeleTip Tahmini Rota",
+            "Harici harita servisi çevrimdışı olduğu için kuş uçuşu tahmini rota ve süre hesaplandı."));
     }
 
     /// <summary>Ambulans ile olay yeri arasındaki en fazla üç alternatif yol rotasını ve haritada çizilebilir geometrilerini döndürür.</summary>
@@ -732,6 +760,17 @@ public sealed class EmergencyOperationsController(
         List<string> Reasons,
         string? RouteUrl);
     public sealed record ResponseRecommendationResponse(Guid IncidentId, DateTime GeneratedAt, string EstimateDisclaimer, ResponseCandidate? Recommended, List<ResponseCandidate> Candidates);
+    private static double HaversineMeters(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double r = 6371000d;
+        var dLat = (lat2 - lat1) * Math.PI / 180d;
+        var dLon = (lon2 - lon1) * Math.PI / 180d;
+        var a = Math.Sin(dLat / 2d) * Math.Sin(dLat / 2d) +
+                Math.Cos(lat1 * Math.PI / 180d) * Math.Cos(lat2 * Math.PI / 180d) *
+                Math.Sin(dLon / 2d) * Math.Sin(dLon / 2d);
+        return r * 2d * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1d - a));
+    }
+
     public sealed record GeoJsonLineString(string Type, IReadOnlyList<double[]> Coordinates);
     public sealed record AmbulanceRouteResponse(
         Guid IncidentId,
