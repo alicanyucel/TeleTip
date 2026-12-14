@@ -219,7 +219,7 @@ public sealed class AuthController(
     private sealed record QrSessionEntry(string Secret, DateTime ExpiresAtUtc, AuthResponse? Auth);
     public sealed record QrSessionCreatedResponse(string SessionId, string Secret, DateTime ExpiresAtUtc);
     public sealed record QrSessionStatusResponse(string Status, DateTime? ExpiresAtUtc, AuthResponse? Auth);
-    public sealed record ApproveQrSessionRequest([property: Required] string Secret);
+    public sealed record ApproveQrSessionRequest([Required] string Secret);
 
     private AuthResponse CreateAuthResponse(UserAccount account, string tenantId)
     {

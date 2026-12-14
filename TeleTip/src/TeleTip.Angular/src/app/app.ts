@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, ComponentRef, ViewChild, ViewContainerRef } from '@angular/core';
 import Swal from 'sweetalert2';
 import { AuthService } from './services/auth.service';
 import { ThemeService } from './services/theme.service';
+import type { LiveSupportChatComponent } from './components/live-support-chat/live-support-chat.component';
 
 @Component({
   selector: 'app-root',
@@ -27,10 +28,26 @@ import { ThemeService } from './services/theme.service';
     '@if (!auth.session()) { <p class="theme-warning" role="status">Oturum açılmadı. Yetki gerektiren veriler ve işlemler için giriş yapmanız gerekir.</p> }' +
     '@if (theme.persistenceUnavailable()) { <p class="theme-warning" role="status">Tema tercihi bu tarayıcıda kaydedilemiyor; sayfa yenilenince sıfırlanabilir.</p> }' +
     '<main class="container"><router-outlet /></main>' +
-    '<app-footer />',
+    '<app-footer />' +
+    '<div [hidden]="!chatOpen"><ng-template #chatHost /></div>' +
+    '<button type="button" class="support-fab" (click)="toggleChat()" [attr.aria-expanded]="chatOpen" aria-label="Canlı Yardım">' +
+    '<i class="fa-solid" [class.fa-headset]="!chatOpen" [class.fa-xmark]="chatOpen" aria-hidden="true"></i> ' +
+    '<span>{{ chatOpen ? "Kapat" : "Canlı Yardım" }}</span></button>',
 })
 export class App {
+  @ViewChild('chatHost', { read: ViewContainerRef }) private chatHost?: ViewContainerRef;
+  private chatRef?: ComponentRef<LiveSupportChatComponent>;
+  chatOpen = false;
   constructor(public readonly auth: AuthService, public readonly theme: ThemeService) {}
+
+  async toggleChat(): Promise<void> {
+    this.chatOpen = !this.chatOpen;
+    if (this.chatOpen && !this.chatRef && this.chatHost) {
+      const { LiveSupportChatComponent } = await import('./components/live-support-chat/live-support-chat.component');
+      this.chatRef = this.chatHost.createComponent(LiveSupportChatComponent);
+      this.chatRef.instance.closed.subscribe(() => { this.chatOpen = false; });
+    }
+  }
 
   async logout(): Promise<void> {
     const result = await Swal.fire({

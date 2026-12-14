@@ -1,0 +1,339 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectorRef, Component, EventEmitter, Output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
+
+interface SupportLink {
+  label: string;
+  route: string;
+  icon: string;
+  category: string;
+  description: string;
+  keywords: string[];
+}
+
+interface ChatEntry {
+  id: number;
+  sender: 'bot' | 'user';
+  text: string;
+  time: Date;
+  links?: SupportLink[];
+  quickReplies?: string[];
+}
+
+@Component({
+  selector: 'app-live-support-chat',
+  imports: [DatePipe, FormsModule],
+  styles: [`
+    .chat-panel {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 5rem;
+      z-index: 1200;
+      width: min(440px, calc(100vw - 2rem));
+      height: min(640px, calc(100vh - 7rem));
+      display: grid;
+      grid-template-rows: auto auto 1fr auto auto;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 18px 48px #0004;
+      overflow: hidden;
+    }
+    .chat-panel.expanded {
+      width: min(760px, calc(100vw - 2rem));
+      height: min(82vh, calc(100vh - 6.5rem));
+    }
+    .chat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .75rem;
+      padding: .9rem 1.1rem;
+      background: var(--primary-bg);
+      color: var(--primary-text);
+    }
+    .chat-brand { display: flex; align-items: center; gap: .65rem; }
+    .chat-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: color-mix(in srgb, var(--primary-text) 18%, transparent);
+      font-size: 1.05rem;
+    }
+    .chat-title { display: grid; gap: .1rem; }
+    .chat-title strong { font-size: .98rem; }
+    .chat-status { display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; opacity: .92; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; }
+    .header-actions { display: flex; gap: .35rem; }
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: 8px; border: 0;
+      display: grid; place-items: center;
+      background: color-mix(in srgb, var(--primary-text) 16%, transparent);
+      color: var(--primary-text);
+    }
+    .category-bar {
+      display: flex; gap: .4rem; overflow-x: auto; padding: .6rem .85rem;
+      background: var(--page-bg); border-bottom: 1px solid var(--border);
+    }
+    .cat-btn {
+      white-space: nowrap; padding: .35rem .7rem; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--muted); font-size: .8rem; font-weight: 600;
+    }
+    .cat-btn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
+    .messages {
+      overflow-y: auto; padding: .95rem; display: grid; gap: .85rem; align-content: start;
+      background: var(--page-bg);
+    }
+    .msg { display: grid; gap: .4rem; max-width: 90%; }
+    .msg.user { justify-self: end; }
+    .msg.bot { justify-self: start; }
+    .bubble {
+      padding: .75rem .95rem; border-radius: 12px; font-size: .9rem; line-height: 1.45;
+      white-space: pre-line; border: 1px solid var(--border); background: var(--surface);
+    }
+    .msg.user .bubble { background: var(--primary-bg); color: var(--primary-text); border-color: var(--primary-bg); }
+    .msg-time { font-size: .72rem; color: var(--muted); }
+    .msg.user .msg-time { text-align: right; }
+    .link-grid { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .nav-chip {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .42rem .72rem; border-radius: 8px;
+      border: 1px solid var(--accent); background: var(--surface);
+      color: var(--accent); font-size: .82rem; font-weight: 700;
+    }
+    .nav-chip:hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+    .quick-row {
+      display: flex; flex-wrap: wrap; gap: .4rem; padding: .55rem .85rem;
+      border-top: 1px solid var(--border); background: var(--surface);
+    }
+    .quick-chip {
+      padding: .32rem .65rem; border-radius: 999px;
+      border: 1px solid var(--input-border); background: var(--page-bg);
+      color: var(--text); font-size: .78rem;
+    }
+    .chat-input {
+      display: grid; grid-template-columns: 1fr auto; gap: .5rem;
+      padding: .75rem .85rem; border-top: 1px solid var(--border); background: var(--surface);
+    }
+    .chat-input input { padding: .6rem .8rem; border-radius: 8px; }
+    .send-btn {
+      padding: .6rem 1rem; border: 0; border-radius: 8px;
+      background: var(--primary-bg); color: var(--primary-text); font-weight: 700;
+    }
+  `],
+  template: `
+    <section class="chat-panel" [class.expanded]="expanded" role="dialog" aria-label="Teletıp Canlı Yardım">
+      <header class="chat-header">
+        <div class="chat-brand">
+          <span class="chat-avatar"><i class="fa-solid fa-headset" aria-hidden="true"></i></span>
+          <div class="chat-title">
+            <strong>Teletıp Canlı Yardım</strong>
+            <span class="chat-status"><span class="dot"></span> Çevrimiçi · Akıllı Yönlendirme</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="icon-btn" (click)="expanded = !expanded" [attr.aria-label]="expanded ? 'Küçült' : 'Genişlet'" title="Genişlet / Küçült">
+            <i class="fa-solid" [class.fa-compress]="expanded" [class.fa-expand]="!expanded" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="icon-btn" (click)="resetChat()" aria-label="Sohbeti temizle" title="Sohbeti temizle">
+            <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="icon-btn" (click)="closed.emit()" aria-label="Kapat" title="Kapat">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="category-bar" role="tablist" aria-label="Yardım kategorileri">
+        @for (cat of categories; track cat) {
+          <button type="button" class="cat-btn" [class.active]="selectedCategory === cat" (click)="showCategory(cat)">{{ cat }}</button>
+        }
+      </div>
+
+      <div class="messages" aria-live="polite">
+        @for (entry of entries; track entry.id) {
+          <div class="msg" [class.user]="entry.sender === 'user'" [class.bot]="entry.sender === 'bot'">
+            <div class="bubble">{{ entry.text }}</div>
+            @if (entry.links?.length) {
+              <div class="link-grid">
+                @for (link of entry.links; track link.route) {
+                  <button type="button" class="nav-chip" (click)="go(link.route)">
+                    <i class="fa-solid" [class]="link.icon" aria-hidden="true"></i>
+                    {{ link.label }}
+                  </button>
+                }
+              </div>
+            }
+            <span class="msg-time">{{ entry.time | date:'HH:mm' }}</span>
+          </div>
+        }
+        @if (typing) {
+          <div class="msg bot"><div class="bubble">Canlı destek yanıtlıyor…</div></div>
+        }
+      </div>
+
+      <div class="quick-row">
+        @for (prompt of activeQuickReplies; track prompt) {
+          <button type="button" class="quick-chip" (click)="ask(prompt)">{{ prompt }}</button>
+        }
+      </div>
+
+      <form class="chat-input" (ngSubmit)="send()">
+        <input name="chatDraft" [(ngModel)]="draft" placeholder="Nereye gitmek veya ne yapmak istiyorsunuz?" autocomplete="off">
+        <button type="submit" class="send-btn" [disabled]="!draft.trim()">Gönder</button>
+      </form>
+    </section>
+  `
+})
+export class LiveSupportChatComponent {
+  @Output() closed = new EventEmitter<void>();
+
+  expanded = false;
+  typing = false;
+  draft = '';
+  selectedCategory = 'Tümü';
+  private nextId = 1;
+
+  readonly categories = ['Tümü', 'Görüşme', 'Sağlık & Ölçüm', 'Görüntüleme', 'Acil & Destek', 'Hesap & Plan'];
+
+  readonly allLinks: SupportLink[] = [
+    { label: 'Genel Bakış', route: '/dashboard', icon: 'fa-house', category: 'Tümü', description: 'Ana özet ekranı', keywords: ['ana sayfa', 'özet', 'dashboard', 'genel'] },
+    { label: 'Görüşmelerim', route: '/consultations', icon: 'fa-calendar', category: 'Görüşme', description: 'Planlı ve geçmiş görüntülü görüşmeler', keywords: ['görüşme', 'randevu', 'video', 'toplantı', 'canlı'] },
+    { label: 'Yeni Görüşme Planla', route: '/consultations/new', icon: 'fa-calendar-plus', category: 'Görüşme', description: 'Yeni doktor görüşmesi oluştur', keywords: ['yeni görüşme', 'randevu al', 'planla', 'oluştur'] },
+    { label: 'Bekleme Listesi', route: '/waitlist', icon: 'fa-clock', category: 'Görüşme', description: 'Uygun slotlar için bekleme listesi', keywords: ['bekleme', 'slot', 'sıra', 'waitlist'] },
+    { label: 'Doktorlar', route: '/doctors', icon: 'fa-user-doctor', category: 'Görüşme', description: 'Sistemdeki doktorları görüntüle', keywords: ['doktor', 'hekim', 'uzman'] },
+    { label: 'Hastalarım', route: '/patients', icon: 'fa-users', category: 'Görüşme', description: 'Hasta kayıtları listesi', keywords: ['hasta', 'hastalar'] },
+    { label: 'Bakım Toplantıları', route: '/care-conferences', icon: 'fa-people-group', category: 'Görüşme', description: 'Çoklu doktor bakım konferansları', keywords: ['konferans', 'bakım toplantısı', 'heyet'] },
+    { label: 'Takip Görevleri', route: '/care-tasks', icon: 'fa-list-check', category: 'Sağlık & Ölçüm', description: 'Toplantılardan doğan takip görevleri', keywords: ['görev', 'takip', 'aksiyon'] },
+    { label: 'Bakım Planları', route: '/care-plans', icon: 'fa-notes-medical', category: 'Sağlık & Ölçüm', description: 'Hedef ve bakım planı takibi', keywords: ['bakım planı', 'hedef', 'plan'] },
+    { label: 'Ölçümler', route: '/measurements', icon: 'fa-heart-pulse', category: 'Sağlık & Ölçüm', description: 'Nabız, tansiyon, şeker ölçümleri', keywords: ['ölçüm', 'nabız', 'tansiyon', 'şeker', 'ateş'] },
+    { label: 'Ölçüm Analizi', route: '/measurement-insights', icon: 'fa-chart-line', category: 'Sağlık & Ölçüm', description: 'Günlük/haftalık trend ve kapsam analizi', keywords: ['analiz', 'trend', 'grafik', 'istatistik', 'insight'] },
+    { label: 'Cihazlar', route: '/devices', icon: 'fa-stethoscope', category: 'Sağlık & Ölçüm', description: 'Kayıtlı sağlık cihazları', keywords: ['cihaz', 'alet', 'sensör'] },
+    { label: 'IoT Cihaz Yönetimi', route: '/iot-devices', icon: 'fa-microchip', category: 'Sağlık & Ölçüm', description: 'IoT cihaz kaydı ve canlı veri akışı', keywords: ['iot', 'akıllı cihaz', 'telemetri'] },
+    { label: 'Belirtilerim', route: '/symptoms', icon: 'fa-clipboard-list', category: 'Sağlık & Ölçüm', description: 'Günlük belirti ve şiddet kaydı', keywords: ['belirti', 'semptom', 'ağrı', 'şikayet'] },
+    { label: 'Reçeteler', route: '/prescriptions', icon: 'fa-prescription-bottle-medical', category: 'Görüntüleme', description: 'İlaç ve reçete kayıtları', keywords: ['reçete', 'ilaç', 'doz'] },
+    { label: 'Tıbbi Raporlar', route: '/reports', icon: 'fa-file-medical', category: 'Görüntüleme', description: 'Doktor raporları ve imzalar', keywords: ['rapor', 'epikriz', 'sonuç'] },
+    { label: 'Yapay Zekâ Analizleri', route: '/analyses', icon: 'fa-microscope', category: 'Görüntüleme', description: 'AI destekli özet ve risk analizleri', keywords: ['yapay zeka', 'ai', 'analiz', 'risk'] },
+    { label: 'DICOM Kayıtları', route: '/dicom', icon: 'fa-x-ray', category: 'Görüntüleme', description: 'MR, BT ve röntgen DICOM dosyaları', keywords: ['dicom', 'mr', 'tomografi', 'röntgen', 'görüntü'] },
+    { label: 'Radyoloji İş Akışı', route: '/radiology', icon: 'fa-laptop-medical', category: 'Görüntüleme', description: 'Radyoloji istemleri ve rapor onayı', keywords: ['radyoloji', 'tetkik', 'istek'] },
+    { label: 'Acil Durum & Ambulans', route: '/emergency', icon: 'fa-truck-medical', category: 'Acil & Destek', description: 'Acil çağrı, canlı konum ve filo takibi', keywords: ['acil', 'ambulans', '112', 'kaza', 'yardım'] },
+    { label: 'Bildirimler', route: '/notifications', icon: 'fa-bell', category: 'Acil & Destek', description: 'Okunmamış uyarılar ve tercihler', keywords: ['bildirim', 'uyarı', 'mesaj', 'tercih'] },
+    { label: 'Kişisel Veriler (KVKK)', route: '/privacy', icon: 'fa-shield-halved', category: 'Hesap & Plan', description: 'Veri dışa aktarma ve silme talepleri', keywords: ['gizlilik', 'kvkk', 'veri', 'silme', 'export'] },
+    { label: 'Abonelik & Planlar', route: '/subscriptions', icon: 'fa-credit-card', category: 'Hesap & Plan', description: 'Aylık/yıllık planlar ve Iyzico ödeme', keywords: ['abonelik', 'plan', 'ödeme', 'fiyat', 'iyzico', 'yıllık', 'aylık'] },
+    { label: 'Ürünler', route: '/products', icon: 'fa-box', category: 'Hesap & Plan', description: 'Sağlık ürünleri kataloğu', keywords: ['ürün', 'mağaza', 'paket'] },
+    { label: 'Profilim', route: '/profile', icon: 'fa-user', category: 'Hesap & Plan', description: 'Hesap ve profil ayarları', keywords: ['profil', 'hesap', 'bilgilerim'] },
+    { label: 'Giriş / QR ile Giriş', route: '/login', icon: 'fa-qrcode', category: 'Hesap & Plan', description: 'E-posta veya QR kod ile oturum açma', keywords: ['giriş', 'login', 'qr', 'oturum'] },
+    { label: 'QR Girişi Onayla', route: '/qr-approve', icon: 'fa-check-double', category: 'Hesap & Plan', description: 'Başka cihazdaki QR oturumunu onayla', keywords: ['qr onayla', 'onay', 'cihaz bağla'] }
+  ];
+
+  activeQuickReplies = [
+    'Yeni görüşme nasıl planlarım?',
+    'Abonelik fiyatları nedir?',
+    'Ölçüm ve cihazlarım nerede?',
+    'Acil durum bildirmek istiyorum',
+    'Tüm sayfaları göster'
+  ];
+
+  entries: ChatEntry[] = [];
+
+  constructor(
+    private readonly auth: AuthService,
+    private readonly router: Router,
+    private readonly changeDetector: ChangeDetectorRef
+  ) {
+    this.resetChat();
+  }
+
+  resetChat(): void {
+    const user = this.auth.session();
+    const greeting = user
+      ? `Merhaba ${user.firstName}! Teletıp Canlı Yardım'a hoş geldiniz (${user.role} oturumu). Gitmek istediğiniz sayfayı yazabilir veya aşağıdaki kategorilerden seçebilirsiniz.`
+      : `Merhaba! Teletıp Canlı Yardım'a hoş geldiniz. Size uygun sayfaya anında geçmek için sorunuzu yazın veya bir kategori seçin.`;
+    this.entries = [{
+      id: this.nextId++,
+      sender: 'bot',
+      text: greeting,
+      time: new Date(),
+      links: this.allLinks.slice(0, 6)
+    }];
+  }
+
+  showCategory(category: string): void {
+    this.selectedCategory = category;
+    const links = category === 'Tümü'
+      ? this.allLinks
+      : this.allLinks.filter(link => link.category === category);
+    this.entries.push({
+      id: this.nextId++,
+      sender: 'bot',
+      text: `${category} kategorisindeki sayfalar:`,
+      time: new Date(),
+      links
+    });
+  }
+
+  ask(prompt: string): void {
+    this.draft = prompt;
+    this.send();
+  }
+
+  send(): void {
+    const query = this.draft.trim();
+    if (!query) return;
+    this.draft = '';
+    this.entries.push({ id: this.nextId++, sender: 'user', text: query, time: new Date() });
+    this.typing = true;
+    this.changeDetector.markForCheck();
+
+    setTimeout(() => {
+      this.typing = false;
+      this.entries.push(this.buildReply(query));
+      this.changeDetector.markForCheck();
+    }, 180);
+  }
+
+  go(route: string): void {
+    void this.router.navigateByUrl(route);
+  }
+
+  private buildReply(query: string): ChatEntry {
+    const q = query.toLocaleLowerCase('tr-TR');
+    if (q.includes('tüm sayfa') || q.includes('hepsi') || q.includes('menü') || q.includes('liste')) {
+      return {
+        id: this.nextId++,
+        sender: 'bot',
+        text: 'Uygulamadaki tüm sayfalara aşağıdan tek tıkla gidebilirsiniz:',
+        time: new Date(),
+        links: this.allLinks
+      };
+    }
+
+    const matches = this.allLinks.filter(link =>
+      link.label.toLocaleLowerCase('tr-TR').includes(q) ||
+      link.description.toLocaleLowerCase('tr-TR').includes(q) ||
+      link.keywords.some(keyword => q.includes(keyword) || keyword.includes(q))
+    );
+
+    if (matches.length > 0) {
+      const summary = matches.slice(0, 4).map(item => `• ${item.label}: ${item.description}`).join('\n');
+      return {
+        id: this.nextId++,
+        sender: 'bot',
+        text: `İsteğinizle eşleşen bölümleri buldum:\n${summary}`,
+        time: new Date(),
+        links: matches.slice(0, 6)
+      };
+    }
+
+    return {
+      id: this.nextId++,
+      sender: 'bot',
+      text: 'Tam eşleşme bulamadım; ancak görüşme, abonelik, ölçüm, radyoloji, acil durum veya QR giriş gibi konularda size yardımcı olabilirim. İsterseniz aşağıdaki hızlı bağlantılardan devam edebilirsiniz:',
+      time: new Date(),
+      links: [this.allLinks[1], this.allLinks[9], this.allLinks[19], this.allLinks[22], this.allLinks[25]]
+    };
+  }
+}

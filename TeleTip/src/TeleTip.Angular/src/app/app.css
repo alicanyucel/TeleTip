@@ -1,0 +1,19 @@
+.support-fab {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 1201;
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem 1.15rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary-bg);
+  color: var(--primary-text);
+  font-weight: 700;
+  box-shadow: 0 10px 28px #0004;
+}
+.support-fab:hover {
+  filter: brightness(1.06);
+}
