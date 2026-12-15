@@ -1316,7 +1316,7 @@ Dashboard istemcileri rol ve hasta erişim kapsamına göre `GET /api/dashboard/
 Yerel API çalışırken Ollama'yı `http://localhost:11434` adresinde başlatın, ardından modeli indirin ve API'yi çalıştırın:
 
 ```powershell
-ollama pull qwen2.5:7b
+ollama pull qwen3:8b
 dotnet run --project .\src\TeleTip.WebAPI\TeleTip.WebAPI.csproj
 ```
 
@@ -1324,7 +1324,7 @@ Farklı bir model veya Ollama adresi için `Ollama__Model` ve `Ollama__BaseUrl` 
 
 ```powershell
 docker compose --profile ai up -d
-docker exec teletip-ollama ollama pull qwen2.5:7b
+docker exec teletip-ollama ollama pull qwen3:8b
 ```
 
 Compose yapılandırması API'yi `http://ollama:11434` adresine yönlendirir; model indirildikten sonra analiz endpoint'i kullanılabilir. Modelin indirilmesi ve çalıştırılması ciddi disk/RAM/CPU/GPU kaynağı gerektirebilir; servis varsayılan Compose profilinde kapalıdır.
