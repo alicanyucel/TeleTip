@@ -111,6 +111,8 @@ builder.Services.AddCors(options =>
     {
         allowedOrigins.Add("http://localhost:4200");
         allowedOrigins.Add("http://127.0.0.1:4200");
+        allowedOrigins.Add("http://localhost:4201");
+        allowedOrigins.Add("http://127.0.0.1:4201");
     }
     options.AddPolicy("ConsultationClient", policy =>
     {
