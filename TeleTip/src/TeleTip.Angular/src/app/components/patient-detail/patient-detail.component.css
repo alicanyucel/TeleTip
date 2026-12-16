@@ -22,6 +22,8 @@
 .patient-nav a { padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); text-decoration: none; }
 .patient-section { scroll-margin-top: 1rem; }
 .section-title { margin-bottom: .85rem; }
+.section-title-with-search { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem); align-items: start; gap: 1rem 2rem; padding-bottom: .85rem; border-bottom: 1px solid var(--border); }
+.section-search { display: block; min-width: 0; }
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
 .summary-card { display: grid; gap: .35rem; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--page-bg); }
 .summary-card > span, .summary-card small { color: var(--muted); }
@@ -46,6 +48,7 @@
   .profile-action { width: 100%; }
   .patient-nav { overflow-x: auto; flex-wrap: nowrap; padding-bottom: .35rem; }
   .patient-nav a { white-space: nowrap; }
+  .section-title-with-search { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   .pagination { justify-content: space-between; }
   .pagination span { order: -1; width: 100%; }
 }

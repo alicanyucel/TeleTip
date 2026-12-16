@@ -23,9 +23,9 @@ describe('PatientDetailComponent', () => {
       sourceLimitReached: false,
       events: Array.from({ length: 3 }, (_, index): PatientTimelineEvent => ({
         sourceId: `event-${page}-${index}`,
-        sourceType: 'PatientSymptom',
+        sourceType: index < 2 ? 'EmergencyIncident' : 'PatientSymptom',
         occurredAtUtc: '2030-01-10T10:00:00Z',
-        summary: `Belirti ${page}-${index}`,
+        summary: index === 0 ? 'Cancelled' : index === 1 ? 'OperatorAssigned' : 'Cancelled',
         relatedConsultationId: null
       })),
       disclaimer: 'Özet bilgidir.'
@@ -53,7 +53,13 @@ describe('PatientDetailComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Ada Yılmaz');
     expect(fixture.nativeElement.textContent).toContain('Sayfa 1 / 2');
+    for (const section of ['patient-symptoms', 'patient-measurements', 'patient-care-plans']) {
+      expect(fixture.nativeElement.querySelector(`#${section} .section-title-with-search app-search-box input`)).not.toBeNull();
+    }
     expect(fixture.nativeElement.querySelectorAll('#patient-timeline .timeline-item')).toHaveLength(3);
+    const summaries = Array.from(fixture.nativeElement.querySelectorAll('#patient-timeline .timeline-content p') as NodeListOf<HTMLParagraphElement>)
+      .map(item => item.textContent?.trim());
+    expect(summaries).toEqual(['İptal edildi', 'Operatör üstlendi', 'Cancelled']);
 
     const nextButton = fixture.nativeElement.querySelector('#patient-timeline .pagination button:last-child') as HTMLButtonElement;
     nextButton.click();
@@ -63,6 +69,43 @@ describe('PatientDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Sayfa 2 / 2');
     expect(fixture.nativeElement.querySelectorAll('#patient-timeline .timeline-item')).toHaveLength(3);
     expect(nextButton.disabled).toBe(true);
+    fixture.destroy();
+  });
+
+  it('keeps measurement pagination and search working in the section header', () => {
+    TestBed.configureTestingModule({
+      imports: [PatientDetailComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'patient' }) } } },
+        { provide: AuthService, useValue: { session: (): null => null } },
+        { provide: TelecareService, useValue: {} },
+        { provide: MeasurementInsightsService, useValue: {} },
+        { provide: CarePlanService, useValue: {} }
+      ]
+    });
+    const fixture = TestBed.createComponent(PatientDetailComponent);
+    const component = fixture.componentInstance;
+    component.patient = { id: 'patient', firstName: 'Ada', lastName: 'Yılmaz', dateOfBirth: '1990-01-01', phoneNumber: null };
+    component.measurementRows = Array.from({ length: 11 }, (_, index) => ({
+      type: 0, unit: `unit-${index}`, count: 1, average: 1, minimum: 1, maximum: 1,
+      firstAtUtc: '2030-01-01T00:00:00Z', lastAtUtc: '2030-01-01T00:00:00Z'
+    }));
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement.querySelector('#patient-measurements') as HTMLElement;
+    expect(section.querySelectorAll('.measurement-card')).toHaveLength(10);
+    (section.querySelector('.pagination button:last-child') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(section.querySelectorAll('.measurement-card')).toHaveLength(1);
+    expect(section.querySelector('.pagination')?.textContent).toContain('Sayfa 2 / 2');
+
+    const search = section.querySelector('.section-search input') as HTMLInputElement;
+    search.value = 'unit-1';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(section.querySelectorAll('.measurement-card')).toHaveLength(2);
+    expect(section.querySelector('.pagination')?.textContent).toContain('Sayfa 1 / 1');
     fixture.destroy();
   });
 

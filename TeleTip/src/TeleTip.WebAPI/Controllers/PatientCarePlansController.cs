@@ -285,8 +285,14 @@ public sealed class PatientCarePlansController(AppDbContext db) : ControllerBase
         if (historyOnly)
             query = query.Where(plan => plan.Status == PatientCarePlanStatus.Completed || plan.Status == PatientCarePlanStatus.Cancelled);
         var totalCount = await query.CountAsync(ct);
-        var plans = await query.OrderByDescending(plan => plan.StartsAtUtc).ThenBy(plan => plan.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var offset = (long)(page - 1) * pageSize;
+        var plans = new List<PatientCarePlan>();
+        if (offset < totalCount)
+        {
+            var fetched = await query.OrderByDescending(plan => plan.StartsAtUtc).ThenBy(plan => plan.Id)
+                .Take((int)Math.Min(offset + pageSize, totalCount)).ToListAsync(ct);
+            plans = fetched.Skip((int)offset).ToList();
+        }
         return Ok(new CarePlanPage(page, pageSize, totalCount, plans));
     }
 

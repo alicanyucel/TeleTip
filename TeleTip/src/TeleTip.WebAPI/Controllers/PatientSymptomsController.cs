@@ -29,11 +29,17 @@ public sealed class PatientSymptomsController(AppDbContext db) : ControllerBase
 
         var query = GetPatientQuery(patientId, fromUtc, toUtc);
         var totalCount = await query.CountAsync(ct);
-        var entries = await query.OrderByDescending(entry => entry.ReportedAtUtc).ThenByDescending(entry => entry.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(entry => new PatientSymptomResponse(entry.Id, entry.PatientId, entry.Symptom,
-                entry.Severity, entry.Notes, entry.ReportedAtUtc, entry.CreatedAt))
-            .ToListAsync(ct);
+        var offset = (long)(page - 1) * pageSize;
+        var entries = new List<PatientSymptomResponse>();
+        if (offset < totalCount)
+        {
+            var fetched = await query.OrderByDescending(entry => entry.ReportedAtUtc).ThenByDescending(entry => entry.Id)
+                .Take((int)Math.Min(offset + pageSize, totalCount))
+                .Select(entry => new PatientSymptomResponse(entry.Id, entry.PatientId, entry.Symptom,
+                    entry.Severity, entry.Notes, entry.ReportedAtUtc, entry.CreatedAt))
+                .ToListAsync(ct);
+            entries = fetched.Skip((int)offset).ToList();
+        }
         return Ok(new PatientSymptomsPage(patientId, fromUtc.UtcDateTime, toUtc.UtcDateTime,
             page, pageSize, totalCount, entries));
     }
@@ -71,9 +77,10 @@ public sealed class PatientSymptomsController(AppDbContext db) : ControllerBase
         var query = GetPatientQuery(patientId, fromUtc, toUtc);
         var count = await query.CountAsync(ct);
         var averageSeverity = count == 0 ? (double?)null : await query.AverageAsync(entry => (double)entry.Severity, ct);
-        var mostFrequent = await query.GroupBy(entry => entry.Symptom)
-            .Select(group => new PatientSymptomFrequency(group.Key, group.Count()))
+        var frequencies = await query.GroupBy(entry => entry.Symptom)
+            .Select(group => new { Symptom = group.Key, Count = group.Count() })
             .OrderByDescending(item => item.Count).ThenBy(item => item.Symptom).Take(10).ToListAsync(ct);
+        var mostFrequent = frequencies.Select(item => new PatientSymptomFrequency(item.Symptom, item.Count)).ToList();
         return Ok(new PatientSymptomSummary(patientId, fromUtc.UtcDateTime, toUtc.UtcDateTime,
             count, averageSeverity, mostFrequent,
             "Bu özet hastanın bildirdiği kayıtları gösterir; tanı veya klinik risk değerlendirmesi değildir."));

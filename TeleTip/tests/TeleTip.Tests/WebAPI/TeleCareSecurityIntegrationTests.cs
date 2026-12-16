@@ -70,6 +70,60 @@ public sealed class TeleCareSecurityIntegrationTests
     }
 
     [Fact]
+    public async Task PatientProfileSections_ReturnSummariesAndPagedRecords()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var patient = Patient.Create("Test", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var otherPatient = Patient.Create("Other", "Patient", new DateOnly(1990, 1, 1)).Value;
+        var now = DateTime.UtcNow;
+        var doctorId = Guid.NewGuid();
+        await application.SeedAsync(patient, otherPatient,
+            PatientSymptomEntry.Create(patient.Id, "Baş ağrısı", 4, null, now.AddHours(-1)).Value,
+            PatientSymptomEntry.Create(patient.Id, "Baş ağrısı", 6, null, now.AddHours(-2)).Value,
+            PatientSymptomEntry.Create(patient.Id, "Yorgunluk", 2, null, now.AddHours(-3)).Value,
+            HealthMeasurement.Create(patient.Id, MeasurementType.HeartRate, 70, "bpm", now.AddHours(-1)).Value,
+            HealthMeasurement.Create(patient.Id, MeasurementType.HeartRate, 90, "bpm", now.AddHours(-2)).Value,
+            PatientCarePlan.Create(patient.Id, doctorId, "Birinci plan", null, now.AddDays(-1), null).Value,
+            PatientCarePlan.Create(patient.Id, doctorId, "İkinci plan", null, now.AddDays(-2), null).Value);
+        application.AuthenticateAs("Patient", patient.Id);
+
+        var root = $"/api/telecare/patients/{patient.Id}";
+        var range = $"fromUtc={Uri.EscapeDataString(now.AddDays(-1).ToString("O"))}&toUtc={Uri.EscapeDataString(now.AddMinutes(1).ToString("O"))}";
+        var symptomResponse = await application.Client.GetAsync($"{root}/symptoms?{range}&page=2&pageSize=1");
+        symptomResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var symptomPage = JsonDocument.Parse(await symptomResponse.Content.ReadAsStringAsync());
+        symptomPage.RootElement.GetProperty("totalCount").GetInt32().Should().Be(3);
+        symptomPage.RootElement.GetProperty("items")[0].GetProperty("severity").GetInt32().Should().Be(6);
+        var emptySymptomsResponse = await application.Client.GetAsync($"{root}/symptoms?{range}&page=2147483647&pageSize=100");
+        emptySymptomsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var emptySymptoms = JsonDocument.Parse(await emptySymptomsResponse.Content.ReadAsStringAsync());
+        emptySymptoms.RootElement.GetProperty("items").GetArrayLength().Should().Be(0);
+
+        var symptomSummaryResponse = await application.Client.GetAsync($"{root}/symptoms/summary?{range}");
+        symptomSummaryResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var symptomSummary = JsonDocument.Parse(await symptomSummaryResponse.Content.ReadAsStringAsync());
+        symptomSummary.RootElement.GetProperty("mostFrequentSymptoms")[0].GetProperty("count").GetInt32().Should().Be(2);
+
+        var measurementResponse = await application.Client.GetAsync($"{root}/measurement-insights/summary?{range}");
+        measurementResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var measurements = JsonDocument.Parse(await measurementResponse.Content.ReadAsStringAsync());
+        measurements.RootElement.GetProperty("types")[0].GetProperty("average").GetDecimal().Should().Be(80);
+
+        var planResponse = await application.Client.GetAsync($"{root}/care-plans?page=2&pageSize=1");
+        planResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var plans = JsonDocument.Parse(await planResponse.Content.ReadAsStringAsync());
+        plans.RootElement.GetProperty("totalCount").GetInt32().Should().Be(2);
+        plans.RootElement.GetProperty("items")[0].GetProperty("title").GetString().Should().Be("İkinci plan");
+        var emptyPlansResponse = await application.Client.GetAsync($"{root}/care-plans?page=2147483647&pageSize=100");
+        emptyPlansResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var emptyPlans = JsonDocument.Parse(await emptyPlansResponse.Content.ReadAsStringAsync());
+        emptyPlans.RootElement.GetProperty("items").GetArrayLength().Should().Be(0);
+
+        var deniedResponse = await application.Client.GetAsync($"/api/telecare/patients/{otherPatient.Id}/symptoms/summary?{range}");
+        deniedResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Patient_CanRegisterIoTDeviceForSelf()
     {
         await using var application = await SecurityTestApplication.StartAsync();

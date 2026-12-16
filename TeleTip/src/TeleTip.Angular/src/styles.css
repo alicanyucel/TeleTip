@@ -96,6 +96,9 @@ small, .muted { color: var(--muted); font-weight: 400; }
 .preferences { margin-top: 2rem; }
 .search-box { max-width: 32rem; margin: 1rem 0; }
 .search-box small { display: block; margin-top: .35rem; }
+.patient-detail .section-search .search-box { max-width: none; margin: 0; }
+.patient-detail .section-search label { color: var(--muted); font-size: .85rem; }
+.patient-detail .section-search input { border-radius: 9px; background: var(--page-bg); }
 .checkbox { display: flex; align-items: center; margin: .75rem 0; font-weight: 400; }
 .checkbox input { width: auto; }
 @media (max-width: 600px) { .topbar { align-items: flex-start; flex-direction: column; } .auth-card { margin: 0; padding: 1.25rem; } }

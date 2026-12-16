@@ -75,12 +75,17 @@ public sealed class PatientMeasurementInsightsController(AppDbContext db) : Cont
             return BadRequest(error);
         if (!await CanAccessPatient(patientId, ct))
             return NotFound();
-        var rows = await Query(patientId).Where(item => item.MeasuredAt >= fromUtc.UtcDateTime && item.MeasuredAt <= toUtc.UtcDateTime)
+        var aggregates = await Query(patientId).Where(item => item.MeasuredAt >= fromUtc.UtcDateTime && item.MeasuredAt <= toUtc.UtcDateTime)
             .GroupBy(item => new { item.Type, item.Unit })
-            .Select(group => new MeasurementTypeSummary(group.Key.Type, group.Key.Unit, group.Count(),
-                group.Average(item => item.Value), group.Min(item => item.Value), group.Max(item => item.Value),
-                group.Min(item => item.MeasuredAt), group.Max(item => item.MeasuredAt)))
+            .Select(group => new {
+                group.Key.Type, group.Key.Unit, Count = group.Count(),
+                Average = group.Average(item => item.Value), Minimum = group.Min(item => item.Value),
+                Maximum = group.Max(item => item.Value), FirstAtUtc = group.Min(item => item.MeasuredAt),
+                LastAtUtc = group.Max(item => item.MeasuredAt)
+            })
             .OrderBy(item => item.Type).ThenBy(item => item.Unit).ToListAsync(ct);
+        var rows = aggregates.Select(item => new MeasurementTypeSummary(item.Type, item.Unit, item.Count,
+            item.Average, item.Minimum, item.Maximum, item.FirstAtUtc, item.LastAtUtc)).ToList();
         return Ok(new MeasurementSummaryResponse(patientId, fromUtc.UtcDateTime, toUtc.UtcDateTime, rows,
             "İstatistikler kaydedilen ölçümlerin betimleyici özetidir; tıbbi yorum veya tanı değildir."));
     }

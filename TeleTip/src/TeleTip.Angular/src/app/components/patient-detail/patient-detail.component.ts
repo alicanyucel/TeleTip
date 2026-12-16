@@ -127,11 +127,13 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         </section>
 
         <section id="patient-symptoms" class="patient-section">
-          <div class="section-title"><div><p class="eyebrow">BELİRTİ GÜNLÜĞÜ</p><h2>Belirti kayıtları</h2></div></div>
+          <div class="section-title section-title-with-search">
+            <div><p class="eyebrow">BELİRTİ GÜNLÜĞÜ</p><h2>Belirti kayıtları</h2></div>
+            <app-search-box class="section-search" label="Belirtilerde ara" [(query)]="symptomQuery" [pageOnly]="true"
+              [count]="(symptoms | search:symptomQuery:['symptom', 'notes']).length" />
+          </div>
           @if (symptomsFailed) { <p role="alert">{{ symptomsError }} <button type="button" (click)="loadSymptoms()">Tekrar dene</button></p> }
           @if (symptomSummary?.disclaimer) { <p class="clinical-disclaimer">{{ symptomSummary?.disclaimer }}</p> }
-          <app-search-box label="Belirtilerde ara" [(query)]="symptomQuery" [pageOnly]="true"
-            [count]="(symptoms | search:symptomQuery:['symptom', 'notes']).length" />
           @if (symptomsLoading) { <p class="loading-state" role="status">Belirti kayıtları yükleniyor…</p> }
           @if (!symptomsLoading && !symptomsFailed && symptoms.length === 0) { <p class="empty-state">Bu tarih aralığında belirti kaydı yok.</p> }
           @for (item of (symptoms | search:symptomQuery:['symptom', 'notes']); track item.id) {
@@ -151,12 +153,15 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         </section>
 
         <section id="patient-measurements" class="patient-section">
-          <div class="section-title"><div><p class="eyebrow">SAĞLIK ÖLÇÜMLERİ</p><h2>Ölçüm özeti</h2><p class="muted">Gösterilen değerler kayıtların betimleyici özetidir.</p></div></div>
+          @let filteredMeasurements = (measurementRows | search:measurementQuery:['type', 'unit']);
+          <div class="section-title section-title-with-search">
+            <div><p class="eyebrow">SAĞLIK ÖLÇÜMLERİ</p><h2>Ölçüm özeti</h2><p class="muted">Gösterilen değerler kayıtların betimleyici özetidir.</p></div>
+            <app-search-box class="section-search" label="Ölçüm türlerinde ara" [(query)]="measurementQuery" [(page)]="measurementPage"
+              [count]="filteredMeasurements.length" />
+          </div>
           @if (measurementError) { <p role="alert">{{ measurementError }} <button type="button" (click)="loadMeasurements()">Tekrar dene</button></p> }
           @if (measurementsLoading) { <p class="loading-state" role="status">Ölçüm özeti yükleniyor…</p> }
-          <app-search-box label="Ölçüm türlerinde ara" [(query)]="measurementQuery" [(page)]="measurementPage"
-            [paginate]="true" [count]="(measurementRows | search:measurementQuery:['type', 'unit']).length" />
-          @for (row of (measurementRows | search:measurementQuery:['type', 'unit'] | paginate:measurementPage); track row.type + row.unit) {
+          @for (row of (filteredMeasurements | paginate:measurementPage); track row.type + row.unit) {
             <article class="record-card measurement-card">
               <div class="record-heading"><strong>{{ measurementLabel(row.type) }}</strong><span>{{ row.count }} ölçüm</span></div>
               <p>Ortalama {{ row.average | number:'1.0-2' }} {{ row.unit }} · Aralık {{ row.minimum }}–{{ row.maximum }} {{ row.unit }}</p>
@@ -164,14 +169,23 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             </article>
           }
           @if (!measurementsLoading && !measurementError && measurementRows.length === 0) { <p class="empty-state">Bu tarih aralığında ölçüm özeti yok.</p> }
+          @if (filteredMeasurements.length > 0) {
+            <nav class="pagination" aria-label="Ölçüm özeti sayfaları">
+              <button type="button" (click)="measurementPage = measurementCurrentPage(filteredMeasurements.length) - 1" [disabled]="measurementCurrentPage(filteredMeasurements.length) <= 1">Önceki</button>
+              <span>Sayfa {{ measurementCurrentPage(filteredMeasurements.length) }} / {{ measurementPageCount(filteredMeasurements.length) }} · {{ filteredMeasurements.length }} kayıt</span>
+              <button type="button" (click)="measurementPage = measurementCurrentPage(filteredMeasurements.length) + 1" [disabled]="measurementCurrentPage(filteredMeasurements.length) >= measurementPageCount(filteredMeasurements.length)">Sonraki</button>
+            </nav>
+          }
         </section>
 
         <section id="patient-care-plans" class="patient-section">
-          <div class="section-title"><div><p class="eyebrow">BAKIM VE TAKİP</p><h2>Bakım planları</h2></div></div>
+          <div class="section-title section-title-with-search">
+            <div><p class="eyebrow">BAKIM VE TAKİP</p><h2>Bakım planları</h2></div>
+            <app-search-box class="section-search" label="Planlarda ara" [(query)]="planQuery" [pageOnly]="true"
+              [count]="(plans | search:planQuery:['title', 'summary']).length" />
+          </div>
           @if (plansFailed) { <p role="alert">{{ plansError }} <button type="button" (click)="loadPlans()">Tekrar dene</button></p> }
           @if (plansLoading) { <p class="loading-state" role="status">Bakım planları yükleniyor…</p> }
-          <app-search-box label="Planlarda ara" [(query)]="planQuery" [pageOnly]="true"
-            [count]="(plans | search:planQuery:['title', 'summary']).length" />
           @for (plan of (plans | search:planQuery:['title', 'summary']); track plan.id) {
             <article class="record-card">
               <div class="record-heading"><strong>{{ plan.title }}</strong><span class="plan-status">{{ planStatus(plan.status) }}</span></div>
@@ -260,6 +274,8 @@ export class PatientDetailComponent implements OnInit {
   get symptomPageCount(): number { return Math.max(1, Math.ceil(this.symptomTotal / this.symptomPageSize)); }
   get timelinePageCount(): number { return Math.max(1, Math.ceil((this.timeline?.totalCount ?? 0) / this.timelinePageSize)); }
   get planPageCount(): number { return Math.max(1, Math.ceil(this.planTotal / this.planPageSize)); }
+  measurementPageCount(count: number): number { return Math.max(1, Math.ceil(count / 10)); }
+  measurementCurrentPage(count: number): number { return Math.max(1, Math.min(this.measurementPage, this.measurementPageCount(count))); }
 
   ngOnInit(): void { this.loadPatient(); }
 
@@ -380,7 +396,10 @@ export class PatientDetailComponent implements OnInit {
     this.api.patientHealthTimeline(this.patientId, this.range.fromUtc, this.range.toUtc, this.timelinePage, this.timelinePageSize).subscribe({
       next: result => {
         this.timeline = result;
-        this.timelineItems = result.events;
+        this.timelineItems = result.events.map(event => ({
+          ...event,
+          summary: this.timelineSummary(event)
+        }));
         this.timelinePage = result.page;
         this.timelinePageSize = result.pageSize;
         this.timelineLoading = false;
@@ -461,6 +480,14 @@ export class PatientDetailComponent implements OnInit {
       PatientSymptom: 'Belirti', CarePlan: 'Bakım planı', MedicationDose: 'İlaç takibi'
     };
     return labels[type] ?? 'Sağlık kaydı';
+  }
+  private timelineSummary(event: PatientTimelineEvent): string {
+    if (event.sourceType !== 'EmergencyIncident') return event.summary;
+    const statuses: Record<string, string> = {
+      Requested: 'Bekliyor', OperatorAssigned: 'Operatör üstlendi', Dispatched: 'Ambulans atandı',
+      Arrived: 'Varış kaydedildi', Completed: 'Tamamlandı', Cancelled: 'İptal edildi'
+    };
+    return Object.prototype.hasOwnProperty.call(statuses, event.summary) ? statuses[event.summary] : event.summary;
   }
   measurementLabel(type: number): string {
     return ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'][type] ?? `Ölçüm türü ${type}`;
