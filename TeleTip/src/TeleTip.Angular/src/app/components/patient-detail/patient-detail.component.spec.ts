@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { PatientTimelineEvent } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { CarePlanService } from '../../services/care-plan.service';
 import { MeasurementInsightsService } from '../../services/measurement-insights.service';
@@ -20,7 +21,7 @@ describe('PatientDetailComponent', () => {
       totalCount: 6,
       totalCountIsComplete: true,
       sourceLimitReached: false,
-      events: Array.from({ length: 3 }, (_, index) => ({
+      events: Array.from({ length: 3 }, (_, index): PatientTimelineEvent => ({
         sourceId: `event-${page}-${index}`,
         sourceType: 'PatientSymptom',
         occurredAtUtc: '2030-01-10T10:00:00Z',
