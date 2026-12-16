@@ -21,14 +21,29 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
   imports: [DatePipe, FormsModule, RouterLink, ConsultationReadinessComponent, ConsultationVideoComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
   providers: [ConsultationRealtimeService],
   template: `
-    <a routerLink="/consultations">← Görüşmeler</a>
-    <h1>Görüşme ayrıntıları</h1>
-    @if (failed) { <p role="alert">Görüşme yüklenemedi. <button type="button" (click)="loadConsultation()">Tekrar dene</button></p> }
+    <main class="consultation-page">
+      <header class="page-header">
+        <a class="back-link" routerLink="/consultations">← Görüşmelere dön</a>
+        <p class="eyebrow">TELESAĞLIK</p>
+        <h1>Görüşme ayrıntıları</h1>
+        <p class="muted">Görüşme bilgilerinizi, gündeminizi ve mesajlarınızı buradan yönetin.</p>
+      </header>
+      @if (consultationLoading) { <p class="loading-state" role="status">Görüşme bilgileri yükleniyor…</p> }
+      @if (failed) { <p role="alert">Görüşme yüklenemedi. <button type="button" (click)="loadConsultation()">Tekrar dene</button></p> }
     @if (consultation; as c) {
-      <section class="card">
-        <p><strong>Tarih:</strong> {{ c.scheduledAt | date:'dd.MM.yyyy HH:mm' }}</p>
-        <p><strong>Durum:</strong> {{ statusLabels[c.status] ?? c.status }}</p>
-        <div class="toolbar">
+      <section class="overview-card" aria-labelledby="consultation-overview-title">
+        <div class="overview-heading">
+          <div>
+            <p class="eyebrow">PLANLANAN GÖRÜŞME</p>
+            <h2 id="consultation-overview-title">{{ c.scheduledAt | date:'EEEE, d MMMM y' }}</h2>
+            <p class="appointment-time">{{ c.scheduledAt | date:'HH:mm' }}</p>
+          </div>
+          <span class="status-badge" [class.status-planned]="c.status === 0" [class.status-active]="c.status === 1"
+            [class.status-complete]="c.status === 2" [class.status-cancelled]="c.status === 3">
+            {{ statusLabels[c.status] ?? c.status }}
+          </span>
+        </div>
+        <div class="action-toolbar" aria-label="Görüşme işlemleri">
           @if (c.status === 0) {
             <button type="button" [disabled]="busy" (click)="confirmAttendance()">Katılımı onayla</button>
             @if (auth.session()?.role === 'Doctor') { <button type="button" [disabled]="busy" (click)="start()">Görüşmeyi başlat</button> }
@@ -46,14 +61,24 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             <button type="button" [disabled]="busy" (click)="deleteConsultation()">Kaydı sil</button>
           }
         </div>
-        <button type="button" [disabled]="workflowLoading || busy" (click)="loadWorkflowStatus()">Katılım ve durum bilgilerini getir</button>
+        <div class="workflow-heading">
+          <div>
+            <h3>Katılım ve görüşme durumu</h3>
+            <p class="muted">Katılımcı onaylarını ve görüşme zamanlarını görüntüleyin.</p>
+          </div>
+          <button type="button" [disabled]="workflowLoading || busy" (click)="loadWorkflowStatus()">
+            {{ workflowLoading ? 'Yükleniyor…' : workflowStatus ? 'Bilgileri yenile' : 'Bilgileri getir' }}
+          </button>
+        </div>
         @if (workflowFailed) { <p role="alert">Görüşme durum bilgileri yüklenemedi.</p> }
         @if (workflowStatus; as state) {
-          <p>Hasta katılım onayı: {{ state.patientConfirmedAtUtc ? (state.patientConfirmedAtUtc | date:'dd.MM.yyyy HH:mm') : 'Henüz kaydedilmemiş' }}</p>
-          <p>Doktor katılım onayı: {{ state.doctorConfirmedAtUtc ? (state.doctorConfirmedAtUtc | date:'dd.MM.yyyy HH:mm') : 'Henüz kaydedilmemiş' }}</p>
-          @if (state.startedAtUtc) { <p>Başlangıç: {{ state.startedAtUtc | date:'dd.MM.yyyy HH:mm' }}</p> }
-          @if (state.endedAtUtc) { <p>Bitiş: {{ state.endedAtUtc | date:'dd.MM.yyyy HH:mm' }}</p> }
-          @if (state.cancellationReason) { <p>İptal nedeni: {{ state.cancellationReason }}</p> }
+          <div class="workflow-grid">
+            <p><strong>Hasta onayı</strong><span>{{ state.patientConfirmedAtUtc ? (state.patientConfirmedAtUtc | date:'dd.MM.yyyy HH:mm') : 'Henüz verilmedi' }}</span></p>
+            <p><strong>Doktor onayı</strong><span>{{ state.doctorConfirmedAtUtc ? (state.doctorConfirmedAtUtc | date:'dd.MM.yyyy HH:mm') : 'Henüz verilmedi' }}</span></p>
+            @if (state.startedAtUtc) { <p><strong>Başlangıç</strong><span>{{ state.startedAtUtc | date:'dd.MM.yyyy HH:mm' }}</span></p> }
+            @if (state.endedAtUtc) { <p><strong>Bitiş</strong><span>{{ state.endedAtUtc | date:'dd.MM.yyyy HH:mm' }}</span></p> }
+            @if (state.cancellationReason) { <p class="cancellation-reason"><strong>İptal nedeni</strong><span>{{ state.cancellationReason }}</span></p> }
+          </div>
         }
       </section>
       @if (auth.session()?.role === 'Doctor' && c.doctorId === auth.session()?.userId) {
@@ -62,8 +87,14 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
       @if (c.status === 1) {
         <app-consultation-video [consultationId]="c.id" />
       }
-      <section>
-        <h2>Hasta gündemi</h2>
+      <section class="content-card" aria-labelledby="agenda-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">GÖRÜŞMEYE HAZIRLIK</p>
+            <h2 id="agenda-title">Hasta gündemi</h2>
+            <p class="muted">Görüşmede ele almak istediğiniz soru, belirti ve hedefleri takip edin.</p>
+          </div>
+        </div>
         <app-search-box label="Gündemde ara" [(query)]="agendaQuery" [(page)]="agendaPage" [paginate]="true"
           [count]="(agenda | search:agendaQuery:['text', 'clinicianNote']).length" />
         @if (agendaFailed) { <p role="alert">Gündem yüklenemedi. <button type="button" (click)="loadAgenda()">Tekrar dene</button></p> }
@@ -82,12 +113,17 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             </div>
           </form>
         }
-        @if (!agendaFailed && agenda.length === 0) { <p>Henüz gündem maddesi yok.</p> }
+        @if (agendaLoading) { <p class="loading-state" role="status">Gündem maddeleri yükleniyor…</p> }
+        @if (!agendaLoading && !agendaFailed && agenda.length === 0) { <p>Henüz gündem maddesi yok.</p> }
         @for (item of (agenda | search:agendaQuery:['text', 'clinicianNote'] | paginate:agendaPage); track item.id) {
-          <article class="card list-item">
+          <article class="agenda-item">
             <strong>{{ item.text }}</strong>
-            <span>{{ categoryLabels[item.category] }} · {{ item.priority === 'Important' ? 'Önemli' : 'Normal' }} · {{ agendaStatusLabels[item.status] }}</span>
-            @if (item.clinicianNote) { <span>Doktor notu: {{ item.clinicianNote }}</span> }
+            <div class="item-metadata">
+              <span class="metadata-chip">{{ categoryLabels[item.category] }}</span>
+              <span class="metadata-chip" [class.important-chip]="item.priority === 'Important'">{{ item.priority === 'Important' ? 'Önemli' : 'Normal öncelik' }}</span>
+              <span class="metadata-chip">{{ agendaStatusLabels[item.status] }}</span>
+            </div>
+            @if (item.clinicianNote) { <p class="clinician-note"><strong>Doktor notu:</strong> {{ item.clinicianNote }}</p> }
             @if (item.status === 'Open') {
               <div class="toolbar">
                 @if (auth.session()?.role === 'Patient' && (c.status === 0 || c.status === 1)) {
@@ -103,22 +139,34 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
           </article>
         }
       </section>
-      <section>
-        <h2>Mesajlar</h2>
+      <section class="content-card" aria-labelledby="messages-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">GÜVENLİ İLETİŞİM</p>
+            <h2 id="messages-title">Mesajlar</h2>
+            <p class="muted">Görüşmenin diğer katılımcısıyla mesajlaşın.</p>
+          </div>
+          <button type="button" [disabled]="messagesLoading" (click)="loadMessages()">
+            {{ messagesLoading ? 'Yenileniyor…' : 'Mesajları yenile' }}
+          </button>
+        </div>
         <app-search-box label="Mesajlarda ara" [(query)]="messageQuery" [pageOnly]="true"
           [count]="(messages | search:messageQuery:['message']).length" />
-        @if (connectionState === 'connecting') { <p>Canlı bağlantı kuruluyor…</p> }
-        @if (connectionState === 'connected') { <p>Canlı mesajlaşma bağlı.</p> }
+        @if (connectionState === 'connecting') { <p class="connection-state" role="status">Canlı bağlantı kuruluyor…</p> }
+        @if (connectionState === 'connected') { <p class="connection-state connected" role="status">Canlı mesajlaşma bağlı.</p> }
         @if (connectionState === 'disconnected') {
-          <p role="status">Canlı bağlantı yok. Mesajları görmek için yenileyin; gönderilen mesajlar canlı iletilmez.</p>
+          <p class="connection-state" role="status">Canlı bağlantı yok. Mesajları yenileyerek yeni iletileri görebilirsiniz.</p>
           <button type="button" (click)="connectRealtime()">Canlı bağlantıyı tekrar dene</button>
         }
-        <button type="button" (click)="loadMessages()">Mesajları yenile</button>
         @if (messagesFailed) { <p role="alert">Mesajlar yüklenemedi.</p> }
+        @if (messagesLoading) { <p class="loading-state" role="status">Mesajlar yükleniyor…</p> }
         @for (item of (messages | search:messageQuery:['message']); track item.id) {
-          <article class="card list-item">
-            <strong>{{ item.senderId === auth.session()?.userId ? 'Siz' : 'Diğer katılımcı' }}</strong>
-            <span>{{ item.message }}</span><time>{{ item.sentAt | date:'dd.MM.yyyy HH:mm' }}</time>
+          <article class="message-item" [class.own-message]="item.senderId === auth.session()?.userId">
+            <div class="message-heading">
+              <strong>{{ item.senderId === auth.session()?.userId ? 'Siz' : 'Diğer katılımcı' }}</strong>
+              <time>{{ item.sentAt | date:'dd.MM.yyyy HH:mm' }}</time>
+            </div>
+            <p>{{ item.message }}</p>
             @if (item.senderId === auth.session()?.userId) {
               <div class="toolbar">
                 <button type="button" [disabled]="busy" (click)="editMessage(item)">Düzenle</button>
@@ -127,17 +175,26 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             }
           </article>
         }
-        <div class="toolbar">
-          <button type="button" (click)="messagePage = messagePage - 1; loadMessages()" [disabled]="messagePage <= 1">Önceki</button>
-          <span>Sayfa {{ messagePage }} · {{ messageTotal }} mesaj</span>
-          <button type="button" (click)="messagePage = messagePage + 1; loadMessages()" [disabled]="messagePage * messagePageSize >= messageTotal">Sonraki</button>
-        </div>
+        @if (!messagesLoading && messages.length === 0 && !messagesFailed) { <p class="empty-state">Henüz mesaj yok. İlk mesajı siz gönderebilirsiniz.</p> }
+        @if (messageTotal > 0) {
+          <nav class="pagination" aria-label="Mesaj sayfaları">
+            <button type="button" (click)="changeMessagePage(messagePage - 1)" [disabled]="messagesLoading || messagePage <= 1">Önceki</button>
+            <span>Sayfa {{ messagePage }} / {{ messagePageCount }} <span class="muted">· {{ messageTotal }} mesaj</span></span>
+            <button type="button" (click)="changeMessagePage(messagePage + 1)" [disabled]="messagesLoading || messagePage >= messagePageCount">Sonraki</button>
+          </nav>
+        }
         <form class="form-card" #messageForm="ngForm" (ngSubmit)="messageForm.valid && send()">
-          <label>Mesaj<textarea name="message" [(ngModel)]="message" required rows="3"></textarea></label>
-          <button class="primary" type="submit" [disabled]="busy || messageForm.invalid">Gönder</button>
+          <label for="consultation-message">Yeni mesaj</label>
+          <textarea id="consultation-message" name="message" [(ngModel)]="message" required rows="3" maxlength="4000"
+            placeholder="Mesajınızı yazın…" aria-describedby="message-hint"></textarea>
+          <div class="form-footer">
+            <small id="message-hint">Kişisel sağlık bilgilerinizi yalnızca görüşme katılımcılarıyla paylaşın.</small>
+            <button class="primary" type="submit" [disabled]="busy || messageForm.invalid">{{ busy ? 'İşlem sürüyor…' : 'Mesajı gönder' }}</button>
+          </div>
         </form>
       </section>
     }
+    </main>
   `
 })
 export class ConsultationDetailComponent implements OnInit, OnDestroy {
@@ -157,6 +214,9 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
   messagePage = 1;
   messagePageSize = 50;
   messageTotal = 0;
+  consultationLoading = false;
+  agendaLoading = false;
+  messagesLoading = false;
   busy = false;
   failed = false;
   agendaFailed = false;
@@ -182,6 +242,8 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void { this.loadConsultation(); this.loadAgenda(); this.loadMessages(); this.connectRealtime(); }
 
+  get messagePageCount(): number { return Math.max(1, Math.ceil(this.messageTotal / this.messagePageSize)); }
+
   ngOnDestroy(): void {
     this.destroyed = true;
     void this.realtime.disconnect().catch(() => console.error('Canlı bağlantı kapatılamadı.'));
@@ -201,10 +263,11 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
     this.workflowRevision++;
     this.workflowStatus = null;
     this.workflowFailed = false;
+    this.consultationLoading = true;
     this.failed = false;
     this.api.consultation(this.id).subscribe({
-      next: value => { this.consultation = value; this.changeDetector.markForCheck(); },
-      error: () => { this.failed = true; this.changeDetector.markForCheck(); }
+      next: value => { this.consultation = value; this.consultationLoading = false; this.changeDetector.markForCheck(); },
+      error: () => { this.failed = true; this.consultationLoading = false; this.changeDetector.markForCheck(); }
     });
   }
   loadWorkflowStatus(): void {
@@ -225,21 +288,30 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
     });
   }
   loadAgenda(): void {
+    this.agendaLoading = true;
     this.agendaFailed = false;
     this.api.agenda(this.id).subscribe({
-      next: value => { this.agenda = value; this.changeDetector.markForCheck(); },
-      error: () => { this.agendaFailed = true; this.changeDetector.markForCheck(); }
+      next: value => { this.agenda = value; this.agendaLoading = false; this.changeDetector.markForCheck(); },
+      error: () => { this.agendaFailed = true; this.agendaLoading = false; this.changeDetector.markForCheck(); }
     });
   }
   loadMessages(): void {
+    this.messagesLoading = true;
     this.messagesFailed = false;
     this.api.chatMessages(this.id, this.messagePage).subscribe({
       next: value => {
-        this.messages = value.items; this.messageTotal = value.totalCount; this.messagePageSize = value.pageSize;
+        this.messages = value.items; this.messagePage = value.page; this.messageTotal = value.totalCount; this.messagePageSize = value.pageSize;
+        this.messagesLoading = false;
         this.changeDetector.markForCheck();
       },
-      error: () => { this.messagesFailed = true; this.changeDetector.markForCheck(); }
+      error: () => { this.messagesFailed = true; this.messagesLoading = false; this.changeDetector.markForCheck(); }
     });
+  }
+  changeMessagePage(page: number): void {
+    if (this.messagesLoading || page < 1 || page > this.messagePageCount || page === this.messagePage) return;
+    this.messagePage = page;
+    this.messageQuery = '';
+    this.loadMessages();
   }
   confirmAttendance(): void {
     this.runAction(this.auth.session()?.role === 'Doctor' ? 'doctor-confirmation' : 'patient-confirmation');
@@ -305,7 +377,12 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
     if (!result.isConfirmed || this.busy) return;
     this.busy = true;
     this.mutations.delete('chat-messages', item.id).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Mesaj silindi.'); this.loadMessages(); },
+      next: () => {
+        this.busy = false;
+        if (this.messages.length === 1 && this.messagePage > 1) this.messagePage--;
+        this.toastr.success('Mesaj silindi.');
+        this.loadMessages();
+      },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
@@ -355,6 +432,7 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
         if (this.destroyed) return;
         this.busy = false; this.message = '';
         this.messagePage = Math.floor(this.messageTotal / this.messagePageSize) + 1;
+        this.messageQuery = '';
         this.loadMessages();
         this.changeDetector.markForCheck();
       }).catch(() => {
@@ -369,6 +447,7 @@ export class ConsultationDetailComponent implements OnInit, OnDestroy {
       next: () => {
         this.busy = false; this.message = '';
         this.messagePage = Math.floor(this.messageTotal / this.messagePageSize) + 1;
+        this.messageQuery = '';
         this.loadMessages();
       },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }

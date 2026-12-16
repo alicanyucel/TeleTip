@@ -134,3 +134,43 @@ describe('TelecareService care action items', () => {
     }
   });
 });
+
+describe('TelecareService patient profile', () => {
+  let service: TelecareService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(TelecareService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('uses the patient profile, symptom summary, symptom page, and health timeline endpoints', () => {
+    const root = `${environment.apiUrl}/telecare/patients/patient`;
+
+    service.patient('patient').subscribe();
+    const profile = http.expectOne(root);
+    expect(profile.request.method).toBe('GET');
+    profile.flush({ id: 'patient' });
+
+    service.patientSymptomSummary('patient', '2030-01-01T00:00:00Z', '2030-01-31T00:00:00Z').subscribe();
+    const summary = http.expectOne(request => request.url === `${root}/symptoms/summary`);
+    expect(summary.request.params.get('fromUtc')).toBe('2030-01-01T00:00:00Z');
+    expect(summary.request.params.get('toUtc')).toBe('2030-01-31T00:00:00Z');
+    summary.flush({});
+
+    service.symptoms('patient', '2030-01-01T00:00:00Z', '2030-01-31T00:00:00Z', 2, 10).subscribe();
+    const symptoms = http.expectOne(request => request.url === `${root}/symptoms`);
+    expect(symptoms.request.params.get('page')).toBe('2');
+    expect(symptoms.request.params.get('pageSize')).toBe('10');
+    symptoms.flush({ page: 2, pageSize: 10, totalCount: 0, items: [] });
+
+    service.patientHealthTimeline('patient', '2030-01-01T00:00:00Z', '2030-01-31T00:00:00Z', 3, 25).subscribe();
+    const timeline = http.expectOne(request => request.url === `${root}/health-timeline`);
+    expect(timeline.request.params.get('page')).toBe('3');
+    expect(timeline.request.params.get('pageSize')).toBe('25');
+    timeline.flush({ page: 3, pageSize: 25, totalCount: 0, events: [] });
+  });
+});

@@ -45,6 +45,9 @@ interface ListRow {
         <strong>{{ row.title }}</strong>
         <span>{{ row.detail }}</span>
         @if (row.date) { <time>{{ row.date | date:'dd.MM.yyyy HH:mm' }}</time> }
+        @if (route.snapshot.data['resource'] === 'patients') {
+          <a [routerLink]="['/patients', row.id]">Hasta profilini görüntüle</a>
+        }
         @if (route.snapshot.data['resource'] === 'consultations') {
           <a [routerLink]="['/consultations', row.id]">Görüşme ayrıntıları</a>
         }

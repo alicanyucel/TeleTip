@@ -17,6 +17,27 @@ export interface Patient {
   phoneNumber: string | null;
 }
 
+export interface PatientTimelineEvent {
+  sourceId: string;
+  sourceType: string;
+  occurredAtUtc: string;
+  summary: string;
+  relatedConsultationId: string | null;
+}
+
+export interface PatientHealthTimeline {
+  patientId: string;
+  fromUtc: string;
+  toUtc: string;
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalCountIsComplete: boolean;
+  sourceLimitReached: boolean;
+  events: PatientTimelineEvent[];
+  disclaimer: string;
+}
+
 export interface Doctor {
   id: string;
   firstName: string;

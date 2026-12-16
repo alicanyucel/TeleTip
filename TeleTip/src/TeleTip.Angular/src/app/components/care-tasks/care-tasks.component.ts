@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,6 +9,7 @@ import Swal from 'sweetalert2';
 import { CareActionItem, CareActionItemUpdate, Page } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { TelecareService } from '../../services/telecare.service';
+import { environment } from '../../environments/environment';
 import { SearchPipe } from '../../pipe/search.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
 
@@ -19,23 +21,43 @@ type CareTaskResult = Page<CareActionItem> | CareActionItem[];
   standalone: true,
   imports: [DatePipe, FormsModule, RouterLink, SearchPipe, SearchBoxComponent],
   template: `
-    <a routerLink="/dashboard">← Genel bakış</a>
-    <h1>Takip görevleri</h1>
-    <p>Bakım toplantılarından oluşturulan takip görevleri.</p>
+    <main class="care-tasks-page">
+      <header class="page-header">
+        <div>
+          <a class="back-link" routerLink="/dashboard">← Genel bakış</a>
+          <p class="eyebrow">KLİNİK İŞ AKIŞI</p>
+          <h1>Takip görevleri</h1>
+          <p class="page-description">Bakım toplantılarından oluşturulan görevleri görüntüleyin ve yönetin.</p>
+        </div>
+        <button class="button-secondary refresh-button" type="button" (click)="load()" [disabled]="loading || busy">Yenile</button>
+      </header>
+    @if (auth.isDemo()) {
+      <p class="notice">Demo modunda gerçek takip görevleri yüklenmez. Görevleri görmek için gerçek hesabınızla <a routerLink="/login">giriş yapın</a>.</p>
+    }
 
-    @if (summaryFailed) {
-      <p role="alert">Görev özeti yüklenemedi. <button type="button" (click)="loadSummary()">Tekrar dene</button></p>
+    @if (summaryFailed && !auth.isDemo()) {
+      <p role="alert">{{ summaryErrorMessage }} <button type="button" (click)="loadSummary()">Tekrar dene</button></p>
     } @else if (summary; as totals) {
-      <section class="card" aria-label="Görev özeti">
-        <strong>Görev özeti</strong>
+      <section class="summary-panel card" aria-label="Görev özeti">
+        <div class="section-heading">
+          <div><p class="eyebrow">GENEL DURUM</p><h2>Görev özeti</h2></div>
+          <span class="summary-caption">Erişebildiğiniz görevlerin dağılımı</span>
+        </div>
+        <div class="summary-grid stats">
         @for (count of totals.statusCounts; track count.status) {
-          <span>{{ statuses[count.status] ?? ('Bilinmeyen: ' + count.status) }}: {{ count.count }}</span>
+          <article class="summary-stat card">
+            <span>{{ statuses[count.status] ?? ('Bilinmeyen: ' + count.status) }}</span>
+            <strong>{{ count.count }}</strong>
+          </article>
         }
-        <span>Geciken açık görev: {{ totals.overdueOpenItems }}</span>
+          <article class="summary-stat overdue-stat card"><span>Geciken açık görev</span><strong>{{ totals.overdueOpenItems }}</strong></article>
+        </div>
       </section>
     }
 
-    <section class="form-card">
+    <section class="filters-panel form-card" aria-label="Görev filtreleri">
+      <div class="section-heading"><div><p class="eyebrow">LİSTEYİ DARALT</p><h2>Görevleri filtrele</h2></div></div>
+      <div class="filter-grid stats">
       <label>Görev görünümü
         <select [(ngModel)]="view" (ngModelChange)="page = 1; load()" [disabled]="loading || busy">
           <option value="all">Erişebildiğim tüm görevler</option>
@@ -68,74 +90,128 @@ type CareTaskResult = Page<CareActionItem> | CareActionItem[];
       @if (view === 'conference') {
         <label>Toplantı numarası<input [(ngModel)]="conferenceId" autocomplete="off"></label>
       }
-      <button type="button" (click)="load()" [disabled]="loading || busy">Görevleri getir</button>
+      </div>
       @if (filterError) { <p role="alert">{{ filterError }}</p> }
+      <div class="filter-actions">
+        <button class="primary" type="button" (click)="page = 1; load()" [disabled]="loading || busy">
+          {{ loading ? 'Görevler yükleniyor…' : 'Görevleri getir' }}
+        </button>
+      </div>
     </section>
 
-    <app-search-box [(query)]="query" [pageOnly]="true"
-      [count]="(items | search:query:['description', 'patientId', 'assignedDoctorId']).length" />
-    @if (loading) { <p>Görevler yükleniyor…</p> }
-    @if (failed) { <p role="alert">Görevler yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
-    @if (!loading && !failed && items.length === 0) { <p>Görev bulunamadı.</p> }
-    @for (item of (items | search:query:['description', 'patientId', 'assignedDoctorId']); track item.id) {
-      <article class="card list-item">
-        <strong>{{ item.description }}</strong>
-        <span>{{ statuses[item.status] ?? ('Bilinmeyen: ' + item.status) }}</span>
-        <span>Hasta: {{ item.patientId }} · Atanan doktor: {{ item.assignedDoctorId }}</span>
-        @if (item.dueAt) { <time>Son tarih: {{ item.dueAt | date:'dd.MM.yyyy HH:mm' }}</time> }
-        <button type="button" (click)="open(item.id)" [disabled]="loading || detailLoading || busy">Ayrıntılar</button>
-        @if ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && item.status < 2) {
-          <div class="toolbar">
-            @if (item.status === 0) {
-              <button type="button" (click)="act(item, 'start')" [disabled]="busy || uncertain">Çalışmaya al</button>
-            }
-            <button type="button" (click)="act(item, 'complete')" [disabled]="busy || uncertain">Tamamla</button>
-            @if (item.createdByDoctorId === auth.session()?.userId) {
-              <button type="button" (click)="act(item, 'cancel')" [disabled]="busy || uncertain">İptal et</button>
-            }
-          </div>
-        }
-      </article>
-    }
-    @if (pagedView) {
-      <div class="toolbar">
-        <button type="button" (click)="page = page - 1; load()" [disabled]="loading || page <= 1">Önceki</button>
-        <span>Sayfa {{ page }} · {{ total }} görev</span>
-        <button type="button" (click)="page = page + 1; load()" [disabled]="loading || page * pageSize >= total">Sonraki</button>
+    <section class="search-panel card" aria-label="Görev arama">
+      <div class="section-heading">
+        <div><h2>Görev listesi</h2><p class="muted">Arama, yüklenen görevler içinde yapılır.</p></div>
+        <span class="result-count">{{ total }} görev</span>
       </div>
+      <app-search-box [(query)]="query" [pageOnly]="true"
+        [count]="(items | search:query:['description', 'patientId', 'assignedDoctorId']).length" />
+    </section>
+    @if (loading) { <p class="state-message" role="status">Görevler yükleniyor…</p> }
+    @if (failed && !auth.isDemo()) { <p role="alert">{{ loadErrorMessage }} <button type="button" (click)="load()">Tekrar dene</button></p> }
+    @if (!auth.isDemo() && !loading && !failed && items.length === 0) {
+      <p class="empty-state">Bu filtrelerle eşleşen görev bulunamadı.</p>
+    }
+    <section class="task-list" aria-label="Takip görevleri">
+      @for (item of (items | search:query:['description', 'patientId', 'assignedDoctorId']); track item.id) {
+        <article class="card list-item task-card">
+          <div class="task-heading">
+            <div class="task-title">
+              <span class="status-chip"
+                [class.status-open]="item.status === 0"
+                [class.status-progress]="item.status === 1"
+                [class.status-complete]="item.status === 2"
+                [class.status-cancelled]="item.status === 3">
+                {{ statuses[item.status] ?? ('Bilinmeyen: ' + item.status) }}
+              </span>
+              <strong class="task-description">{{ item.description }}</strong>
+            </div>
+            <div class="task-actions toolbar">
+              <button class="button-secondary" type="button" (click)="open(item.id)"
+                [disabled]="loading || detailLoading || busy">Ayrıntılar</button>
+              @if ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && item.status < 2) {
+                <div class="task-action-group toolbar">
+                  @if (item.status === 0) {
+                    <button class="button-secondary" type="button" (click)="act(item, 'start')" [disabled]="busy || uncertain">Çalışmaya al</button>
+                  }
+                  <button class="primary" type="button" (click)="act(item, 'complete')" [disabled]="busy || uncertain">Tamamla</button>
+                  @if (item.createdByDoctorId === auth.session()?.userId) {
+                    <button class="button-danger" type="button" (click)="act(item, 'cancel')" [disabled]="busy || uncertain">İptal et</button>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+          <div class="task-metadata stats">
+            <span class="card">Hasta<strong>{{ item.patientId }}</strong></span>
+            <span class="card">Atanan doktor<strong>{{ item.assignedDoctorId }}</strong></span>
+            @if (item.dueAt) { <span class="card">Son tarih<strong><time>{{ item.dueAt | date:'dd.MM.yyyy HH:mm' }}</time></strong></span> }
+          </div>
+        </article>
+      }
+    </section>
+    @if (pagedView) {
+      <nav class="pagination toolbar" aria-label="Görev listesi sayfaları">
+        <button class="button-secondary" type="button" (click)="page = page - 1; load()" [disabled]="loading || page <= 1">Önceki</button>
+        <span>Sayfa {{ page }} · {{ total }} görev</span>
+        <button class="button-secondary" type="button" (click)="page = page + 1; load()" [disabled]="loading || page * pageSize >= total">Sonraki</button>
+      </nav>
     }
 
     @if (uncertain) {
       <p role="alert">İşlem sonucu doğrulanamadı. Tekrar denemeden önce listeyi yenileyip durumu kontrol edin.</p>
     }
-    @if (detailLoading) { <p>Görev ayrıntıları yükleniyor…</p> }
+    @if (detailLoading) { <p class="state-message" role="status">Görev ayrıntıları yükleniyor…</p> }
     @if (detailFailed) { <p role="alert">Görev ayrıntıları yüklenemedi. <button type="button" (click)="open(detailId)">Tekrar dene</button></p> }
     @if (detail; as item) {
-      <section class="form-card">
+      <section class="detail-panel form-card">
         <h2>Görev ayrıntıları</h2>
-        <p>{{ item.description }}</p>
-        <p>Durum: {{ statuses[item.status] ?? ('Bilinmeyen: ' + item.status) }}</p>
-        <p>Hasta: {{ item.patientId }} · Toplantı: {{ item.conferenceId }}</p>
-        <p>Oluşturan doktor: {{ item.createdByDoctorId }} · Atanan doktor: {{ item.assignedDoctorId }}</p>
-        @if (item.dueAt) { <p>Son tarih: {{ item.dueAt | date:'dd.MM.yyyy HH:mm' }}</p> }
-        @if (item.completedAt) { <p>Tamamlanma: {{ item.completedAt | date:'dd.MM.yyyy HH:mm' }}</p> }
+        <p class="detail-description">{{ item.description }}</p>
+        <div class="detail-metadata stats">
+          <span class="card">Durum<strong>{{ statuses[item.status] ?? ('Bilinmeyen: ' + item.status) }}</strong></span>
+          <span class="card">Hasta<strong>{{ item.patientId }}</strong></span>
+          <span class="card">Toplantı<strong>{{ item.conferenceId }}</strong></span>
+          <span class="card">Oluşturan doktor<strong>{{ item.createdByDoctorId }}</strong></span>
+          <span class="card">Atanan doktor<strong>{{ item.assignedDoctorId }}</strong></span>
+          @if (item.dueAt) { <span class="card">Son tarih<strong>{{ item.dueAt | date:'dd.MM.yyyy HH:mm' }}</strong></span> }
+          @if (item.completedAt) { <span class="card">Tamamlanma<strong>{{ item.completedAt | date:'dd.MM.yyyy HH:mm' }}</strong></span> }
+        </div>
 
         @if (canManage(item) && item.status < 2) {
-          <form #editForm="ngForm" (ngSubmit)="editForm.valid && update(item)">
-            <h3>Görevi düzenle</h3>
-            <label>Açıklama<textarea name="description" [(ngModel)]="editDescription" maxlength="1000" required></textarea></label>
-            <label>Son tarih<input type="datetime-local" name="dueAt" [(ngModel)]="editDueAt"></label>
-            <button type="submit" [disabled]="busy || uncertain || editForm.invalid">Kaydet</button>
-          </form>
-          <form #assigneeForm="ngForm" (ngSubmit)="assigneeForm.valid && reassign(item)">
-            <h3>Görevi yeniden ata</h3>
-            <label>Yeni doktor numarası<input name="assignedDoctorId" [(ngModel)]="newAssigneeId" required></label>
-            <button type="submit" [disabled]="busy || uncertain || assigneeForm.invalid">Ata</button>
-          </form>
+          <div class="management-grid stats">
+            <form #editForm="ngForm" (ngSubmit)="editForm.valid && update(item)">
+              <h3>Görevi düzenle</h3>
+              <label>Açıklama<textarea name="description" [(ngModel)]="editDescription" maxlength="1000" required></textarea></label>
+              <label>Son tarih<input type="datetime-local" name="dueAt" [(ngModel)]="editDueAt"></label>
+              <button class="primary" type="submit" [disabled]="busy || uncertain || editForm.invalid">Kaydet</button>
+            </form>
+            <form #assigneeForm="ngForm" (ngSubmit)="assigneeForm.valid && reassign(item)">
+              <h3>Görevi yeniden ata</h3>
+              <label>Yeni doktor numarası<input name="assignedDoctorId" [(ngModel)]="newAssigneeId" required></label>
+              <button class="primary" type="submit" [disabled]="busy || uncertain || assigneeForm.invalid">Görevi ata</button>
+            </form>
+          </div>
         }
       </section>
     }
-  `
+    </main>
+  `,
+  styles: [`
+    :host{display:block}.care-tasks-page{display:grid;gap:1rem;min-width:0}
+    .page-header,.section-heading,.task-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem}
+    .page-header{align-items:flex-end}.page-header>div,.section-heading>div,.task-title{display:grid;gap:.35rem;min-width:0}
+    .eyebrow{margin:0;color:var(--accent);font-size:.75rem;font-weight:700;letter-spacing:.08em}
+    .page-header h1,.section-heading h2{margin:0}.page-description,.section-heading p{margin:0;color:var(--muted)}
+    .filters-panel{display:grid;gap:1rem;width:100%;max-width:none;margin:0}.filter-actions{display:flex;justify-content:flex-start;margin-top:.25rem}
+    .task-list{display:grid;gap:.75rem}.task-card{min-width:0}.task-heading{align-items:flex-start}
+    .task-title{flex:1 1 16rem}.task-description,.task-metadata strong,.detail-metadata strong{overflow-wrap:anywhere}
+    .status-chip{width:fit-content;padding:.2rem .65rem;border:1px solid var(--border);border-radius:99px;font-size:.8rem;font-weight:700}
+    .status-progress{border-color:var(--notice-border);background:var(--notice-bg)}.status-cancelled{border-color:var(--alert-border);background:var(--alert-bg);color:var(--alert-text)}
+    .care-tasks-page .toolbar{margin:0}.task-actions{justify-content:flex-end}.detail-description{margin:0;overflow-wrap:anywhere}
+    .care-tasks-page .button-secondary,.care-tasks-page .button-danger{min-height:2.5rem;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+    .care-tasks-page .button-danger{border-color:var(--alert-border);background:var(--alert-bg);color:var(--alert-text)}
+    @media(max-width:650px){.page-header{align-items:stretch}.task-actions,.task-action-group{width:100%;justify-content:flex-start}.task-actions>button,.task-action-group>button{flex:1 1 8rem}.filter-actions>button{width:100%}.pagination{display:grid;grid-template-columns:1fr 1fr}.pagination span{grid-column:1/-1;grid-row:1}.pagination button{width:100%}}
+  `]
 })
 export class CareTasksComponent implements OnInit {
   readonly statuses = ['Açık', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'];
@@ -158,6 +234,8 @@ export class CareTasksComponent implements OnInit {
   total = 0;
   loading = false;
   failed = false;
+  loadErrorMessage = 'Görevler yüklenemedi.';
+  summaryErrorMessage = 'Görev özeti yüklenemedi.';
   summaryFailed = false;
   detailLoading = false;
   detailFailed = false;
@@ -183,6 +261,11 @@ export class CareTasksComponent implements OnInit {
 
   load(): void {
     if (this.loading || this.busy) return;
+    if (this.auth.isDemo()) {
+      this.items = [];
+      this.failed = false;
+      return;
+    }
     this.filterError = '';
     const status = this.statusFilter === '' ? undefined : Number(this.statusFilter);
     let request: Observable<CareTaskResult>;
@@ -250,21 +333,40 @@ export class CareTasksComponent implements OnInit {
         this.uncertain = false;
         this.changeDetector.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.items = [];
         this.loading = false;
         this.failed = true;
+        this.loadErrorMessage = this.errorMessageFor(error);
         this.changeDetector.markForCheck();
       }
     });
   }
 
   loadSummary(): void {
+    if (this.auth.isDemo()) {
+      this.summary = null;
+      this.summaryFailed = false;
+      return;
+    }
     this.summaryFailed = false;
     this.api.careTasksSummary().subscribe({
       next: summary => { this.summary = summary; this.changeDetector.markForCheck(); },
-      error: () => { this.summary = null; this.summaryFailed = true; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => {
+        this.summary = null;
+        this.summaryFailed = true;
+        this.summaryErrorMessage = this.errorMessageFor(error);
+        this.changeDetector.markForCheck();
+      }
     });
+  }
+
+  private errorMessageFor(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) return 'Görevler yüklenemedi.';
+    if (error.status === 0) return `API sunucusuna ulaşılamıyor (${environment.apiUrl}). API'nin çalıştığını kontrol edin.`;
+    if (error.status === 401) return 'Oturum doğrulanamadı. Gerçek hesabınızla yeniden giriş yapın.';
+    if (error.status === 403) return 'Takip görevlerini görüntüleme yetkiniz yok.';
+    return `Görevler yüklenemedi (HTTP ${error.status}).`;
   }
 
   open(id: string): void {

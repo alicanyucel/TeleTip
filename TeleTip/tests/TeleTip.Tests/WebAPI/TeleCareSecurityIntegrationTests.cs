@@ -43,6 +43,33 @@ public sealed class TeleCareSecurityIntegrationTests
     }
 
     [Fact]
+    public async Task Admin_CanListAndSummarizeAllCareActionItems()
+    {
+        await using var application = await SecurityTestApplication.StartAsync();
+        var firstItem = CareActionItem.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "Call patient", DateTime.UtcNow.AddDays(-1)).Value;
+        var secondItem = CareActionItem.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "Review medication", DateTime.UtcNow.AddDays(-2)).Value;
+        secondItem.SetStatus(CareActionItemStatus.InProgress).IsSuccess.Should().BeTrue();
+        await application.SeedAsync(firstItem, secondItem);
+        application.AuthenticateAs("Admin", Guid.NewGuid());
+
+        var listResponse = await application.Client.GetAsync("/api/care-action-items?page=1&pageSize=50");
+        listResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var listContent = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
+        listContent.RootElement.GetProperty("totalCount").GetInt32().Should().Be(2);
+        listContent.RootElement.GetProperty("items").GetArrayLength().Should().Be(2);
+
+        var summaryResponse = await application.Client.GetAsync("/api/care-action-items/summary");
+        summaryResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var summaryContent = JsonDocument.Parse(await summaryResponse.Content.ReadAsStringAsync());
+        var statusCounts = summaryContent.RootElement.GetProperty("statusCounts").EnumerateArray().ToArray();
+        statusCounts.Length.Should().Be(2);
+        statusCounts.Sum(item => item.GetProperty("count").GetInt32()).Should().Be(2);
+        summaryContent.RootElement.GetProperty("overdueOpenItems").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
     public async Task Patient_CanRegisterIoTDeviceForSelf()
     {
         await using var application = await SecurityTestApplication.StartAsync();
@@ -795,7 +822,7 @@ public sealed class TeleCareSecurityIntegrationTests
             {
                 options.AddPolicy("Doctor", policy => policy.RequireRole("Doctor"));
                 options.AddPolicy("Patient", policy => policy.RequireRole("Patient"));
-                options.AddPolicy("DoctorOrPatient", policy => policy.RequireRole("Doctor", "Patient"));
+                options.AddPolicy("DoctorOrPatient", policy => policy.RequireRole("Doctor", "Patient", "Admin"));
             });
 
             var application = builder.Build();

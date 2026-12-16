@@ -29,6 +29,7 @@ const routes: Routes = [
   { path: 'dicom', component: DicomComponent },
   { path: 'radiology', loadComponent: () => import('./components/radiology/radiology.component').then(module => module.RadiologyComponent) },
   { path: 'patients', component: ListComponent, data: { title: 'Hastalarım', resource: 'patients' } },
+  { path: 'patients/:id', loadComponent: () => import('./components/patient-detail/patient-detail.component').then(module => module.PatientDetailComponent) },
   { path: 'doctors', component: ListComponent, data: { title: 'Doktorlar', resource: 'doctors' } },
   { path: 'consultations/new', component: ConsultationCreateComponent },
   { path: 'consultations/:id', component: ConsultationDetailComponent },

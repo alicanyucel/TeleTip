@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../environments/environment';
-import { AgendaItem, AgendaRequest, AiAnalysis, CareActionItem, CareActionItemUpdate, CareActionItemsSummary, ChatMessage, Consultation, DashboardSummary, Device, Doctor, HealthMeasurement, MedicalReport, NotificationItem, NotificationPreferences, Page, Patient, Prescription, Symptom, SymptomRequest, WaitlistEntry } from '../models/telecare.model';
+import { AgendaItem, AgendaRequest, AiAnalysis, CareActionItem, CareActionItemUpdate, CareActionItemsSummary, ChatMessage, Consultation, DashboardSummary, Device, Doctor, HealthMeasurement, MedicalReport, NotificationItem, NotificationPreferences, Page, Patient, PatientHealthTimeline, Prescription, Symptom, SymptomRequest, WaitlistEntry } from '../models/telecare.model';
 
 @Injectable({ providedIn: 'root' })
 export class TelecareService {
@@ -10,6 +10,7 @@ export class TelecareService {
 
   dashboard() { return this.http.get<DashboardSummary>(`${this.base}/dashboard/summary`); }
   patients() { return this.http.get<Patient[]>(`${this.base}/telecare/patients`); }
+  patient(id: string) { return this.http.get<Patient>(`${this.base}/telecare/patients/${encodeURIComponent(id)}`); }
   doctors() { return this.http.get<Doctor[]>(`${this.base}/telecare/doctors`); }
   consultations() { return this.http.get<Consultation[]>(`${this.base}/telecare/consultations`); }
   waitlist() { return this.http.get<WaitlistEntry[]>(`${this.base}/telecare/waitlist`); }
@@ -103,9 +104,20 @@ export class TelecareService {
   updateNotificationPreferences(preferences: NotificationPreferences) {
     return this.http.put<NotificationPreferences>(`${this.base}/telecare/notifications/inbox/preferences`, preferences);
   }
-  symptoms(patientId: string, fromUtc: string, toUtc: string, page: number) {
+  symptoms(patientId: string, fromUtc: string, toUtc: string, page: number, pageSize = 50) {
     return this.http.get<Page<Symptom>>(`${this.base}/telecare/patients/${encodeURIComponent(patientId)}/symptoms`, {
-      params: { fromUtc, toUtc, page }
+      params: { fromUtc, toUtc, page, pageSize }
+    });
+  }
+  patientSymptomSummary(patientId: string, fromUtc: string, toUtc: string) {
+    return this.http.get<{
+      patientId: string; fromUtc: string; toUtc: string; count: number;
+      averageSeverity: number | null; mostFrequentSymptoms: { symptom: string; count: number }[]; disclaimer: string;
+    }>(`${this.base}/telecare/patients/${encodeURIComponent(patientId)}/symptoms/summary`, { params: { fromUtc, toUtc } });
+  }
+  patientHealthTimeline(patientId: string, fromUtc: string, toUtc: string, page: number, pageSize = 25) {
+    return this.http.get<PatientHealthTimeline>(`${this.base}/telecare/patients/${encodeURIComponent(patientId)}/health-timeline`, {
+      params: { fromUtc, toUtc, page, pageSize }
     });
   }
   createSymptom(patientId: string, request: SymptomRequest) {

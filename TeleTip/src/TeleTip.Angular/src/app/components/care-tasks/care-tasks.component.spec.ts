@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../services/auth.service';
@@ -25,7 +26,7 @@ describe('CareTasksComponent', () => {
       imports: [CareTasksComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { session: () => ({ role: 'Doctor', userId: 'doctor' }) } },
+        { provide: AuthService, useValue: { isDemo: () => false, session: () => ({ role: 'Doctor', userId: 'doctor' }) } },
         { provide: TelecareService, useValue: service },
         { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } }
       ]
@@ -53,7 +54,7 @@ describe('CareTasksComponent', () => {
       imports: [CareTasksComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { session: () => ({ role: 'Patient', userId: 'patient' }) } },
+        { provide: AuthService, useValue: { isDemo: () => false, session: () => ({ role: 'Patient', userId: 'patient' }) } },
         { provide: TelecareService, useValue: { careTasks } },
         { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } }
       ]
@@ -64,5 +65,48 @@ describe('CareTasksComponent', () => {
     component.load();
     expect(component.filterError).toContain('birlikte');
     expect(careTasks).not.toHaveBeenCalled();
+  });
+
+  it('explains that real API data is unavailable in demo mode without making API calls', () => {
+    const careTasks = vi.fn();
+    const summary = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [CareTasksComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isDemo: () => true, session: () => ({ role: 'Doctor', userId: 'doctor' }) } },
+        { provide: TelecareService, useValue: { careTasks, careTasksSummary: summary } },
+        { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(CareTasksComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Demo modunda gerçek takip görevleri yüklenmez');
+    expect(careTasks).not.toHaveBeenCalled();
+    expect(summary).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('distinguishes API connection failures from task loading errors', () => {
+    TestBed.configureTestingModule({
+      imports: [CareTasksComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isDemo: () => false, session: () => ({ role: 'Doctor', userId: 'doctor' }) } },
+        { provide: TelecareService, useValue: {
+          careTasks: () => throwError(() => new HttpErrorResponse({ status: 0 })),
+          careTasksSummary: () => of({ statusCounts: [], overdueOpenItems: 0 })
+        } },
+        { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(CareTasksComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('API sunucusuna ulaşılamıyor');
+    fixture.destroy();
   });
 });

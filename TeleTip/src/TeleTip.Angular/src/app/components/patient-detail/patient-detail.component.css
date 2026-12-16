@@ -1,0 +1,49 @@
+:host { display: block; }
+.patient-detail { display: grid; gap: 1.15rem; max-width: 1000px; margin: 0 auto; }
+.back-link { width: fit-content; text-decoration: none; font-weight: 650; }
+.patient-header, .range-card, .patient-section { padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--card-shadow); }
+.patient-header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.patient-avatar { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; background: color-mix(in srgb, var(--accent) 15%, var(--surface)); color: var(--accent); font-size: 1.2rem; font-weight: 750; }
+.patient-heading { flex: 1; min-width: 14rem; }
+.patient-heading h1, .range-card h2, .section-title h2 { margin: .2rem 0; }
+.eyebrow { margin: 0; color: var(--accent); font-size: .75rem; font-weight: 750; letter-spacing: .09em; }
+.patient-meta { display: flex; flex-wrap: wrap; gap: .4rem 1rem; color: var(--muted); }
+.profile-action, .patient-nav a { font-weight: 650; }
+.range-card { display: grid; gap: 1rem; }
+.range-card p, .section-title p { margin: .25rem 0 0; }
+.range-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: end; gap: .75rem; }
+.range-fields button, .pagination button, .patient-error button {
+  min-height: 2.7rem; padding: .55rem .85rem; border: 1px solid var(--input-border);
+  border-radius: 8px; background: var(--button-bg); color: var(--text); font-weight: 650;
+}
+.range-fields button:hover:not(:disabled), .pagination button:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--button-bg)); }
+.range-error { color: var(--alert-text); }
+.patient-nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+.patient-nav a { padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); text-decoration: none; }
+.patient-section { scroll-margin-top: 1rem; }
+.section-title { margin-bottom: .85rem; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
+.summary-card { display: grid; gap: .35rem; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--page-bg); }
+.summary-card > span, .summary-card small { color: var(--muted); }
+.summary-card > strong { color: var(--accent); font-size: 1.7rem; }
+.summary-card .summary-loading { font-size: 1rem; }
+.clinical-disclaimer, .loading-state, .empty-state { padding: .7rem .85rem; border-radius: 8px; background: var(--page-bg); color: var(--muted); }
+.timeline-item { display: grid; grid-template-columns: 1rem 1fr; gap: .7rem; padding: .5rem 0; }
+.timeline-marker { width: .65rem; height: .65rem; margin: .35rem auto 0; border: 2px solid var(--accent); border-radius: 50%; }
+.timeline-content, .record-card { padding: .85rem 1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--page-bg); }
+.timeline-heading, .record-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.timeline-content p, .record-card p { margin: .45rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.timeline-heading time, .record-card time { color: var(--muted); font-size: .85rem; }
+.record-card { display: grid; gap: .35rem; margin: .65rem 0; }
+.severity, .plan-status { padding: .2rem .55rem; border: 1px solid var(--border); border-radius: 999px; font-size: .8rem; font-weight: 650; }
+.severity { border-color: var(--notice-border); background: var(--notice-bg); }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; margin-top: 1rem; text-align: center; }
+.patient-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border: 1px solid var(--alert-border); border-radius: 8px; background: var(--alert-bg); color: var(--alert-text); }
+@media (max-width: 600px) {
+  .patient-header { align-items: flex-start; }
+  .profile-action { width: 100%; }
+  .patient-nav { overflow-x: auto; flex-wrap: nowrap; padding-bottom: .35rem; }
+  .patient-nav a { white-space: nowrap; }
+  .pagination { justify-content: space-between; }
+  .pagination span { order: -1; width: 100%; }
+}

@@ -97,11 +97,13 @@ public sealed class CareActionItemsController(AppDbContext db) : ControllerBase
             return Forbid();
         var query = GetAccessibleQuery(identity);
         var counts = await query.GroupBy(item => item.Status)
-            .Select(group => new CareActionItemStatusCount(group.Key, group.Count()))
+            .Select(group => new { Status = group.Key, Count = group.Count() })
             .OrderBy(item => item.Status).ToListAsync(ct);
         var overdueCount = await query.CountAsync(item => item.DueAt < DateTime.UtcNow &&
             (item.Status == CareActionItemStatus.Open || item.Status == CareActionItemStatus.InProgress), ct);
-        return Ok(new CareActionItemsSummary(counts, overdueCount));
+        return Ok(new CareActionItemsSummary(
+            counts.Select(item => new CareActionItemStatusCount(item.Status, item.Count)).ToArray(),
+            overdueCount));
     }
 
     /// <summary>Yetkili kullanıcının hastaya ait takip görevlerini listeler.</summary>
@@ -225,6 +227,8 @@ public sealed class CareActionItemsController(AppDbContext db) : ControllerBase
         IQueryable<CareActionItem>? source = null)
     {
         var query = source ?? db.CareActionItems.AsNoTracking();
+        if (identity.IsAdmin)
+            return query;
         return identity.Role == ConsultationParticipantRole.Patient
             ? query.Where(item => item.PatientId == identity.UserId)
             : query.Where(item => (item.AssignedDoctorId == identity.UserId || item.CreatedByDoctorId == identity.UserId) &&
