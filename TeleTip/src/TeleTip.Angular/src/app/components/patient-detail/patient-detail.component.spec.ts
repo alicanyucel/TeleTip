@@ -16,11 +16,17 @@ describe('PatientDetailComponent', () => {
       fromUtc: '2030-01-01T00:00:00Z',
       toUtc: '2030-01-31T00:00:00Z',
       page,
-      pageSize: 1,
-      totalCount: 2,
+      pageSize: 3,
+      totalCount: 6,
       totalCountIsComplete: true,
       sourceLimitReached: false,
-      events: [{ sourceId: `event-${page}`, sourceType: 'PatientSymptom', occurredAtUtc: '2030-01-10T10:00:00Z', summary: `Belirti ${page}`, relatedConsultationId: null }],
+      events: Array.from({ length: 3 }, (_, index) => ({
+        sourceId: `event-${page}-${index}`,
+        sourceType: 'PatientSymptom',
+        occurredAtUtc: '2030-01-10T10:00:00Z',
+        summary: `Belirti ${page}-${index}`,
+        relatedConsultationId: null
+      })),
       disclaimer: 'Özet bilgidir.'
     }));
 
@@ -46,13 +52,15 @@ describe('PatientDetailComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Ada Yılmaz');
     expect(fixture.nativeElement.textContent).toContain('Sayfa 1 / 2');
+    expect(fixture.nativeElement.querySelectorAll('#patient-timeline .timeline-item')).toHaveLength(3);
 
     const nextButton = fixture.nativeElement.querySelector('#patient-timeline .pagination button:last-child') as HTMLButtonElement;
     nextButton.click();
     fixture.detectChanges();
 
-    expect(patientHealthTimeline).toHaveBeenLastCalledWith('patient', expect.any(String), expect.any(String), 2, 1);
+    expect(patientHealthTimeline).toHaveBeenLastCalledWith('patient', expect.any(String), expect.any(String), 2, 3);
     expect(fixture.nativeElement.textContent).toContain('Sayfa 2 / 2');
+    expect(fixture.nativeElement.querySelectorAll('#patient-timeline .timeline-item')).toHaveLength(3);
     expect(nextButton.disabled).toBe(true);
     fixture.destroy();
   });

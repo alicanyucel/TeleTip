@@ -103,17 +103,19 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             [count]="(timelineItems | search:timelineQuery:['summary', 'sourceType']).length" />
           @if (timelineLoading) { <p class="loading-state" role="status">Zaman çizelgesi yükleniyor…</p> }
           @if (!timelineLoading && !timelineFailed && timelineItems.length === 0) { <p class="empty-state">Bu tarih aralığında kayıt bulunamadı.</p> }
-          @for (event of (timelineItems | search:timelineQuery:['summary', 'sourceType']); track event.sourceType + event.sourceId) {
-            <article class="timeline-item">
-              <span class="timeline-marker" aria-hidden="true"></span>
-              <div class="timeline-content">
-                <div class="timeline-heading"><strong>{{ eventLabel(event.sourceType) }}</strong><time>{{ event.occurredAtUtc | date:'dd.MM.yyyy HH:mm' }}</time></div>
-                @if (event.relatedConsultationId) {
-                  <a [routerLink]="['/consultations', event.relatedConsultationId]">{{ event.summary }}</a>
-                } @else { <p>{{ event.summary }}</p> }
-              </div>
-            </article>
-          }
+          <div class="timeline-grid">
+            @for (event of (timelineItems | search:timelineQuery:['summary', 'sourceType']); track event.sourceType + event.sourceId) {
+              <article class="timeline-item">
+                <span class="timeline-marker" aria-hidden="true"></span>
+                <div class="timeline-content">
+                  <div class="timeline-heading"><strong>{{ eventLabel(event.sourceType) }}</strong><time>{{ event.occurredAtUtc | date:'dd.MM.yyyy HH:mm' }}</time></div>
+                  @if (event.relatedConsultationId) {
+                    <a [routerLink]="['/consultations', event.relatedConsultationId]">{{ event.summary }}</a>
+                  } @else { <p>{{ event.summary }}</p> }
+                </div>
+              </article>
+            }
+          </div>
           @if (timeline?.sourceLimitReached) { <p class="range-error">Kaynak kayıt sınırına ulaşıldı; zaman çizelgesi tüm kayıtları içermeyebilir.</p> }
           @if (timeline && timeline.totalCount > timelinePageSize) {
             <nav class="pagination" aria-label="Zaman çizelgesi sayfaları">
@@ -223,7 +225,7 @@ export class PatientDetailComponent implements OnInit {
   timelineItems: PatientTimelineEvent[] = [];
   timelineQuery = '';
   timelinePage = 1;
-  timelinePageSize = 25;
+  timelinePageSize = 3;
   timelineLoading = false;
   timelineFailed = false;
   timelineError = '';
