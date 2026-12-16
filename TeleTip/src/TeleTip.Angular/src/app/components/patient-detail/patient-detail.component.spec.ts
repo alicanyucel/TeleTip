@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../services/auth.service';
 import { CarePlanService } from '../../services/care-plan.service';
@@ -75,6 +76,53 @@ describe('PatientDetailComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Bu hasta profiline erişim yetkiniz yok.');
     expect(patient).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('asks unauthenticated visitors to sign in without making a patient API request', () => {
+    const patient = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [PatientDetailComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'patient' }) } } },
+        { provide: AuthService, useValue: { session: (): null => null } },
+        { provide: TelecareService, useValue: { patient } },
+        { provide: MeasurementInsightsService, useValue: {} },
+        { provide: CarePlanService, useValue: {} }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(PatientDetailComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Hasta profilini görüntülemek için önce oturum açın.');
+    expect(fixture.nativeElement.querySelector('a[href="/login"]')?.textContent).toContain('Giriş yap');
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    expect(patient).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('shows the HTTP status and retry action when the patient API fails', () => {
+    const patient = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    TestBed.configureTestingModule({
+      imports: [PatientDetailComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'patient' }) } } },
+        { provide: AuthService, useValue: { session: () => ({ role: 'Doctor', userId: 'doctor' }) } },
+        { provide: TelecareService, useValue: { patient } },
+        { provide: MeasurementInsightsService, useValue: {} },
+        { provide: CarePlanService, useValue: {} }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(PatientDetailComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Hasta profili servisi hata verdi (HTTP 500).');
+    expect(fixture.nativeElement.querySelector('button')?.textContent).toContain('Tekrar dene');
+    expect(patient).toHaveBeenCalledTimes(1);
     fixture.destroy();
   });
 });

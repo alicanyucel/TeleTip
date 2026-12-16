@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +10,7 @@ import { CarePlan, CarePlanService } from '../../services/care-plan.service';
 import { AuthService } from '../../services/auth.service';
 import { MeasurementInsightsService, MeasurementRange, MeasurementSummaryRow } from '../../services/measurement-insights.service';
 import { TelecareService } from '../../services/telecare.service';
+import { environment } from '../../environments/environment';
 import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
@@ -22,7 +24,11 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
       @if (patientFailed) {
         <section class="patient-error" role="alert">
           <p>{{ patientError }}</p>
-          <button type="button" (click)="loadPatient()">Tekrar dene</button>
+          @if (loginRequired) {
+            <a class="profile-action primary" routerLink="/login">Giriş yap</a>
+          } @else if (patientRetryable) {
+            <button type="button" (click)="loadPatient()">Tekrar dene</button>
+          }
         </section>
       }
       @if (patient; as profile) {
@@ -68,7 +74,11 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
               @else if (symptomSummary) {
                 <strong>{{ symptomSummary.count }}</strong>
                 <small>Ortalama şiddet: {{ symptomSummary.averageSeverity === null ? '—' : (symptomSummary.averageSeverity | number:'1.1-1') + '/10' }}</small>
-              } @else { <strong>—</strong><small>{{ symptomSummaryFailed ? 'Özet alınamadı' : 'Henüz kayıt yok' }}</small> }
+              } @else {
+                <strong>—</strong>
+                <small>{{ symptomSummaryFailed ? symptomSummaryError : 'Henüz kayıt yok' }}</small>
+                @if (symptomSummaryFailed) { <button type="button" (click)="loadSummary()">Özeti yeniden yükle</button> }
+              }
             </article>
             <article class="summary-card">
               <span>Ölçüm türü</span>
@@ -87,7 +97,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
           <div class="section-title">
             <div><p class="eyebrow">KAYIT GEÇMİŞİ</p><h2>Sağlık zaman çizelgesi</h2><p class="muted">Farklı kayıt türleri tarihe göre bir arada gösterilir.</p></div>
           </div>
-          @if (timelineFailed) { <p role="alert">Zaman çizelgesi yüklenemedi. <button type="button" (click)="loadTimeline()">Tekrar dene</button></p> }
+          @if (timelineFailed) { <p role="alert">{{ timelineError }} <button type="button" (click)="loadTimeline()">Tekrar dene</button></p> }
           @if (timeline?.disclaimer) { <p class="clinical-disclaimer">{{ timeline?.disclaimer }}</p> }
           <app-search-box label="Zaman çizelgesinde ara" [(query)]="timelineQuery" [pageOnly]="true"
             [count]="(timelineItems | search:timelineQuery:['summary', 'sourceType']).length" />
@@ -116,7 +126,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
 
         <section id="patient-symptoms" class="patient-section">
           <div class="section-title"><div><p class="eyebrow">BELİRTİ GÜNLÜĞÜ</p><h2>Belirti kayıtları</h2></div></div>
-          @if (symptomsFailed) { <p role="alert">Belirti kayıtları yüklenemedi. <button type="button" (click)="loadSymptoms()">Tekrar dene</button></p> }
+          @if (symptomsFailed) { <p role="alert">{{ symptomsError }} <button type="button" (click)="loadSymptoms()">Tekrar dene</button></p> }
           @if (symptomSummary?.disclaimer) { <p class="clinical-disclaimer">{{ symptomSummary?.disclaimer }}</p> }
           <app-search-box label="Belirtilerde ara" [(query)]="symptomQuery" [pageOnly]="true"
             [count]="(symptoms | search:symptomQuery:['symptom', 'notes']).length" />
@@ -156,7 +166,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
 
         <section id="patient-care-plans" class="patient-section">
           <div class="section-title"><div><p class="eyebrow">BAKIM VE TAKİP</p><h2>Bakım planları</h2></div></div>
-          @if (plansFailed) { <p role="alert">Bakım planları yüklenemedi. <button type="button" (click)="loadPlans()">Tekrar dene</button></p> }
+          @if (plansFailed) { <p role="alert">{{ plansError }} <button type="button" (click)="loadPlans()">Tekrar dene</button></p> }
           @if (plansLoading) { <p class="loading-state" role="status">Bakım planları yükleniyor…</p> }
           <app-search-box label="Planlarda ara" [(query)]="planQuery" [pageOnly]="true"
             [count]="(plans | search:planQuery:['title', 'summary']).length" />
@@ -187,6 +197,8 @@ export class PatientDetailComponent implements OnInit {
   patientLoading = false;
   patientFailed = false;
   patientError = '';
+  patientRetryable = false;
+  loginRequired = false;
   isOwnProfile = false;
 
   from = this.localDate(new Date(Date.now() - 30 * 86400000));
@@ -197,6 +209,7 @@ export class PatientDetailComponent implements OnInit {
   symptomSummary: { count: number; averageSeverity: number | null; mostFrequentSymptoms: { symptom: string; count: number }[]; disclaimer: string } | null = null;
   summaryLoading = false;
   symptomSummaryFailed = false;
+  symptomSummaryError = '';
   symptoms: Symptom[] = [];
   symptomQuery = '';
   symptomPage = 1;
@@ -204,6 +217,7 @@ export class PatientDetailComponent implements OnInit {
   symptomTotal = 0;
   symptomsLoading = false;
   symptomsFailed = false;
+  symptomsError = '';
 
   timeline: PatientHealthTimeline | null = null;
   timelineItems: PatientTimelineEvent[] = [];
@@ -212,6 +226,7 @@ export class PatientDetailComponent implements OnInit {
   timelinePageSize = 25;
   timelineLoading = false;
   timelineFailed = false;
+  timelineError = '';
 
   measurementRows: MeasurementSummaryRow[] = [];
   measurementQuery = '';
@@ -226,6 +241,7 @@ export class PatientDetailComponent implements OnInit {
   planTotal = 0;
   plansLoading = false;
   plansFailed = false;
+  plansError = '';
 
   constructor(
     route: ActivatedRoute,
@@ -247,10 +263,25 @@ export class PatientDetailComponent implements OnInit {
 
   loadPatient(): void {
     const session = this.auth.session();
-    if (!this.patientId || !session || !['Patient', 'Doctor', 'Admin'].includes(session.role) ||
+    this.loginRequired = false;
+    this.patientRetryable = false;
+    if (!this.patientId) {
+      this.patientFailed = true;
+      this.patientError = 'Hasta profili bulunamadı. Hasta listesine dönüp tekrar deneyin.';
+      return;
+    }
+    if (!session) {
+      this.patientFailed = true;
+      this.loginRequired = true;
+      this.patientError = 'Hasta profilini görüntülemek için önce oturum açın.';
+      this.changeDetector.markForCheck();
+      return;
+    }
+    if (!['Patient', 'Doctor', 'Admin'].includes(session.role) ||
         (session.role === 'Patient' && session.userId !== this.patientId)) {
       this.patientFailed = true;
       this.patientError = 'Bu hasta profiline erişim yetkiniz yok.';
+      this.changeDetector.markForCheck();
       return;
     }
     this.isOwnProfile = session.role === 'Patient';
@@ -265,10 +296,12 @@ export class PatientDetailComponent implements OnInit {
         if (this.range) this.loadSections();
         this.changeDetector.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.patientLoading = false;
         this.patientFailed = true;
-        this.patientError = 'Hasta profili yüklenemedi. Erişimi ve bağlantıyı kontrol edip tekrar deneyin.';
+        this.loginRequired = error instanceof HttpErrorResponse && error.status === 401;
+        this.patientRetryable = this.isRetryable(error);
+        this.patientError = this.apiErrorMessage(error, 'Hasta profili');
         this.changeDetector.markForCheck();
       }
     });
@@ -300,9 +333,16 @@ export class PatientDetailComponent implements OnInit {
     if (!this.range) return;
     this.summaryLoading = true;
     this.symptomSummaryFailed = false;
+    this.symptomSummaryError = '';
     this.api.patientSymptomSummary(this.patientId, this.range.fromUtc, this.range.toUtc).subscribe({
       next: value => { this.symptomSummary = value; this.summaryLoading = false; this.changeDetector.markForCheck(); },
-      error: () => { this.symptomSummary = null; this.symptomSummaryFailed = true; this.summaryLoading = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => {
+        this.symptomSummary = null;
+        this.symptomSummaryFailed = true;
+        this.symptomSummaryError = this.apiErrorMessage(error, 'Belirti özeti');
+        this.summaryLoading = false;
+        this.changeDetector.markForCheck();
+      }
     });
   }
 
@@ -310,6 +350,7 @@ export class PatientDetailComponent implements OnInit {
     if (!this.range) return;
     this.symptomsLoading = true;
     this.symptomsFailed = false;
+    this.symptomsError = '';
     this.api.symptoms(this.patientId, this.range.fromUtc, this.range.toUtc, this.symptomPage, this.symptomPageSize).subscribe({
       next: result => {
         this.symptoms = result.items;
@@ -319,7 +360,13 @@ export class PatientDetailComponent implements OnInit {
         this.symptomsLoading = false;
         this.changeDetector.markForCheck();
       },
-      error: () => { this.symptoms = []; this.symptomsFailed = true; this.symptomsLoading = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => {
+        this.symptoms = [];
+        this.symptomsFailed = true;
+        this.symptomsError = this.apiErrorMessage(error, 'Belirti kayıtları');
+        this.symptomsLoading = false;
+        this.changeDetector.markForCheck();
+      }
     });
   }
 
@@ -327,6 +374,7 @@ export class PatientDetailComponent implements OnInit {
     if (!this.range) return;
     this.timelineLoading = true;
     this.timelineFailed = false;
+    this.timelineError = '';
     this.api.patientHealthTimeline(this.patientId, this.range.fromUtc, this.range.toUtc, this.timelinePage, this.timelinePageSize).subscribe({
       next: result => {
         this.timeline = result;
@@ -336,7 +384,14 @@ export class PatientDetailComponent implements OnInit {
         this.timelineLoading = false;
         this.changeDetector.markForCheck();
       },
-      error: () => { this.timeline = null; this.timelineItems = []; this.timelineFailed = true; this.timelineLoading = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => {
+        this.timeline = null;
+        this.timelineItems = [];
+        this.timelineFailed = true;
+        this.timelineError = this.apiErrorMessage(error, 'Sağlık zaman çizelgesi');
+        this.timelineLoading = false;
+        this.changeDetector.markForCheck();
+      }
     });
   }
 
@@ -346,13 +401,19 @@ export class PatientDetailComponent implements OnInit {
     this.measurementError = '';
     this.measurementsApi.summary(this.patientId, this.range).subscribe({
       next: result => { this.measurementRows = result.types; this.measurementsLoading = false; this.changeDetector.markForCheck(); },
-      error: () => { this.measurementRows = []; this.measurementError = 'Ölçüm özeti yüklenemedi.'; this.measurementsLoading = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => {
+        this.measurementRows = [];
+        this.measurementError = this.apiErrorMessage(error, 'Ölçüm özeti');
+        this.measurementsLoading = false;
+        this.changeDetector.markForCheck();
+      }
     });
   }
 
   loadPlans(): void {
     this.plansLoading = true;
     this.plansFailed = false;
+    this.plansError = '';
     this.carePlansApi.list(this.patientId, 'all', this.planPage, this.planPageSize).subscribe({
       next: result => {
         this.plans = result.items;
@@ -362,7 +423,13 @@ export class PatientDetailComponent implements OnInit {
         this.plansLoading = false;
         this.changeDetector.markForCheck();
       },
-      error: () => { this.plans = []; this.plansFailed = true; this.plansLoading = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => {
+        this.plans = [];
+        this.plansFailed = true;
+        this.plansError = this.apiErrorMessage(error, 'Bakım planları');
+        this.plansLoading = false;
+        this.changeDetector.markForCheck();
+      }
     });
   }
 
@@ -397,6 +464,20 @@ export class PatientDetailComponent implements OnInit {
     return ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'][type] ?? `Ölçüm türü ${type}`;
   }
   planStatus(status: number): string { return ['Taslak', 'Etkin', 'Duraklatıldı', 'Tamamlandı', 'İptal edildi'][status] ?? 'Bilinmeyen durum'; }
+
+  private apiErrorMessage(error: unknown, section: string): string {
+    if (!(error instanceof HttpErrorResponse)) return `${section} yüklenemedi.`;
+    if (error.status === 0) return `API sunucusuna ulaşılamıyor (${environment.apiUrl}). API'nin çalıştığını kontrol edin.`;
+    if (error.status === 401) return 'Oturum doğrulanamadı. Yeniden giriş yapın.';
+    if (error.status === 403) return `${section} için görüntüleme yetkiniz yok.`;
+    if (error.status === 404) return `${section} bulunamadı.`;
+    if (error.status >= 500) return `${section} servisi hata verdi (HTTP ${error.status}). Daha sonra tekrar deneyin.`;
+    return `${section} yüklenemedi (HTTP ${error.status}).`;
+  }
+
+  private isRetryable(error: unknown): boolean {
+    return error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
+  }
 
   private validRange(fromValue: string, toValue: string): MeasurementRange | null {
     const from = new Date(fromValue);

@@ -38,7 +38,8 @@
 .severity, .plan-status { padding: .2rem .55rem; border: 1px solid var(--border); border-radius: 999px; font-size: .8rem; font-weight: 650; }
 .severity { border-color: var(--notice-border); background: var(--notice-bg); }
 .pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; margin-top: 1rem; text-align: center; }
-.patient-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border: 1px solid var(--alert-border); border-radius: 8px; background: var(--alert-bg); color: var(--alert-text); }
+.patient-error p { flex: 1 1 18rem; margin: 0; }
+.summary-card button { justify-self: start; padding: .45rem .7rem; border: 1px solid var(--input-border); border-radius: 7px; background: var(--button-bg); color: var(--text); font-weight: 600; }
 @media (max-width: 600px) {
   .patient-header { align-items: flex-start; }
   .profile-action { width: 100%; }
