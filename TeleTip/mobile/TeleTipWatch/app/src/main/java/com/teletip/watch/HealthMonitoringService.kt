@@ -29,6 +29,8 @@ import java.util.concurrent.ExecutionException
 class HealthMonitoringService : Service() {
 	private val callbackExecutor by lazy { ContextCompat.getMainExecutor(this) }
 	private var publisher: MqttTelemetryPublisher? = null
+	private var apiClient: TeleTipApiClient? = null
+	private val apiExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 	private var exerciseCallback: ExerciseUpdateCallback? = null
 	private var deviceId: UUID = UUID.randomUUID()
 	private var lastHeartRate: Double? = null
@@ -46,6 +48,16 @@ class HealthMonitoringService : Service() {
 		if (intent?.action != ACTION_START) return START_NOT_STICKY
 
 		startForeground(NOTIFICATION_ID, createNotification("Bağlantılar hazırlanıyor"))
+		val apiUrl = intent.getStringExtra(EXTRA_API_URL).orEmpty()
+		val token = intent.getStringExtra(EXTRA_TOKEN).orEmpty()
+		if (apiUrl.isNotBlank() && token.isNotBlank()) {
+			deviceId = runCatching { UUID.fromString(intent.getStringExtra(EXTRA_DEVICE)) }.getOrDefault(UUID.randomUUID())
+			apiClient = TeleTipApiClient(apiUrl, token)
+			publisher?.disconnect()
+			publisher = null
+			startExercise()
+			return START_NOT_STICKY
+		}
 		val brokerUrl = intent.getStringExtra(EXTRA_BROKER).orEmpty()
 		val tenantId = intent.getStringExtra(EXTRA_TENANT).orEmpty()
 		val patientId = runCatching { UUID.fromString(intent.getStringExtra(EXTRA_PATIENT)) }.getOrNull()
@@ -157,6 +169,18 @@ class HealthMonitoringService : Service() {
 	}
 
 	private fun publishMeasurement(measurement: WatchMeasurement) {
+		val client = apiClient
+		if (client != null) {
+			apiExecutor.execute {
+				try {
+					client.postMeasurement(deviceId, measurement)
+					updateNotification("Son veri: ${measurement.type} ${measurement.value}")
+				} catch (error: Exception) {
+					updateNotification("Sunucu gönderim hatası: ${error.message}")
+				}
+			}
+			return
+		}
 		publisher?.publish(measurement) { result ->
 			result.fold(
 				onSuccess = { updateNotification("Son veri: ${measurement.type} ${measurement.value}") },
@@ -240,6 +264,7 @@ class HealthMonitoringService : Service() {
 	}
 
 	override fun onDestroy() {
+		apiExecutor.shutdown()
 		publisher?.disconnect()
 		super.onDestroy()
 	}
@@ -253,6 +278,8 @@ class HealthMonitoringService : Service() {
 		const val EXTRA_DEVICE = "device"
 		const val EXTRA_USERNAME = "username"
 		const val EXTRA_PASSWORD = "password"
+		const val EXTRA_API_URL = "apiUrl"
+		const val EXTRA_TOKEN = "token"
 		private const val CHANNEL_ID = "teletip-health-monitoring"
 		private const val NOTIFICATION_ID = 1002
 		private const val STOP_REQUEST_CODE = 1003

@@ -562,7 +562,7 @@ class MainActivity : ComponentActivity() {
 	}
 
 	private fun requestMonitoringPermissions() {
-		if (!saveConfiguration()) return
+		if (backendClient() == null && !saveConfiguration()) return
 		val foregroundPermissions = mutableListOf<String>()
 		val heartRatePermission = if (Build.VERSION.SDK_INT >= 36) {
 			"android.permission.health.READ_HEART_RATE"
@@ -595,6 +595,16 @@ class MainActivity : ComponentActivity() {
 	}
 
 	private fun startMonitoringService() {
+		if (backendClient() != null) {
+			val intent = Intent(this, HealthMonitoringService::class.java)
+				.setAction(HealthMonitoringService.ACTION_START)
+				.putExtra(HealthMonitoringService.EXTRA_API_URL, apiUrlInput.text.toString().trim().trimEnd('/'))
+				.putExtra(HealthMonitoringService.EXTRA_TOKEN, accessTokenInput.text.toString().trim())
+				.putExtra(HealthMonitoringService.EXTRA_DEVICE, deviceId.toString())
+			ContextCompat.startForegroundService(this, intent)
+			showStatus("Canlı ölçüm TeleTip sunucusuna gönderiliyor; kalıcı bildirimi kontrol edin.")
+			return
+		}
 		val config = currentConfiguration() ?: return
 		val intent = Intent(this, HealthMonitoringService::class.java)
 			.setAction(HealthMonitoringService.ACTION_START)
