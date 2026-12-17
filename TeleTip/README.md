@@ -1358,6 +1358,17 @@ Galaxy Watch 8 uygulaması Health Services üzerinden canlı nabız alır. Andro
 2. **Saati sunucuya kaydet:** `POST /api/iot/devices` ile saat, ekrandaki **Cihaz kayıt kimliği** (`deviceId`) ile cihaz olarak kaydedilir. Aynı kimlik zaten varsa (409) saat “zaten kayıtlı” olarak gösterilir; plan kotası dolduysa 402 döner.
 3. **Ölçüm gönderimi:** Giriş yapılmışsa canlı nabız/adım (`HealthMonitoringService`) ve Health Connect içe aktarımı ölçümleri `POST /api/iot/devices/{id}/measurements` ile gönderir. Giriş yapılmamışsa MQTT yolu kullanılır; REST modunda MQTT ayarı gerekmez.
 
+**Saatin giriş bilgileri (yalnızca yerel geliştirme/test):** Saat, TeleTip'te kayıtlı bir **hasta (`Patient`) hesabıyla** giriş yapar; cihaz bu hastaya bağlanır ve ölçümler onun adına kaydedilir. Yerel testte kullanılan örnek hesap:
+
+| Alan | Değer |
+|------|-------|
+| Sunucu adresi | `http://10.0.2.2:5270` (emülatör) veya gerçek saatte bilgisayarın LAN adresi |
+| E-posta | `watch1542526593@test.local` |
+| Hesap şifresi | `WatchTest!2345` |
+| Kurum kodu (isteğe bağlı) | Boşsa varsayılan kurum (`tenant-1`) kullanılır |
+
+Bu hesap yalnızca yerel veritabanında geliştirme için oluşturulmuştur; kendi hastanızı `POST /api/auth/register` (rol `Patient`) veya web arayüzündeki kayıt ekranıyla oluşturup onun e-posta/şifresini kullanabilirsiniz. Şifre en az 12 karakter olmalıdır. Üretimde bu örnek hesabı kullanmayın ve şifreleri README'ye yazmayın.
+
 Android emülatöründe sunucu adresi `http://10.0.2.2:5270`'tir (geliştirme için manifestte `usesCleartextTraffic` açıktır; üretimde HTTPS kullanın). Saatte yazı yazmak zor olduğundan **yalnızca debug derlemede** uygulama `adb` extra'larıyla otomatik giriş yapıp saati kaydedebilir:
 
 ```powershell
