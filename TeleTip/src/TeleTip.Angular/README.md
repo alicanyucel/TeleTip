@@ -202,6 +202,25 @@ Bu komut projeyi derler ve derleme çıktılarını `dist/` klasörüne kaydeder
 ng test
 ```
 
+### Test coverage kalitesi
+
+Coverage için `@vitest/coverage-v8` geliştirme bağımlılığı kullanılır:
+
+```bash
+npm test -- --watch=false --coverage
+```
+
+Son ölçüm (61 test dosyası, 136 test, hepsi geçti):
+
+| Metrik | Yüzde |
+| --- | --- |
+| Satır (Lines) | %56,09 (4139/7378) |
+| İfade (Statements) | %46,18 (6653/14406) |
+| Dal (Branches) | %40,22 (2212/5499) |
+| Fonksiyon (Functions) | %36 |
+
+Bu oranlar mevcut durumdur; bileşen şablonlarının ve yeni ekranların (ör. bakım toplantısı görüntülü görüşmesi) birçoğu henüz birim testiyle kapsanmaz, bu yüzden kapsam artırılmalıdır. Ayrıntılı HTML rapor `coverage/` klasörüne yazılır (git'e eklenmez).
+
 ## Uçtan uca testleri çalıştırma
 
 Uçtan uca test için:
