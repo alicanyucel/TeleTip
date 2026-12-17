@@ -60,10 +60,10 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
             return Forbid();
 
         var devices = await db.IoTDevices.AsNoTracking()
-            .Where(device => identity.Role == ApiParticipantRole.Doctor
+            .Where(device => identity.IsAdmin || (identity.Role == ApiParticipantRole.Doctor
                 ? db.TelemedicineConsultations.Any(consultation =>
                     consultation.DoctorId == identity.UserId && consultation.PatientId == device.PatientId)
-                : device.PatientId == identity.UserId)
+                : device.PatientId == identity.UserId))
             .ToListAsync(ct);
 
         return Ok(devices);

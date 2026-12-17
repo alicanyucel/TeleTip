@@ -298,6 +298,7 @@ export const authEnglish: Record<string, string> = {
   'Aboneliğim': 'My subscription',
   'Klinik yönetim': 'Clinical management',
   'IoT cihazlarını yönet': 'Manage IoT devices',
+  'Yeni cihaz ekle': 'Add new device',
   'Radyoloji': 'Radiology',
   'Analizler': 'Analyses',
   'Bakım planları': 'Care plans',
