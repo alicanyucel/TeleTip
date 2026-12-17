@@ -35,6 +35,8 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
         if (request.DeviceId.HasValue && await db.IoTDevices.IgnoreQueryFilters()
                 .AnyAsync(device => device.Id == request.DeviceId.Value, ct))
             return Conflict("A device with this ID is already registered.");
+        if (await SerialNumberExistsAsync(request.SerialNumber, null, ct))
+            return Conflict("A device with this serial number is already registered.");
 
         var result = await sender.Send(new CreateIoTDeviceCommand(
             request.PatientId, request.Name, request.SerialNumber, request.Type, request.DeviceId), ct);
@@ -90,6 +92,8 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
         var device = await GetTrackedAuthorizedDeviceAsync(id, ct);
         if (device is null) return NotFound();
         if (!device.IsActive) return Conflict("Inactive devices cannot be updated.");
+        if (await SerialNumberExistsAsync(request.SerialNumber, id, ct))
+            return Conflict("A device with this serial number is already registered.");
 
         var result = device.UpdateDetails(request.Name, request.SerialNumber, request.Type);
         if (result.IsFailure) return BadRequest(result.Error);
@@ -206,6 +210,13 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
         }
 
         return device;
+    }
+
+    private Task<bool> SerialNumberExistsAsync(string serialNumber, Guid? exceptId, CancellationToken ct)
+    {
+        var serial = serialNumber.Trim();
+        return db.IoTDevices.IgnoreQueryFilters()
+            .AnyAsync(device => !device.IsDeleted && device.SerialNumber == serial && device.Id != exceptId, ct);
     }
 
     public sealed record RegisterIoTDeviceRequest(
