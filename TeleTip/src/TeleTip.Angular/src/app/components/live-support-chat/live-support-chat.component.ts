@@ -320,6 +320,7 @@ export class LiveSupportChatComponent implements OnDestroy {
     if (this.listening) {
       this.localSpeech.finish(message => {
         this.listening = false;
+        this.voiceBusy = false;
         this.voiceStatus = message;
         this.changeDetector.markForCheck();
       });
@@ -369,6 +370,7 @@ export class LiveSupportChatComponent implements OnDestroy {
     this.voicePreferenceSet = true;
     if (this.spokenReplies) {
       this.spokenReplies = false;
+      this.speechOperation++;
       window.speechSynthesis?.cancel();
       this.voiceStatus = 'Sesli yanıt kapatıldı.';
       return;
@@ -381,7 +383,7 @@ export class LiveSupportChatComponent implements OnDestroy {
   private localVoice(): SpeechSynthesisVoice | undefined {
     const language = this.voiceLocale.split('-')[0];
     return window.speechSynthesis?.getVoices().find(voice =>
-      voice.localService && voice.lang.toLowerCase().startsWith(language + '-'));
+      voice.localService && (voice.lang.toLowerCase() === language || voice.lang.toLowerCase().startsWith(language + '-')));
   }
 
   private speak(text: string): void {
@@ -558,7 +560,7 @@ export class LiveSupportChatComponent implements OnDestroy {
     }).subscribe({
       next: response => {
         this.typing = false;
-        this.conversation = [...messages, { role: 'assistant', content: response.text }].slice(-9);
+        this.conversation = [...messages, { role: 'assistant' as const, content: response.text }].slice(-9);
         this.entries.push({ id: this.nextId++, sender: 'bot', text: response.text, time: new Date() });
         this.speak(response.text);
         this.changeDetector.markForCheck();

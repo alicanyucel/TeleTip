@@ -12,6 +12,7 @@ export class LocalSpeechService {
   private processor: ScriptProcessorNode | null = null;
   private silence: GainNode | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private cancelLoading: (() => void) | null = null;
 
   async start(language: 'tr' | 'en', onText: (text: string) => void, onError: (message: string) => void): Promise<boolean> {
     this.cancel();
@@ -30,16 +31,27 @@ export class LocalSpeechService {
       const model = new Model(url, -1);
       this.model = model;
       await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('model-timeout')), 120000);
+        const cleanup = (): void => {
+          clearTimeout(timeout);
+          this.cancelLoading = null;
+        };
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error('model-timeout'));
+        }, 120000);
+        this.cancelLoading = () => {
+          cleanup();
+          reject(new Error('model-cancelled'));
+        };
         model.on('load', event => {
           if (event.event !== 'load') return;
-          clearTimeout(timeout);
+          cleanup();
           if (event.result) resolve();
           else reject(new Error('model-load'));
         });
         model.on('error', event => {
           if (event.event !== 'error') return;
-          clearTimeout(timeout);
+          cleanup();
           reject(new Error(event.error));
         });
       });
@@ -97,6 +109,7 @@ export class LocalSpeechService {
 
   cancel(): void {
     this.generation++;
+    this.cancelLoading?.();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (this.processor) this.processor.onaudioprocess = null;
