@@ -31,7 +31,7 @@ describe('PersonalityAssessmentComponent', () => {
       imports: [PersonalityAssessmentComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { session: () => ({ role: 'Patient' }), isDemo: () => false } },
+        { provide: AuthService, useValue: { session: () => ({ role: 'Operator' }), isDemo: () => false } },
         { provide: PersonalityAssessmentService, useValue: { questions: () => of(definition), latest: () => of(null) } }
       ]
     });

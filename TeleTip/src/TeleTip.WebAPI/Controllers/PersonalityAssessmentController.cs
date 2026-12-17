@@ -10,13 +10,13 @@ using MyProject.WebAPI.Security;
 namespace MyProject.WebAPI.Controllers;
 
 [ApiController]
-[Authorize(Policy = "Patient")]
+[Authorize]
 [Route("api/personality-assessment")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PersonalityAssessmentController(AppDbContext db) : ControllerBase
 {
     private const string Disclaimer =
-        "Bu özgün öz değerlendirme tanı koymaz, klinik test değildir ve NEO-PI-R değildir. Sonuçlar yalnızca bu formdaki yanıtlarının özetidir.";
+        "Kendini ve günlük eğilimlerini daha iyi tanıman için hazırlanmış özgün bir öz değerlendirme. Sonuçların, yanıtlarına dayalı kişisel bir özettir.";
 
     [HttpGet("questions")]
     [ProducesResponseType(typeof(IReadOnlyList<PersonalityQuestion>), StatusCodes.Status200OK)]
@@ -44,7 +44,7 @@ public sealed class PersonalityAssessmentController(AppDbContext db) : Controlle
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetLatest(CancellationToken ct)
     {
-        if (!TryGetPatient(out var userId))
+        if (!TryGetUser(out var userId))
             return Forbid();
 
         var result = await db.PersonalityAssessments
@@ -63,7 +63,7 @@ public sealed class PersonalityAssessmentController(AppDbContext db) : Controlle
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Submit([FromBody] SubmitPersonalityAssessmentRequest? request, CancellationToken ct)
     {
-        if (!TryGetPatient(out var userId))
+        if (!TryGetUser(out var userId))
             return Forbid();
 
         if (request?.Answers is null || request.Answers.Count != PersonalityQuestionnaire.QuestionCount)
@@ -118,12 +118,10 @@ public sealed class PersonalityAssessmentController(AppDbContext db) : Controlle
         return CreatedAtAction(nameof(GetLatest), null, result);
     }
 
-    private bool TryGetPatient(out Guid userId)
+    private bool TryGetUser(out Guid userId)
     {
         userId = Guid.Empty;
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
-            return false;
-        if (identity.Role != MyProject.WebAPI.Contracts.ConsultationParticipantRole.Patient)
             return false;
 
         userId = identity.UserId;

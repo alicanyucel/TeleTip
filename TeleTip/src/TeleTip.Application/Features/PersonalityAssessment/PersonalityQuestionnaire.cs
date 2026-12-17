@@ -352,7 +352,7 @@ Bir yakınımla aram bozulduğunda bunu içimde taşırım.
         return new PersonalityQuestionnaireResult(
             QuestionCount,
             completedAtUtc,
-            "Bu özgün öz değerlendirme tanı koymaz, klinik test değildir ve NEO-PI-R değildir. Sonuçlar yalnızca bu formdaki yanıtlarının özetidir.",
+            "Kendini ve günlük eğilimlerini daha iyi tanıman için hazırlanmış özgün bir öz değerlendirme. Sonuçların, yanıtlarına dayalı kişisel bir özettir.",
             scores);
     }
 

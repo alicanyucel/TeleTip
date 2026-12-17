@@ -71,15 +71,15 @@ import {
         }
       </header>
 
-      <p class="notice"><strong>Bilgilendirme:</strong> Bu özgün öz değerlendirme bir tanı veya klinik test değildir; NEO-PI-R değildir. Yanıtların hesabında saklanır; bu özellik sonuçlarını doktorlarla paylaşmaz.</p>
+      <p class="notice"><strong>Kendini keşfetmeye hazır mısın?</strong> Bu değerlendirme, günlük hayattaki eğilimlerini fark etmene yardımcı olur. Soruları içtenlikle yanıtla; tamamladığında yanıtlarına dayalı kişisel özetini göreceksin. Yanıtların hesabına kaydedilir ve istediğin zaman yeniden çözebilirsin.</p>
 
-      @if (auth.session()?.role !== 'Patient') {
+      @if (!auth.session() || auth.isDemo()) {
         <section class="panel">
           @if (!auth.session()) {
             <p>Bu testi kullanmak için hesabına giriş yap.</p>
             <a routerLink="/login">Giriş yap</a>
           } @else {
-            <p>Bu kişisel değerlendirme yalnızca hasta hesabıyla kullanılabilir.</p>
+            <p>Bu değerlendirme için gerçek bir kullanıcı hesabıyla giriş yapmalısın.</p>
           }
         </section>
       } @else if (loading) {
@@ -199,11 +199,11 @@ export class PersonalityAssessmentComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.auth.session()?.role === 'Patient' && !this.auth.isDemo()) this.load();
+    if (this.auth.session() && !this.auth.isDemo()) this.load();
   }
 
   load(): void {
-    if (this.auth.session()?.role !== 'Patient' || this.loading) return;
+    if (!this.auth.session() || this.auth.isDemo() || this.loading) return;
     this.loading = true;
     this.error = '';
     this.historyError = '';
