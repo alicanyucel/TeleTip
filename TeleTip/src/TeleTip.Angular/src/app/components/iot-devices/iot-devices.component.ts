@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+﻿import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -19,63 +19,63 @@ import { TranslatePipe } from '../../pipe/translate.pipe';
   selector: 'app-iot-devices',
   imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, TranslatePipe],
   template: `
-    <a routerLink="/dashboard">← {{ 'Genel bakış' | t }}</a>
-    <h1>{{ 'IoT cihazları' | t }}</h1>
-    @if (failed) { <p role="alert">{{ 'Cihazlar yüklenemedi.' | t }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
-    @if (patientsFailed) { <p role="alert">{{ 'Hasta listesi yüklenemedi.' | t }} <button type="button" (click)="loadPatients()">{{ 'Tekrar dene' | t }}</button></p> }
+    <a routerLink="/dashboard">â† {{ 'Genel bakÄ±ÅŸ' | t }}</a>
+    <h1>{{ 'IoT cihazlarÄ±' | t }}</h1>
+    @if (failed) { <p role="alert">{{ 'Cihazlar yÃ¼klenemedi.' | t }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
+    @if (patientsFailed) { <p role="alert">{{ 'Hasta listesi yÃ¼klenemedi.' | t }} <button type="button" (click)="loadPatients()">{{ 'Tekrar dene' | t }}</button></p> }
     <form class="form-card" #deviceForm="ngForm" (ngSubmit)="deviceForm.valid && save()">
-      <h2>{{ (editingId ? 'Cihazı düzenle' : 'Cihaz kaydet') | t }}</h2>
+      <h2>{{ (editingId ? 'CihazÄ± dÃ¼zenle' : 'Cihaz kaydet') | t }}</h2>
       @if ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && !editingId) {
         <label>{{ 'Hasta' | t }}<select name="patientId" [(ngModel)]="patientId" required>
-          <option value="">{{ 'Hasta seçin' | t }}</option>
+          <option value="">{{ 'Hasta seÃ§in' | t }}</option>
           @for (patient of patients; track patient.id) {
             <option [value]="patient.id">{{ patient.firstName }} {{ patient.lastName }}</option>
           }
         </select></label>
       }
-      <label>{{ 'Cihaz adı' | t }}<input name="name" [(ngModel)]="form.name" maxlength="150" required></label>
-      <label>{{ 'Seri numarası' | t }}<input name="serialNumber" [(ngModel)]="form.serialNumber" maxlength="150" required></label>
-      <label>{{ 'Cihaz türü' | t }}<select name="type" [(ngModel)]="form.type">
-        <option [ngValue]="0">{{ 'Akıllı saat' | t }}</option><option [ngValue]="1">{{ 'Tansiyon ölçer' | t }}</option><option [ngValue]="2">{{ 'Şeker ölçer' | t }}</option>
+      <label>{{ 'Cihaz adÄ±' | t }}<input name="name" [(ngModel)]="form.name" maxlength="150" required></label>
+      <label>{{ 'Seri numarasÄ±' | t }}<input name="serialNumber" [(ngModel)]="form.serialNumber" maxlength="150" required></label>
+      <label>{{ 'Cihaz tÃ¼rÃ¼' | t }}<select name="type" [(ngModel)]="form.type">
+        <option [ngValue]="0">{{ 'AkÄ±llÄ± saat' | t }}</option><option [ngValue]="1">{{ 'Tansiyon Ã¶lÃ§er' | t }}</option><option [ngValue]="2">{{ 'Åeker Ã¶lÃ§er' | t }}</option>
       </select></label>
       <button type="submit" class="primary" [disabled]="deviceForm.invalid || saving || ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && !editingId && patientsFailed)">{{ 'Kaydet' | t }}</button>
-      @if (editingId) { <button type="button" (click)="resetForm()">{{ 'Vazgeç' | t }}</button> }
+      @if (editingId) { <button type="button" (click)="resetForm()">{{ 'VazgeÃ§' | t }}</button> }
     </form>
-    @if (loading) { <p>{{ 'Cihazlar yükleniyor…' | t }}</p> }
-    @if (!loading && !failed && devices.length === 0) { <p>{{ 'Cihaz bulunamadı.' | t }}</p> }
+    @if (loading) { <p>{{ 'Cihazlar yÃ¼kleniyorâ€¦' | t }}</p> }
+    @if (!loading && !failed && devices.length === 0) { <p>{{ 'Cihaz bulunamadÄ±.' | t }}</p> }
     <app-search-box [label]="'Cihazlarda ara' | t" [(query)]="deviceQuery" [(page)]="devicePage" [paginate]="true"
       [count]="(devices | search:deviceQuery:['name', 'serialNumber']).length" />
     @for (device of (devices | search:deviceQuery:['name', 'serialNumber'] | paginate:devicePage); track device.id) {
       <article class="card list-item">
         <strong>{{ device.name }}</strong>
-        <span>{{ device.serialNumber }} · {{ deviceTypes[device.type] ? (deviceTypes[device.type] | t) : device.type }} · {{ (device.isActive ? 'Aktif' : 'Pasif') | t }}</span>
+        <span>{{ device.serialNumber }} Â· {{ deviceTypes[device.type] ? (deviceTypes[device.type] | t) : device.type }} Â· {{ (device.isActive ? 'Aktif' : 'Pasif') | t }}</span>
         <div class="toolbar">
-          <button type="button" (click)="select(device)">{{ 'Ölçümler' | t }}</button>
+          <button type="button" (click)="select(device)">{{ 'Ã–lÃ§Ã¼mler' | t }}</button>
           @if (device.isActive) {
-            <button type="button" (click)="edit(device)">{{ 'Düzenle' | t }}</button>
-            <button type="button" [disabled]="saving" (click)="remove(device)">{{ 'Cihazı sil' | t }}</button>
+            <button type="button" (click)="edit(device)">{{ 'DÃ¼zenle' | t }}</button>
+            <button type="button" [disabled]="saving" (click)="remove(device)">{{ 'CihazÄ± sil' | t }}</button>
           }
         </div>
       </article>
     }
     @if (selected; as device) {
       <section>
-        <h2>{{ device.name }} {{ 'ölçümleri' | t }}</h2>
-        @if (measurementsFailed) { <p role="alert">{{ 'Ölçümler yüklenemedi.' | t }} <button type="button" (click)="loadMeasurements()">{{ 'Tekrar dene' | t }}</button></p> }
+        <h2>{{ device.name }} {{ 'Ã¶lÃ§Ã¼mleri' | t }}</h2>
+        @if (measurementsFailed) { <p role="alert">{{ 'Ã–lÃ§Ã¼mler yÃ¼klenemedi.' | t }} <button type="button" (click)="loadMeasurements()">{{ 'Tekrar dene' | t }}</button></p> }
         @if (device.isActive) {
           <form class="form-card" #measurementForm="ngForm" (ngSubmit)="measurementForm.valid && addMeasurement()">
-            <label>{{ 'Ölçüm türü' | t }}<select name="measurementType" [(ngModel)]="measurementType">
-              <option [ngValue]="0">{{ 'Nabız' | t }}</option><option [ngValue]="1">{{ 'Tansiyon' | t }}</option><option [ngValue]="2">{{ 'Kan şekeri' | t }}</option>
-              <option [ngValue]="3">{{ 'Oksijen satürasyonu' | t }}</option><option [ngValue]="4">{{ 'Vücut sıcaklığı' | t }}</option><option [ngValue]="5">{{ 'Adım' | t }}</option>
+            <label>{{ 'Ã–lÃ§Ã¼m tÃ¼rÃ¼' | t }}<select name="measurementType" [(ngModel)]="measurementType">
+              <option [ngValue]="0">{{ 'NabÄ±z' | t }}</option><option [ngValue]="1">{{ 'Tansiyon' | t }}</option><option [ngValue]="2">{{ 'Kan ÅŸekeri' | t }}</option>
+              <option [ngValue]="3">{{ 'Oksijen satÃ¼rasyonu' | t }}</option><option [ngValue]="4">{{ 'VÃ¼cut sÄ±caklÄ±ÄŸÄ±' | t }}</option><option [ngValue]="5">{{ 'AdÄ±m' | t }}</option>
             </select></label>
-            <label>{{ 'Değer' | t }}<input type="number" name="value" [(ngModel)]="measurementValue" min="0" required></label>
+            <label>{{ 'DeÄŸer' | t }}<input type="number" name="value" [(ngModel)]="measurementValue" min="0" required></label>
             <label>{{ 'Birim' | t }}<input name="unit" [(ngModel)]="unit" maxlength="30" required></label>
-            <label>{{ 'Ölçüm zamanı' | t }}<input type="datetime-local" name="measuredAt" [(ngModel)]="measuredAt" required></label>
-            <button type="submit" class="primary" [disabled]="measurementForm.invalid || saving">{{ 'Ölçümü kaydet' | t }}</button>
+            <label>{{ 'Ã–lÃ§Ã¼m zamanÄ±' | t }}<input type="datetime-local" name="measuredAt" [(ngModel)]="measuredAt" required></label>
+            <button type="submit" class="primary" [disabled]="measurementForm.invalid || saving">{{ 'Ã–lÃ§Ã¼mÃ¼ kaydet' | t }}</button>
           </form>
         }
-        @if (!measurementsFailed && measurements.length === 0) { <p>{{ 'Ölçüm bulunamadı.' | t }}</p> }
-        <app-search-box [label]="'Ölçümlerde ara' | t" [(query)]="measurementQuery" [pageOnly]="true"
+        @if (!measurementsFailed && measurements.length === 0) { <p>{{ 'Ã–lÃ§Ã¼m bulunamadÄ±.' | t }}</p> }
+        <app-search-box [label]="'Ã–lÃ§Ã¼mlerde ara' | t" [(query)]="measurementQuery" [pageOnly]="true"
           [count]="(measurements | search:measurementQuery:['value', 'unit']).length" />
         @for (item of (measurements | search:measurementQuery:['value', 'unit']); track item.id) {
           <article class="card list-item">
@@ -84,8 +84,8 @@ import { TranslatePipe } from '../../pipe/translate.pipe';
           </article>
         }
         <div class="toolbar">
-          <button type="button" [disabled]="page <= 1" (click)="page = page - 1; loadMeasurements()">{{ 'Önceki' | t }}</button>
-          <span>{{ 'Sayfa' | t }} {{ page }} · {{ total }} {{ 'ölçüm' | t }}</span>
+          <button type="button" [disabled]="page <= 1" (click)="page = page - 1; loadMeasurements()">{{ 'Ã–nceki' | t }}</button>
+          <span>{{ 'Sayfa' | t }} {{ page }} Â· {{ total }} {{ 'Ã¶lÃ§Ã¼m' | t }}</span>
           <button type="button" [disabled]="page * pageSize >= total" (click)="page = page + 1; loadMeasurements()">{{ 'Sonraki' | t }}</button>
         </div>
       </section>
@@ -93,8 +93,8 @@ import { TranslatePipe } from '../../pipe/translate.pipe';
   `
 })
 export class IoTDevicesComponent implements OnInit {
-  readonly deviceTypes = ['Akıllı saat', 'Tansiyon ölçer', 'Şeker ölçer'];
-  readonly measurementTypes = ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'];
+  readonly deviceTypes = ['AkÄ±llÄ± saat', 'Tansiyon Ã¶lÃ§er', 'Åeker Ã¶lÃ§er'];
+  readonly measurementTypes = ['NabÄ±z', 'Tansiyon', 'Kan ÅŸekeri', 'Oksijen satÃ¼rasyonu', 'VÃ¼cut sÄ±caklÄ±ÄŸÄ±', 'AdÄ±m'];
   devices: IoTDevice[] = [];
   deviceQuery = '';
   devicePage = 1;
@@ -154,14 +154,14 @@ export class IoTDevicesComponent implements OnInit {
   save(): void {
     const form = { ...this.form, name: this.form.name.trim(), serialNumber: this.form.serialNumber.trim() };
     if (!form.name || !form.serialNumber || (!this.editingId && !this.patientId)) {
-      this.toastr.error(this.language.translate('Hasta, cihaz adı ve seri numarası gereklidir.'));
+      this.toastr.error(this.language.translate('Hasta, cihaz adÄ± ve seri numarasÄ± gereklidir.'));
       return;
     }
     const request = this.editingId ? this.api.update(this.editingId, form) : this.api.create({ ...form, patientId: this.patientId });
     this.mutate(request, 'Cihaz kaydedildi.', () => { this.resetForm(); this.selected = null; this.load(); });
   }
   async remove(device: IoTDevice): Promise<void> {
-    const result = await Swal.fire({ title: this.language.translate('Cihaz silinsin mi?'), text: this.language.translate('Cihaz devre dışı bırakılır.'), icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Sil'), cancelButtonText: this.language.translate('Vazgeç') });
+    const result = await Swal.fire({ title: this.language.translate('Cihaz silinsin mi?'), text: this.language.translate('Cihaz devre dÄ±ÅŸÄ± bÄ±rakÄ±lÄ±r.'), icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Sil'), cancelButtonText: this.language.translate('VazgeÃ§') });
     if (!result.isConfirmed || this.saving) return;
     this.mutate(this.api.delete(device.id), 'Cihaz silindi.', () => {
       if (this.selected?.id === device.id) this.selected = null;
@@ -191,13 +191,13 @@ export class IoTDevicesComponent implements OnInit {
     const date = new Date(this.measuredAt);
     if (!this.selected || this.measurementValue === null || !Number.isFinite(this.measurementValue) ||
         this.measurementValue < 0 || !this.unit.trim() || !Number.isFinite(date.getTime())) {
-      this.toastr.error(this.language.translate('Geçerli bir değer, birim ve ölçüm zamanı girin.'));
+      this.toastr.error(this.language.translate('GeÃ§erli bir deÄŸer, birim ve Ã¶lÃ§Ã¼m zamanÄ± girin.'));
       return;
     }
     const id = this.selected.id;
     this.mutate(this.api.createMeasurement(id, {
       type: this.measurementType, value: this.measurementValue, unit: this.unit.trim(), measuredAt: date.toISOString()
-    }), 'Ölçüm kaydedildi.', () => {
+    }), 'Ã–lÃ§Ã¼m kaydedildi.', () => {
       this.measurementValue = null; this.unit = ''; this.measuredAt = '';
       if (this.selected?.id === id) { this.page = 1; this.loadMeasurements(); }
     });

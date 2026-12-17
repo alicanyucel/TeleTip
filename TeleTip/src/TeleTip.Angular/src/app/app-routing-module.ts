@@ -31,7 +31,7 @@ const routes: Routes = [
   { path: 'consultations/:id', component: ConsultationDetailComponent },
   { path: 'consultations', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Görüşmeler', resource: 'consultations' } },
   { path: 'waitlist', component: WaitlistComponent },
-  { path: 'devices', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Cihazlar', resource: 'devices' } },
+  { path: 'devices', redirectTo: 'iot-devices', pathMatch: 'full' },
   { path: 'iot-devices', component: IoTDevicesComponent },
   { path: 'measurements', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Ölçümler', resource: 'measurements' } },
   { path: 'measurement-insights', loadComponent: () => import('./components/measurement-insights/measurement-insights.component').then(module => module.MeasurementInsightsComponent) },
