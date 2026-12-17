@@ -28,6 +28,7 @@ public sealed class AuthControllerTests
             Email = "patient@example.com",
             Password = "A-strong-password-123",
             Role = "Patient",
+            PhoneNumber = "+90 555 123 45 67",
             DateOfBirth = new DateOnly(1990, 1, 1)
         };
 
@@ -69,6 +70,7 @@ public sealed class AuthControllerTests
             Email = "doctor@example.com",
             Password = "A-strong-password-123",
             Role = "Doctor",
+            PhoneNumber = "+90 555 123 45 67",
             Specialization = "Cardiology",
             LicenseNumber = "LIC-TEST-1",
             DoctorRegistrationKey = "doctor-invite-secret"
@@ -93,6 +95,7 @@ public sealed class AuthControllerTests
             Email = "doctor@example.com",
             Password = "A-strong-password-123",
             Role = "Doctor",
+            PhoneNumber = "+90 555 123 45 67",
             Specialization = "Cardiology",
             LicenseNumber = "LIC-TEST-1"
         }, CancellationToken.None);
@@ -113,7 +116,8 @@ public sealed class AuthControllerTests
             LastName = "Operator",
             Email = "operator@example.com",
             Password = "A-strong-password-123",
-            Role = "Operator"
+            Role = "Operator",
+            PhoneNumber = "+90 555 123 45 67"
         }, CancellationToken.None);
 
         result.Should().BeOfType<ForbidResult>();
@@ -133,6 +137,7 @@ public sealed class AuthControllerTests
             Email = "operator@example.com",
             Password = "A-strong-password-123",
             Role = "Operator",
+            PhoneNumber = "+90 555 123 45 67",
             OperatorRegistrationKey = "operator-invite-secret"
         }, CancellationToken.None);
 
@@ -154,6 +159,7 @@ public sealed class AuthControllerTests
             Email = "patient@example.com",
             Password = "A-strong-password-123",
             Role = "Patient",
+            PhoneNumber = "+90 555 123 45 67",
             DateOfBirth = new DateOnly(1990, 1, 1)
         }, CancellationToken.None);
 
@@ -193,6 +199,8 @@ public sealed class AuthControllerTests
             ["Jwt:SecretKey"] = "test-jwt-signing-secret-with-at-least-32-bytes"
         };
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        return new AuthController(db, configuration, new PasswordHasher<UserAccount>());
+        return new AuthController(db, configuration, new PasswordHasher<UserAccount>(),
+            new Microsoft.Extensions.Caching.Memory.MemoryCache(
+                new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()));
     }
 }

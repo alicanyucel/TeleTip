@@ -50,12 +50,25 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
 
+        public DbSet<Tenant> Tenants => Set<Tenant>();
+
         public string? CurrentTenantId => tenantService.GetCurrentTenantId();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
+            modelBuilder.Entity<Tenant>(tenant =>
+            {
+                tenant.HasQueryFilter(entity => !entity.IsDeleted);
+                tenant.Property(entity => entity.Slug).HasMaxLength(40).IsRequired();
+                tenant.Property(entity => entity.Name).HasMaxLength(200).IsRequired();
+                tenant.Property(entity => entity.PlanCode).HasMaxLength(20).IsRequired();
+                tenant.Property(entity => entity.PrimaryColor).HasMaxLength(7);
+                tenant.Property(entity => entity.LogoUrl).HasMaxLength(500);
+                tenant.Property(entity => entity.RegistrationKey).HasMaxLength(40).IsRequired();
+                tenant.HasIndex(entity => entity.Slug).IsUnique();
+            });
             modelBuilder.Entity<Product>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<UserAccount>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<Patient>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);

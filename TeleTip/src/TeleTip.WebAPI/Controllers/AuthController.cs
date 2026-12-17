@@ -52,12 +52,24 @@ public sealed class AuthController(
         if (role == "Doctor" &&
             (string.IsNullOrWhiteSpace(request.Specialization) || string.IsNullOrWhiteSpace(request.LicenseNumber)))
             return BadRequest(new ProblemDetails { Title = "Specialization and LicenseNumber are required for doctor registration." });
-        if (role == "Doctor" && !HasValidRegistrationKey(request.DoctorRegistrationKey, "Auth:DoctorRegistrationKey"))
+        var tenant = await TenantResolver.ResolveAsync(db, configuration, request.TenantSlug, ct);
+        if (tenant is null || !tenant.IsActive)
+            return BadRequest(new ProblemDetails { Title = "Kurum bulunamadı veya pasif." });
+        var tenantId = tenant.Slug;
+        var isDefaultTenant = tenantId == TenantResolver.DefaultSlug(configuration);
+
+        if (role == "Doctor" && !HasValidTenantKey(request.DoctorRegistrationKey, tenant, isDefaultTenant, "Auth:DoctorRegistrationKey"))
             return Forbid();
-        if (role == "Operator" && !HasValidRegistrationKey(request.OperatorRegistrationKey, "Auth:OperatorRegistrationKey"))
+        if (role == "Operator" && !HasValidTenantKey(request.OperatorRegistrationKey, tenant, isDefaultTenant, "Auth:OperatorRegistrationKey"))
             return Forbid();
 
-        var tenantId = configuration["Auth:TenantId"]!;
+        if (role is "Doctor" or "Patient")
+        {
+            var quotaError = await TenantResolver.CheckQuotaAsync(db, tenant, role, ct);
+            if (quotaError is not null)
+                return StatusCode(StatusCodes.Status402PaymentRequired, new ProblemDetails { Title = quotaError });
+        }
+
         var email = request.Email.Trim().Normalize(NormalizationForm.FormKC);
         var normalizedEmail = email.ToUpperInvariant();
         if (await db.UserAccounts.IgnoreQueryFilters()
@@ -127,7 +139,12 @@ public sealed class AuthController(
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
-        var tenantId = configuration["Auth:TenantId"]!;
+        var tenant = await TenantResolver.ResolveAsync(db, configuration, request.TenantSlug, ct);
+        if (tenant is null)
+            return Unauthorized(new ProblemDetails { Title = "Email or password is incorrect." });
+        if (!tenant.IsActive)
+            return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails { Title = "Bu kurumun hesabı askıya alınmış." });
+        var tenantId = tenant.Slug;
         var normalizedEmail = request.Email.Trim().Normalize(NormalizationForm.FormKC).ToUpperInvariant();
         var account = await db.UserAccounts.IgnoreQueryFilters()
             .SingleOrDefaultAsync(user => user.TenantId == tenantId &&
@@ -206,12 +223,12 @@ public sealed class AuthController(
         if (!CryptographicOperations.FixedTimeEquals(expectedHash, suppliedHash))
             return BadRequest(new ProblemDetails { Title = "QR doğrulama kodu geçersiz." });
 
-        var tenantId = configuration["Auth:TenantId"];
+        var tenantId = User.FindFirst("tenant_id")?.Value;
         if (string.IsNullOrWhiteSpace(tenantId))
-            tenantId = "tenant-1";
+            return Unauthorized();
 
         var account = await db.UserAccounts.IgnoreQueryFilters()
-            .SingleOrDefaultAsync(user => user.Id == identity.UserId && !user.IsDeleted, ct);
+            .SingleOrDefaultAsync(user => user.Id == identity.UserId && user.TenantId == tenantId && !user.IsDeleted, ct);
         if (account is null)
             return Unauthorized();
 
@@ -255,6 +272,17 @@ public sealed class AuthController(
             account.Id, account.Email, account.FirstName, account.LastName, account.Role);
     }
 
+    private bool HasValidTenantKey(string? suppliedKey, Tenant tenant, bool isDefaultTenant, string configurationKey)
+    {
+        if (string.IsNullOrWhiteSpace(suppliedKey))
+            return false;
+        var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(tenant.RegistrationKey));
+        var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(suppliedKey.Trim()));
+        if (CryptographicOperations.FixedTimeEquals(expectedHash, suppliedHash))
+            return true;
+        return isDefaultTenant && HasValidRegistrationKey(suppliedKey, configurationKey);
+    }
+
     private bool HasValidRegistrationKey(string? suppliedKey, string configurationKey)
     {
         var configuredKey = configuration[configurationKey];
@@ -282,6 +310,9 @@ public sealed class AuthController(
     /// </summary>
     public sealed class RegisterRequest
     {
+        [StringLength(40)]
+        public string? TenantSlug { get; init; }
+
         [Required, StringLength(100, MinimumLength = 1)]
         public string FirstName { get; init; } = string.Empty;
 
@@ -320,6 +351,9 @@ public sealed class AuthController(
     /// </summary>
     public sealed class LoginRequest
     {
+        [StringLength(40)]
+        public string? TenantSlug { get; init; }
+
         [Required, EmailAddress, StringLength(320)]
         public string Email { get; init; } = string.Empty;
 

@@ -66,7 +66,7 @@ public sealed class ConsultationAccessTests
     }
 
     [Theory]
-    [InlineData("Admin")]
+    [InlineData("Guest")]
     [InlineData("")]
     public void TryGetIdentity_WithUnsupportedOrMissingRole_ReturnsFalse(string role)
     {

@@ -38,13 +38,23 @@ export class AuthService {
   }
 
   login(request: LoginRequest) {
-    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, request)
+    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, { tenantSlug: this.tenantSlug || undefined, ...request })
       .pipe(tap(response => this.saveSession(response)));
   }
 
   register(request: RegisterRequest) {
-    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, request)
+    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, { tenantSlug: this.tenantSlug || undefined, ...request })
       .pipe(tap(response => this.saveSession(response)));
+  }
+
+  get tenantSlug(): string {
+    return localStorage.getItem('teletip.tenant') ?? '';
+  }
+
+  setTenantSlug(slug: string): void {
+    const value = slug.trim().toLowerCase();
+    if (value) localStorage.setItem('teletip.tenant', value);
+    else localStorage.removeItem('teletip.tenant');
   }
 
   createQrSession() {

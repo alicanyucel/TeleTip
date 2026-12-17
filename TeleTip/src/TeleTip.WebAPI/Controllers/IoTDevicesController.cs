@@ -38,6 +38,18 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
         if (await SerialNumberExistsAsync(request.SerialNumber, null, ct))
             return Conflict("A device with this serial number is already registered.");
 
+        var currentTenantId = User.FindFirst("tenant_id")?.Value;
+        if (!string.IsNullOrWhiteSpace(currentTenantId))
+        {
+            var tenant = await db.Tenants.FirstOrDefaultAsync(item => item.Slug == currentTenantId, ct);
+            if (tenant is not null)
+            {
+                var quotaError = await TenantResolver.CheckQuotaAsync(db, tenant, "Device", ct);
+                if (quotaError is not null)
+                    return StatusCode(StatusCodes.Status402PaymentRequired, new ProblemDetails { Title = quotaError });
+            }
+        }
+
         var result = await sender.Send(new CreateIoTDeviceCommand(
             request.PatientId, request.Name, request.SerialNumber, request.Type, request.DeviceId), ct);
         if (result.IsFailure)

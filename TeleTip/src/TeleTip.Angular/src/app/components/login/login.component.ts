@@ -15,6 +15,7 @@ import { LanguageService } from '../../services/language.service';
 export class LoginComponent implements OnDestroy {
   email = '';
   password = '';
+  tenant = '';
   loading = false;
   mode: 'password' | 'qr' = 'password';
   qrLoading = false;
@@ -35,7 +36,9 @@ export class LoginComponent implements OnDestroy {
     private readonly router: Router,
     private readonly route: ActivatedRoute,
     private readonly language: LanguageService,
-  ) {}
+  ) {
+    this.tenant = auth.tenantSlug;
+  }
 
   ngOnDestroy(): void {
     this.stopPolling();
@@ -177,6 +180,7 @@ export class LoginComponent implements OnDestroy {
   submit(): void {
     if (this.loading) return;
     this.loading = true;
+    this.auth.setTenantSlug(this.tenant);
     this.auth.login({ email: this.email, password: this.password }).subscribe({
       next: () => {
         this.loading = false;

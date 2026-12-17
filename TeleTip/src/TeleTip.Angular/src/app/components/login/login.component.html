@@ -33,6 +33,9 @@
 
   @if (mode === 'password') {
     <form class="login-form" #form="ngForm" (ngSubmit)="form.valid && submit()">
+      <label for="login-tenant">{{ 'Kurum kodu (isteğe bağlı)' | t }}
+        <input id="login-tenant" type="text" name="tenant" [(ngModel)]="tenant" autocomplete="organization" [placeholder]="'örn. klinik-adi' | t">
+      </label>
       <label for="login-email">{{ 'E-posta adresi' | t }}
         <input id="login-email" type="email" name="email" [(ngModel)]="email" required email autocomplete="username" [placeholder]="'ornek@eposta.com' | t">
       </label>
@@ -43,6 +46,7 @@
         <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
         {{ (loading ? 'Giriş yapılıyor…' : 'Güvenli giriş yap') | t }}
       </button>
+      <p class="tenant-link"><a routerLink="/register-clinic">{{ 'Kurumunuzu ücretsiz oluşturun' | t }}</a></p>
     </form>
   } @else {
     <div class="qr-box">

@@ -16,6 +16,8 @@ import { DicomComponent } from './components/dicom/dicom.component';
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: 'login', component: LoginComponent },
+  { path: 'register-clinic', loadComponent: () => import('./components/register-clinic/register-clinic.component').then(module => module.RegisterClinicComponent) },
+  { path: 'tenant', loadComponent: () => import('./components/tenant/tenant.component').then(module => module.TenantComponent) },
   { path: 'qr-approve', loadComponent: () => import('./components/qr-approve/qr-approve.component').then(module => module.QrApproveComponent) },
   { path: 'register', loadComponent: () => import('./components/register/register.component').then(module => module.RegisterComponent) },
   { path: 'dashboard', loadComponent: () => import('./components/dashboard/dashboard.component').then(module => module.DashboardComponent) },

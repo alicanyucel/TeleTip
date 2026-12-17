@@ -224,6 +224,7 @@ interface DashboardTaskSlice {
             <div class="links">
               <a routerLink="/patients"><i class="fa-solid fa-user" aria-hidden="true"></i> {{ 'Hastalarım' | t }}</a>
               <a routerLink="/iot-devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> {{ 'Cihazlar' | t }}</a>
+              <a routerLink="/tenant"><i class="fa-solid fa-building" aria-hidden="true"></i> {{ 'Kurum ve plan' | t }}</a>
               <a routerLink="/dicom"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> {{ 'DICOM kayıtları' | t }}</a>
               <a routerLink="/radiology"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> {{ 'Radyoloji' | t }}</a>
               <a routerLink="/analyses"><i class="fa-solid fa-microscope" aria-hidden="true"></i> {{ 'Analizler' | t }}</a>
