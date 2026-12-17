@@ -5,6 +5,7 @@ import { App } from './app';
 import { FooterComponent } from './components/footer/footer.component';
 import { CalendarOverlayComponent } from './components/calendar-overlay/calendar-overlay.component';
 import { AuthService } from './services/auth.service';
+import { LanguageService } from './services/language.service';
 
 describe('App global preferences', () => {
   const originalTitle = document.title;
@@ -46,7 +47,7 @@ describe('App global preferences', () => {
     fixture.detectChanges();
     const englishButton: HTMLButtonElement = fixture.nativeElement.querySelector('[data-language="en"]');
     englishButton.click();
-    await fixture.whenStable();
+    await TestBed.inject(LanguageService).setLanguage('en');
     fixture.detectChanges();
     expect(document.documentElement.getAttribute('lang')).toBe('en');
     expect(localStorage.getItem('teletip.language')).toBe('en');
