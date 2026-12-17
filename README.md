@@ -1,3 +1,9 @@
+## Kişilik eğilimleri öz değerlendirmesi
+
+TeleTip, beş faktör yaklaşımından yararlanan 250 soruluk özgün bir kişilik öz değerlendirmesi sunar. Hasta, doktor, yönetici ve operatörler genel bakış ekranından teste ulaşabilir; yanıtlarını tamamladıktan sonra kişisel sonuç özetlerini görebilirler.
+
+Sorular 10'ar adetlik sayfalarda gösterilir. Değerlendirme, resmî NEO-PI-R envanteri veya klinik tanı testi değildir. Kullanım ve API ayrıntıları için [proje rehberine](TeleTip/README.md#kişilik-eğilimleri-öz-değerlendirmesi) bakın.
+
 ## Kubernetes ile dağıtım
 
 Angular arayüzü ve .NET API için Kubernetes manifestleri [TeleTip/deploy/kubernetes](TeleTip/deploy/kubernetes/) klasöründedir. SQL Server, Redis, RabbitMQ, TLS kullanan MQTT ve TURN servisleri harici olarak sağlanmalıdır.

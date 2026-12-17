@@ -30,6 +30,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [Proje Yapısı](#proje-yapısı)
 - [Test ve Codecov Coverage](#test-ve-codecov-coverage)
 - [Angular arayüzü](#angular-arayüzü)
+- [Kişilik eğilimleri öz değerlendirmesi](#kişilik-eğilimleri-öz-değerlendirmesi)
 - [Mobil Proje](#mobil-proje)
 - [Lisans](#lisans)
 
@@ -38,6 +39,23 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 Angular uygulamasında giriş ve kayıt, genel bakış, profil, hasta ve doktor listeleri, görüşmeler ve bekleme listesi, bakım toplantıları, bakım planları ve takip görevleri, acil durum kayıtları, cihaz ve IoT yönetimi, sağlık kayıtları ve ölçüm analizi, DICOM, radyoloji, belirtiler, bildirimler, kişisel veriler, ürünler ve abonelik sayfaları bulunur. Görüşme ayrıntıları gündem ve mesajlaşmayı da içerir.
 
 Sayfaların rotaları, erişim rolleri, çalışma adımları ve sınırlamaları için [Angular README](src/TeleTip.Angular/README.md) dosyasına bakın. Bazı backend iş akışlarının ekranları henüz yoktur. Görüşme ayrıntı sayfasında, görüşme devam ederken (durum "Devam ediyor") canlı görüntülü görüşme paneli bulunur. Acil durum ekranı **112'ye bağlı değildir** ve gerçek acil durumlarda 112 aranmalıdır.
+
+## Kişilik eğilimleri öz değerlendirmesi
+
+TeleTip, beş faktör yaklaşımından yararlanan, günlük yaşamda anlaşılması kolay ifadelerle hazırlanmış 250 soruluk özgün bir kişilik öz değerlendirmesi sunar. Bu çalışma, resmî NEO-PI-R envanteri veya doğrulanmış bir klinik tanı testi değildir.
+
+- Hasta, doktor, yönetici ve operatörler oturum açarak genel bakıştaki **Kişilik eğilimleri testi** bağlantısını veya `/personality-assessment` adresini kullanabilir.
+- Sorular 10'ar adetlik 25 sayfada sunulur; sayfa seçimi ve ilerleme göstergesi bulunur. Her soru 1–5 arasında yanıtlanır ve sonuç için bütün sorular tamamlanır.
+- Sonuçlar yeniliğe açıklık, düzen ve sorumluluk, sosyal enerji, uyum ve anlayış ile duygusal hassasiyet başlıklarında kişisel özet olarak gösterilir.
+- Gönderilen yanıtlar ve sonuçlar hesaba kaydedilir. Kullanıcı yalnızca kendi son sonucunu görüntüler ve testi yeniden çözebilir; bu özellik sonuçları doktorlarla paylaşmaz.
+
+Kimlik doğrulaması gerektiren API uçları:
+
+| Yöntem | Adres | İşlev |
+| --- | --- | --- |
+| GET | `/api/personality-assessment/questions` | Soruları ve yanıt seçeneklerini getirir. |
+| POST | `/api/personality-assessment/me/results` | `answers` dizisinde 250 sorunun her biri için `questionId` ve 1–5 arası `value` alır; sonucu hesaplayıp kaydeder. |
+| GET | `/api/personality-assessment/me/latest` | Oturum sahibinin en son sonucunu getirir; kayıt yoksa `null` döner. |
 
 ## Mobil Proje
 

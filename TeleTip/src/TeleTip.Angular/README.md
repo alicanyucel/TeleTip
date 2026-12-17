@@ -11,6 +11,7 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | Giriş ve kayıt | `/login`, `/register` | E-posta/şifre veya QR kod ile giriş; kayıt ekranından hasta, doktor ya da operatör hesabı oluşturma. Telefon tüm roller için zorunludur; hasta için doğum tarihi, doktor için uzmanlık/lisans bilgileri ve yönetici tarafından verilen kayıt anahtarı gerekir. |
 | QR giriş onayı | `/qr-approve` | Oturumu açık kullanıcı; başka bir cihazdaki QR giriş oturumunu onaylama. |
 | Genel bakış | `/dashboard` | Giriş yapan kullanıcı; role göre özet metrikler, grafikler, son kayıtlar ve hızlı erişim bağlantıları. Doktor ve hasta görünümü role göre farklılaşır. |
+| Kişilik eğilimleri öz değerlendirmesi | `/personality-assessment` | Hasta, doktor, yönetici ve operatör; 250 soruluk kişisel değerlendirme ve kendi son sonucu. |
 | Profil | `/profile` | Hasta ve doktor; profil güncelleme ve pasife alma. |
 | Hasta ve doktorlar | `/patients`, `/doctors` | Hasta listesi doktora; doktor listesi hasta ve doktora açık. |
 | Görüşmeler | `/consultations`, `/consultations/new`, `/consultations/:id` | Hasta ve doktor; liste, ajanda, planlama, durum, mesajlar ve hazırlık kontrolü. |
@@ -38,6 +39,12 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 Ön yüz rotaları oturum açmadan erişilebilir. Tablodaki roller, ilgili işlemlerin amaçlanan kullanıcılarını belirtir; gerçek veri ve işlemlerde yetki kontrolünü sunucu yapar ve giriş gerekebilir. Bazı ekran kontrolleri oturumdaki role göre gösterilir. Sayfaların varlığı, bütün sunucu uç noktalarının veya harici entegrasyonların tamamlandığı anlamına gelmez.
 
 Üst menüdeki TR/EN seçicisi uygulamanın tüm sayfalarında Türkçe ve İngilizce arayüz arasında geçiş yapar; dil Türkçe başlar ve seçilen dil tarayıcıda saklanır. Aynı menüden açık/koyu tema da değiştirilebilir. Tarayıcı saklamayı engellerse seçim mevcut sayfa oturumu boyunca geçerli kalır ve kullanıcıya uyarı gösterilir.
+
+### Kişilik eğilimleri öz değerlendirmesi
+
+Genel bakıştaki **Kişilik eğilimleri testi** bağlantısı, günlük eğilimleri keşfetmeye yönelik özgün 250 soruluk forma açılır. Sorular 10'ar adetlik 25 sayfada gösterilir; kullanıcı sayfalar arasında gezebilir ve ilerlemesini takip edebilir. Tüm sorular yanıtlandığında beş eğilim için kişisel sonuç özeti görüntülenir. Yanıtlar ve sonuçlar hesaba kaydedilir; kullanıcı kendi son sonucunu görebilir ve testi yeniden çözebilir. Gerçek kullanıcı hesabıyla giriş gereklidir.
+
+Değerlendirme beş faktör yaklaşımından yararlanır; resmî NEO-PI-R envanteri veya doğrulanmış bir klinik tanı testi değildir. API uçları ve ayrıntılar için [proje rehberine](../../README.md#kişilik-eğilimleri-öz-değerlendirmesi) bakın.
 
 Kayıt listelerindeki arama, seçili metin alanlarında Türkçe büyük/küçük harf ayrımı yapmadan çalışır. İstemcide yüklenen listeler genellikle 10'ar, acil durumun işlem ve konum geçmişi ise 5'er kayıtla sayfalanır. Sunucudan zaten sayfalı gelen mesajlar, belirtiler, bildirimler ve görevlerde arama yalnızca görüntülenen sayfayı kapsar; diğer sonuçlar için sayfa değiştirilmelidir. Açılır seçimler sayfalanmaz.
 

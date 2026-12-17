@@ -1,5 +1,7 @@
 # Yerel EVM kayıt doğrulaması
 
+TeleTip'in 250 soruluk kişilik eğilimleri öz değerlendirmesi hakkında bilgi için [proje rehberine](../README.md#kişilik-eğilimleri-öz-değerlendirmesi) bakın. Bu değerlendirme, resmî NEO-PI-R envanteri değildir.
+
 Uygulama, sağlık kayıtlarının yalnızca SHA-256 özetlerini blockchain üzerine kaydeder. Hassas sağlık verileri blockchain’e hiçbir zaman gönderilmez.
 
 ## Yerel Hardhat düğümünü başlatma
