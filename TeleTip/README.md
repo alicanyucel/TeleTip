@@ -13,7 +13,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [Mimari](#mimari)
 - [Gereksinimler](#gereksinimler)
 - [Linux ve Gömülü Linux Dağıtımı](#linux-ve-gömülü-linux-dağıtımı)
-- [Kubernetes ile dağıtım](#kubernetes-ile-dağıtım)
+- [Kubernetes](#kubernetes)
 - [Kurulum](#kurulum)
 - [Veritabanı ve Code First](#veritabanı-ve-code-first)
 - [Uygulamayı Çalıştırma](#uygulamayı-çalıştırma)
@@ -134,7 +134,7 @@ Linux x64 veya ARM64 için çok mimarili imaj oluşturup registry'ye yayımlamak
 docker buildx build --platform linux/amd64,linux/arm64 -t <registry>/teletip-api:latest --push .
 ```
 
-## Kubernetes ile dağıtım
+## Kubernetes
 
 [Kubernetes manifestleri](deploy/kubernetes/) Angular arayüzünü, API'yi ve DICOM dosyaları için kalıcı disk isteğini içerir. SQL Server, Redis, RabbitMQ, TLS kullanan MQTT ve TURN servisleri harici olarak sağlanmalıdır. API tek replica ile çalışır; veritabanı geçişleri uygulama açılırken uygulanır.
 
