@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
 import { PrivacyRequest, PrivacyRequestType, PrivacyService } from '../../services/privacy.service';
@@ -10,19 +11,51 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
 @Component({
   selector: 'app-privacy',
   standalone: true,
-  imports: [FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
+  styles: [`
+    .privacy-page { display:grid; gap:1.25rem; max-width:900px; margin:0 auto; }
+    .privacy-page .back-link { width:fit-content; text-decoration:none; font-weight:650; }
+    .page-header { display:grid; gap:.4rem; }
+    .page-header h1, .page-header p { margin:0; }
+    .eyebrow { color:var(--accent); font-size:.75rem; font-weight:750; letter-spacing:.09em; }
+    .panel { padding:clamp(1rem, 3vw, 1.5rem); border:1px solid var(--border); border-radius:14px; background:var(--surface); box-shadow:var(--card-shadow); }
+    .panel h2 { margin-top:0; }
+    .format-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap:.75rem; margin:1rem 0; }
+    .format-button { display:grid; justify-items:start; gap:.25rem; min-height:5rem; padding:.85rem 1rem; border:1px solid var(--input-border); border-radius:10px; background:var(--button-bg); color:var(--text); text-align:left; font-weight:700; }
+    .format-button span { color:var(--muted); font-size:.85rem; font-weight:400; }
+    .format-button:hover:not(:disabled) { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--button-bg)); }
+    .status-chip { width:fit-content; padding:.2rem .6rem; border-radius:999px; background:var(--page-bg); color:var(--muted); font-size:.85rem; }
+    .request-list { display:grid; gap:.65rem; }
+    .privacy-page .form-card { max-width:none; margin:0; }
+  `],
   template: `
-    <a href="/dashboard">← Genel bakış</a>
-    <h1>Kişisel verilerim</h1>
-    <p>Verilerinizi indirebilir veya kişisel verilerinizle ilgili başvuru yapabilirsiniz.</p>
-    <section class="card">
-      <h2>Verilerimi indir</h2>
-      <p>Dosya hassas kişisel ve sağlık bilgileri içerebilir. Güvenli bir cihazda saklayın.</p>
-      <button type="button" class="primary" (click)="download()" [disabled]="downloading">
-        {{ downloading ? 'Hazırlanıyor…' : 'JSON olarak indir' }}
-      </button>
+    <main class="privacy-page">
+    <a class="back-link" routerLink="/dashboard">← Genel bakış</a>
+    <header class="page-header">
+      <span class="eyebrow">GİZLİLİK VE VERİLER</span>
+      <h1>Kişisel verilerim</h1>
+      <p>Veri kopyanızı indirin veya kişisel verilerinizle ilgili başvurularınızı yönetin.</p>
+    </header>
+    <section class="panel">
+      <h2>Veri kopyamı indir</h2>
+      <p>İhtiyacınıza uygun biçimi seçin. PDF ve Word dosyaları okunabilir rapor olarak hazırlanır; JSON ham veri içindir.</p>
+      <p class="notice">İndirme kişisel ve sağlık bilgileri içerir. Dosyayı güvenli bir cihazda saklayın ve başkalarıyla paylaşırken dikkatli olun.</p>
+      <div class="format-grid" aria-label="İndirme biçimi seçin">
+        <button type="button" class="format-button" (click)="download('json')" [disabled]="downloading">
+          JSON <span>Ham veriler · sistemler arası kullanım</span>
+        </button>
+        <button type="button" class="format-button" (click)="download('pdf')" [disabled]="downloading">
+          PDF <span>Kolay okunur ve yazdırılabilir rapor</span>
+        </button>
+        <button type="button" class="format-button" (click)="download('word')" [disabled]="downloading">
+          Word (.docx) <span>Düzenlenebilir rapor</span>
+        </button>
+      </div>
+      @if (downloading) { <p role="status">Veri kopyanız hazırlanıyor…</p> }
+      @if (downloadError) { <p role="alert">{{ downloadError }}</p> }
+      @if (downloadMessage) { <p role="status">{{ downloadMessage }}</p> }
     </section>
-    <section class="form-card">
+    <section class="panel">
       <h2>Yeni başvuru</h2>
       <p>Silme seçeneği verileri hemen silmez; değerlendirilmek üzere bir başvuru oluşturur.</p>
       <form #form="ngForm" (ngSubmit)="form.valid && submit()">
@@ -38,7 +71,9 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         </label>
         <button class="primary" type="submit" [disabled]="form.invalid || !details.trim() || saving">Başvuru gönder</button>
       </form>
+      @if (submitError) { <p role="alert">{{ submitError }}</p> }
     </section>
+    <section class="panel">
     <h2>Başvurularım</h2>
     <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(items | search:query:['details', 'status']).length" />
     @if (loading) {
@@ -54,10 +89,12 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
       <article class="card list-item">
         <strong>{{ typeLabel(item.type) }}</strong>
         <span>{{ item.details }}</span>
-        <span>Durum: {{ item.status }}</span>
+        <span class="status-chip">Durum: {{ item.status }}</span>
         <time>{{ formatCreatedAt(item.createdAtUtc) }}</time>
       </article>
     }
+    </section>
+    </main>
   `
 })
 export class PrivacyComponent implements OnInit {
@@ -70,6 +107,9 @@ export class PrivacyComponent implements OnInit {
   failed = false;
   saving = false;
   downloading = false;
+  downloadError = '';
+  downloadMessage = '';
+  submitError = '';
 
   constructor(
     private readonly api: PrivacyService,
@@ -93,6 +133,7 @@ export class PrivacyComponent implements OnInit {
     if (!details || details.length > 2000 || this.saving) return;
     const type = this.type;
     this.saving = true;
+    this.submitError = '';
     if (type === 'Deletion') {
       const result = await Swal.fire({
         title: 'Silme başvurusu gönderilsin mi?',
@@ -112,26 +153,172 @@ export class PrivacyComponent implements OnInit {
         this.toastr.success('Başvurunuz oluşturuldu.');
         this.load();
       },
-      error: () => { this.saving = false; this.changeDetector.markForCheck(); }
+      error: () => {
+        this.saving = false;
+        this.submitError = 'Başvurunuz gönderilemedi. Oturumunuzu ve sunucu bağlantınızı kontrol edip tekrar deneyin.';
+        this.toastr.error(this.submitError);
+        this.changeDetector.markForCheck();
+      }
     });
   }
 
-  download(): void {
+  download(format: 'json' | 'pdf' | 'word'): void {
     if (this.downloading) return;
     this.downloading = true;
+    this.downloadError = '';
+    this.downloadMessage = '';
     this.api.exportData().subscribe({
-      next: data => {
-        const url = URL.createObjectURL(data);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'teletip-kisisel-veriler.json';
-        link.click();
-        URL.revokeObjectURL(url);
+      next: data => { void this.createDownload(data, format); },
+      error: (error: unknown) => {
+        this.downloadError = this.describeDownloadError(error);
         this.downloading = false;
         this.changeDetector.markForCheck();
-      },
-      error: () => { this.downloading = false; this.changeDetector.markForCheck(); }
+      }
     });
+  }
+
+  private async createDownload(data: Blob, format: 'json' | 'pdf' | 'word'): Promise<void> {
+    try {
+      if (format === 'json') {
+        this.saveBlob(data, 'teletip-kisisel-veriler.json');
+      } else {
+        const parsed: unknown = JSON.parse(await data.text());
+        const lines = this.exportLines(parsed);
+        if (format === 'pdf') {
+          const [pdfMake, pdfFonts] = await Promise.all([
+            import('pdfmake/build/pdfmake'),
+            import('pdfmake/build/vfs_fonts')
+          ]);
+          pdfMake.addVirtualFileSystem(pdfFonts.default);
+          const content: import('pdfmake/build/pdfmake').Content[] = lines.map(line => line.kind === 'section'
+            ? { text: line.text, style: 'section', margin: [0, 10 + Math.min(line.level, 3) * 2, 0, 3] }
+            : line.kind === 'record'
+              ? { text: line.text, style: 'record', margin: [line.level * 10, 4, 0, 2] }
+              : { text: line.text, margin: [line.level * 10, 2, 0, 2] });
+          const pdf = await pdfMake.createPdf({
+            content: [
+              { text: 'TeleTip · Kişisel Veri Kopyası', style: 'title' },
+              { text: `Oluşturulma: ${new Date().toLocaleString('tr-TR')}`, style: 'meta', margin: [0, 0, 0, 12] },
+              { text: 'Bu dosya kişisel ve sağlık bilgileri içerir. Güvenli saklayın.', style: 'notice', margin: [0, 0, 0, 12] },
+              ...content
+            ],
+            defaultStyle: { font: 'Roboto', fontSize: 9, lineHeight: 1.2 },
+            styles: {
+              title: { fontSize: 18, bold: true, color: '#126b87' },
+              meta: { fontSize: 9, color: '#526b79' },
+              notice: { fontSize: 9, bold: true, color: '#7a4c10' },
+              section: { fontSize: 12, bold: true, color: '#126b87' },
+              record: { fontSize: 10, bold: true }
+            },
+            pageMargins: [40, 48, 40, 48]
+          }).getBlob();
+          this.saveBlob(pdf, 'teletip-kisisel-veriler.pdf');
+        } else {
+          const { Document, HeadingLevel, Packer, Paragraph, TextRun } = await import('docx');
+          const children = [
+            new Paragraph({ text: 'TeleTip · Kişisel Veri Kopyası', heading: HeadingLevel.TITLE }),
+            new Paragraph({ text: `Oluşturulma: ${new Date().toLocaleString('tr-TR')}` }),
+            new Paragraph({ text: 'Bu dosya kişisel ve sağlık bilgileri içerir. Güvenli saklayın.' }),
+            ...lines.map(line => line.kind === 'section'
+              ? new Paragraph({ text: line.text, heading: line.level < 2 ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2 })
+              : line.kind === 'record'
+                ? new Paragraph({ text: line.text, heading: HeadingLevel.HEADING_3 })
+                : new Paragraph({
+                  children: [
+                    new TextRun({ text: `${'  '.repeat(Math.min(line.level, 8))}${line.label}: `, bold: true }),
+                    new TextRun(line.value)
+                  ],
+                  spacing: { after: 100 }
+                }))
+          ];
+          const word = await Packer.toBlob(new Document({ sections: [{ children }] }));
+          this.saveBlob(word, 'teletip-kisisel-veriler.docx');
+        }
+      }
+      this.downloadMessage = 'Dosyanız indirilmeye hazır.';
+    } catch (error: unknown) {
+      this.downloadError = error instanceof Error
+        ? `Dosya oluşturulamadı: ${error.message}`
+        : 'Dosya oluşturulamadı. JSON dışa aktarımını deneyebilir veya daha sonra yeniden deneyebilirsiniz.';
+    } finally {
+      this.downloading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  private exportLines(data: unknown): Array<{ kind: 'section' | 'record' | 'value'; text: string; label: string; value: string; level: number }> {
+    const lines: Array<{ kind: 'section' | 'record' | 'value'; text: string; label: string; value: string; level: number }> = [];
+    const visit = (value: unknown, key: string, level: number): void => {
+      if (Array.isArray(value)) {
+        lines.push({ kind: 'section', text: `${this.labelFor(key)} (${value.length})`, label: '', value: '', level });
+        value.forEach((item, index) => {
+          if (item !== null && typeof item === 'object' && !Array.isArray(item)) {
+            lines.push({ kind: 'record', text: `Kayıt ${index + 1}`, label: '', value: '', level: level + 1 });
+            for (const [childKey, childValue] of Object.entries(item)) visit(childValue, childKey, level + 2);
+          } else {
+            const text = this.formatExportValue(item);
+            lines.push({ kind: 'value', text: `Kayıt ${index + 1}: ${text}`, label: `Kayıt ${index + 1}`, value: text, level: level + 1 });
+          }
+        });
+        return;
+      }
+      if (value !== null && typeof value === 'object') {
+        if (key) lines.push({ kind: 'section', text: this.labelFor(key), label: '', value: '', level });
+        for (const [childKey, childValue] of Object.entries(value)) visit(childValue, childKey, key ? level + 1 : level);
+        return;
+      }
+      const label = this.labelFor(key);
+      const formatted = this.formatExportValue(value);
+      lines.push({ kind: 'value', text: `${label}: ${formatted}`, label, value: formatted, level });
+    };
+    visit(data, '', 0);
+    return lines;
+  }
+
+  private labelFor(key: string): string {
+    const labels: Record<string, string> = {
+      exportedAtUtc: 'Dışa aktarım zamanı', subjectId: 'Kullanıcı numarası', subjectRole: 'Hesap türü',
+      privacyRequests: 'Gizlilik başvuruları', subscriptions: 'Abonelikler', profile: 'Profil',
+      healthMeasurements: 'Sağlık ölçümleri', devices: 'Cihazlar', consultations: 'Görüşmeler',
+      prescriptions: 'Reçeteler', medicalReports: 'Tıbbi raporlar', aiAnalyses: 'Analizler',
+      notifications: 'Bildirimler', chatMessages: 'Mesajlar', emergencyIncidents: 'Acil durum kayıtları',
+      emergencyLocationSnapshots: 'Acil durum konum kayıtları', emergencyEvents: 'Acil durum olayları',
+      dicomStudies: 'Görüntüleme kayıtları', careConferences: 'Bakım toplantıları',
+      careConferenceNotes: 'Bakım toplantısı notları', careConferenceDecisions: 'Bakım toplantısı kararları',
+      careActionItems: 'Bakım görevleri', id: 'Kayıt numarası', firstName: 'Ad', lastName: 'Soyad',
+      dateOfBirth: 'Doğum tarihi', phoneNumber: 'Telefon', email: 'E-posta', title: 'Başlık',
+      content: 'İçerik', createdAt: 'Oluşturulma zamanı', createdAtUtc: 'Oluşturulma zamanı',
+      updatedAt: 'Güncellenme zamanı', updatedAtUtc: 'Güncellenme zamanı', deletedAt: 'Silinme zamanı',
+      deletedAtUtc: 'Silinme zamanı', isDeleted: 'Silinmiş', emergencyAllergies: 'Bilinen alerjiler',
+      emergencyMedications: 'İlaçlar', emergencyConditions: 'Bilinen durumlar',
+      emergencyContactName: 'Acil durumda aranacak kişi', emergencyContactPhone: 'Acil durum telefonu',
+      value: 'Değer', unit: 'Birim', measuredAt: 'Ölçüm zamanı', reportedAtUtc: 'Bildirim zamanı',
+      medicationName: 'İlaç adı', dosage: 'Doz', instructions: 'Kullanım talimatı'
+    };
+    return labels[key] ?? key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, char => char.toLocaleUpperCase('tr-TR'));
+  }
+
+  private formatExportValue(value: unknown): string {
+    if (value === null || value === undefined || value === '') return 'Belirtilmemiş';
+    if (typeof value === 'boolean') return value ? 'Evet' : 'Hayır';
+    if (typeof value === 'object') return JSON.stringify(value);
+    return String(value);
+  }
+
+  private saveBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  private describeDownloadError(error: unknown): string {
+    if (error instanceof Error && error.message) return `Veri kopyası alınamadı: ${error.message}`;
+    return 'Veri kopyası alınamadı. Oturumunuzu ve sunucu bağlantınızı kontrol edip yeniden deneyin.';
   }
 
   typeLabel(type: PrivacyRequestType): string {

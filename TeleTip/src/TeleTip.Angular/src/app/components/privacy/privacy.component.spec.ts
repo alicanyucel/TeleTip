@@ -45,4 +45,57 @@ describe('PrivacyComponent', () => {
     expect(api.requests).toHaveBeenCalledOnce();
     expect(component.details).toBe('');
   });
+
+  it('creates downloadable PDF and DOCX copies from the privacy export', async () => {
+    const api = {
+      requests: () => of([]),
+      exportData: () => of(new Blob([JSON.stringify({
+        profile: { firstName: 'Ada', lastName: 'Example' },
+        healthMeasurements: [{ value: 120, unit: 'mmHg' }]
+      })], { type: 'application/json' }))
+    };
+    const createObjectUrl = vi.fn().mockReturnValue('blob:privacy-export');
+    const revokeObjectUrl = vi.fn();
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const createDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const revokeDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl });
+
+    try {
+      TestBed.configureTestingModule({
+        imports: [PrivacyComponent],
+        providers: [
+          provideRouter([]),
+          { provide: PrivacyService, useValue: api },
+          { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } }
+        ]
+      });
+      const fixture = TestBed.createComponent(PrivacyComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+
+      component.download('pdf');
+      await vi.waitFor(() => expect(component.downloading).toBe(false), { timeout: 15000 });
+      expect(component.downloadError).toBe('');
+      expect(createObjectUrl).toHaveBeenCalledTimes(1);
+      expect((createObjectUrl.mock.calls[0][0] as Blob).type).toBe('application/pdf');
+      expect(anchorClick).toHaveBeenCalledOnce();
+
+      component.download('word');
+      await vi.waitFor(() => expect(component.downloading).toBe(false), { timeout: 15000 });
+      expect(component.downloadError).toBe('');
+      expect(createObjectUrl).toHaveBeenCalledTimes(2);
+      expect((createObjectUrl.mock.calls[1][0] as Blob).type).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      expect(anchorClick).toHaveBeenCalledTimes(2);
+      expect(component.downloadError).toBe('');
+    } finally {
+      anchorClick.mockRestore();
+      if (createDescriptor) Object.defineProperty(URL, 'createObjectURL', createDescriptor);
+      else delete (URL as Partial<typeof URL>).createObjectURL;
+      if (revokeDescriptor) Object.defineProperty(URL, 'revokeObjectURL', revokeDescriptor);
+      else delete (URL as Partial<typeof URL>).revokeObjectURL;
+      TestBed.resetTestingModule();
+    }
+  }, 30000);
 });

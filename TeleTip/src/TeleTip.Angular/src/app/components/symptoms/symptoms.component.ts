@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
@@ -17,15 +18,46 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
 @Component({
   selector: 'app-symptoms',
   standalone: true,
-  imports: [CommonModule, FormsModule, SearchPipe, SearchBoxComponent],
+  imports: [CommonModule, FormsModule, RouterLink, SearchPipe, SearchBoxComponent],
+  styles: [`
+    .symptoms-page { display:grid; gap:1.15rem; max-width:1100px; margin:0 auto; }
+    .symptoms-page .back-link { width:fit-content; text-decoration:none; font-weight:650; }
+    .page-header { display:grid; gap:.45rem; }
+    .page-header h1, .page-header p { margin:0; }
+    .eyebrow { color:var(--accent); font-size:.75rem; font-weight:750; letter-spacing:.09em; }
+    .symptoms-page .form-card { max-width:none; margin:0; border-radius:14px; box-shadow:var(--card-shadow); }
+    .section-heading { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:.75rem; }
+    .section-heading h2, .section-heading p { margin-top:0; }
+    .section-heading p { color:var(--muted); }
+    .stats .card { min-height:6rem; align-content:center; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap:.9rem; }
+    .symptom-entry { display:grid; gap:.65rem; margin:.75rem 0; padding:1rem; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+    .symptom-entry time { color:var(--muted); }
+    .symptom-entry form { margin-top:.75rem; padding-top:.85rem; border-top:1px solid var(--border); }
+    .empty-state { padding:1rem; border:1px dashed var(--border); border-radius:10px; color:var(--muted); text-align:center; }
+    .page-controls { justify-content:space-between; padding:.75rem; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+    .details-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; cursor:pointer; font-weight:700; }
+    .details-summary span:first-child { display:grid; gap:.25rem; }
+    .details-summary small { color:var(--muted); font-weight:400; }
+    @media (max-width:600px) {
+      .symptoms-page .toolbar button { flex:1 1 100%; justify-content:center; }
+      .symptoms-page .page-controls button { flex:1; }
+    }
+  `],
   template: `
-    <a href="/dashboard">← Genel bakış</a>
-    <h1>Belirtilerim</h1>
+    <main class="symptoms-page">
+    <a class="back-link" routerLink="/dashboard">← Genel bakış</a>
+    <header class="page-header">
+      <span class="eyebrow">SAĞLIK GÜNLÜĞÜ</span>
+      <h1>Belirti kayıtlarım</h1>
+      <p>Belirtilerinizi kaydedin, geçmişinizi gözden geçirin ve doktor görüşmesine hazırlanın.</p>
+    </header>
+    @if (auth.session()?.role === 'Patient') {
     <p class="notice">Bu kayıtlar tanı veya acil durum değerlendirmesi değildir. Acil durumlarda yerel acil yardım hattını arayın.</p>
     <section class="form-card">
-      <div class="toolbar">
+      <div class="section-heading">
         <div><h2>Belirti özetleri ve araçlar</h2><p>Son 30 günün özetleri, günlük görünüm ve paylaşılabilir kayıtlar.</p></div>
-        <button type="button" (click)="toggleAnalytics()" [disabled]="analyticsLoading">
+        <button type="button" (click)="toggleAnalytics()" [attr.aria-expanded]="analyticsOpen" [disabled]="analyticsLoading">
           {{ analyticsOpen ? 'Özetleri gizle' : 'Özetleri göster' }}
         </button>
       </div>
@@ -89,8 +121,8 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
       }
     </section>
 
-    <section class="form-card">
-      <h2>Görüşme hazırlığı</h2>
+    <details class="form-card">
+      <summary class="details-summary"><span>Görüşme hazırlığı<small>Belirti kayıtlarını yakın zamanlı ölçüm ve doz kayıtlarıyla birlikte görün.</small></span><span>Aç / kapat</span></summary>
       <p class="notice">Bu özet, belirtilere yakın zamanlı doz kayıtlarını ve ölçümleri bir araya getirir. Zaman yakınlığı nedensellik göstermez; bu bir tanı veya tedavi önerisi değildir.</p>
       <button type="button" (click)="loadConsultationBrief()" [disabled]="briefLoading">
         {{ briefLoading ? 'Özet hazırlanıyor…' : (brief ? 'Görüşme özetini yenile' : 'Görüşme özetini göster') }}
@@ -112,10 +144,10 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
           </article>
         }
       }
-    </section>
+    </details>
 
-    <section class="form-card">
-      <h2>Beslenme ve uyku düzeni özeti</h2>
+    <details class="form-card">
+      <summary class="details-summary"><span>Beslenme ve uyku düzeni özeti<small>İsteğe bağlı AI özeti; tanı veya tedavi önerisi değildir.</small></span><span>Aç / kapat</span></summary>
       <p class="notice">İsteğe bağlı AI özeti yalnızca sizin girdiğiniz rutin bilgilerini inceler. Sonuç tanı veya kişiye özel diyet/tedavi önerisi değildir. Sağlık verilerinizin AI destekli işlenmesini kabul etmeniz gerekir.</p>
       <form #routineForm="ngForm" (ngSubmit)="routineForm.valid && reviewRoutine()">
         <label>Kaç günlük rutini anlatıyor? (1–14)
@@ -147,10 +179,10 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
           <p>{{ result.disclaimer }}</p>
         </article>
       }
-    </section>
+    </details>
 
     <section class="form-card">
-      <h2>{{ editingId ? 'Belirtiyi düzenle' : 'Belirti ekle' }}</h2>
+      <div class="section-heading"><div><h2>{{ editingId ? 'Belirti kaydını düzenle' : 'Yeni belirti kaydı' }}</h2><p>Şiddeti 1 ile 10 arasında değerlendirin; not eklemek isteğe bağlıdır.</p></div></div>
       <form #form="ngForm" (ngSubmit)="form.valid && save()">
         <label>Belirti<input name="symptom" [(ngModel)]="symptom" required maxlength="120"></label>
         <label>Şiddet (1–10)<input type="number" name="severity" [(ngModel)]="severity" required min="1" max="10" step="1"></label>
@@ -162,12 +194,13 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         </div>
       </form>
     </section>
-    <h2>Son 30 gün</h2>
+    <section class="form-card">
+    <div class="section-heading"><div><h2>Belirti geçmişi</h2><p>Son 30 gündeki kayıtlar. Arama yalnızca bu sayfada yüklü kayıtları filtreler.</p></div></div>
     <app-search-box [(query)]="query" [pageOnly]="true" [count]="(items | search:query:['symptom', 'notes']).length" />
     <p *ngIf="loading">Belirtiler yükleniyor…</p>
-    <p *ngIf="failed" role="alert">Belirtiler yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p>
-    <p *ngIf="!loading && !failed && items.length === 0">Kayıt bulunamadı.</p>
-    <article class="card list-item" *ngFor="let item of (items | search:query:['symptom', 'notes'])">
+    <p *ngIf="failed" role="alert">{{ loadError }} <button type="button" (click)="load()">Tekrar dene</button></p>
+    <p *ngIf="!loading && !failed && items.length === 0" class="empty-state">Henüz belirti kaydı yok. İlk kaydınızı yukarıdaki formdan ekleyebilirsiniz.</p>
+    <article class="symptom-entry" *ngFor="let item of (items | search:query:['symptom', 'notes'])">
       <strong>{{ item.symptom }}</strong>
       <span>Şiddet: {{ item.severity }}/10</span>
       <span *ngIf="item.notes">{{ item.notes }}</span>
@@ -198,11 +231,16 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
         </form>
       }
     </article>
-    <div class="toolbar">
+    <div class="toolbar page-controls">
       <button type="button" (click)="page = page - 1; load()" [disabled]="loading || page <= 1">Önceki</button>
-      <span>Sayfa {{ page }} · {{ total }} kayıt</span>
+      <span>Sayfa {{ page }} · toplam {{ total }} kayıt</span>
       <button type="button" (click)="page = page + 1; load()" [disabled]="loading || page * pageSize >= total">Sonraki</button>
     </div>
+    </section>
+    } @else {
+      <p class="notice">Belirti günlüğü yalnızca hasta hesabıyla kullanılabilir. Kendi kayıtlarınız için hasta hesabıyla giriş yapın.</p>
+    }
+    </main>
   `
 })
 export class SymptomsComponent implements OnInit {
@@ -219,6 +257,7 @@ export class SymptomsComponent implements OnInit {
   loading = false;
   saving = false;
   failed = false;
+  loadError = '';
   analyticsOpen = false;
   analyticsLoading = false;
   analyticsError = '';
@@ -267,7 +306,7 @@ export class SymptomsComponent implements OnInit {
   private readonly analysisWindowDays = 30;
 
   constructor(
-    private readonly auth: AuthService,
+    public readonly auth: AuthService,
     private readonly api: TelecareService,
     private readonly insightsApi: SymptomInsightsService,
     private readonly toastr: ToastrService,
@@ -277,18 +316,27 @@ export class SymptomsComponent implements OnInit {
   ngOnInit(): void { this.load(); }
 
   load(): void {
-    const patientId = this.auth.session()?.userId;
-    if (!patientId) { this.failed = true; return; }
+    const session = this.auth.session();
+    const patientId = session?.role === 'Patient' ? session.userId : null;
+    if (!patientId) {
+      this.items = [];
+      this.loading = false;
+      this.failed = true;
+      this.loadError = session ? 'Belirti günlüğü yalnızca hasta hesabıyla kullanılabilir.' : 'Devam etmek için giriş yapın.';
+      this.changeDetector.markForCheck();
+      return;
+    }
     const now = new Date();
     const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     this.loading = true;
     this.failed = false;
+    this.loadError = '';
     this.api.symptoms(patientId, start.toISOString(), now.toISOString(), this.page).subscribe({
       next: result => {
         this.items = result.items; this.total = result.totalCount; this.pageSize = result.pageSize;
         this.loading = false; this.changeDetector.markForCheck();
       },
-      error: () => { this.items = []; this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.items = []; this.loading = false; this.failed = true; this.loadError = this.apiError(error, 'Belirti kayıtları alınamadı.'); this.changeDetector.markForCheck(); }
     });
   }
 
@@ -304,12 +352,12 @@ export class SymptomsComponent implements OnInit {
     this.analyticsLoading = true;
     this.analyticsError = '';
     forkJoin({
-      counts: this.insightsApi.counts(patientId, range.fromUtc, range.toUtc).pipe(catchError(() => { this.analyticsError = 'Özet sayıları alınamadı. '; return of(null); })),
-      top: this.insightsApi.topSymptoms(patientId, range.fromUtc, range.toUtc).pipe(catchError(() => { this.analyticsError += 'Sık belirtiler alınamadı. '; return of(null); })),
-      calendar: this.insightsApi.calendar(patientId, range.fromUtc, range.toUtc).pipe(catchError(() => { this.analyticsError += 'Takvim alınamadı. '; return of(null); })),
-      months: this.insightsApi.monthlyTrends(patientId, range.fromUtc, range.toUtc).pipe(catchError(() => { this.analyticsError += 'Aylık eğilim alınamadı. '; return of(null); })),
-      severity: this.insightsApi.severityDistribution(patientId, range.fromUtc, range.toUtc).pipe(catchError(() => { this.analyticsError += 'Şiddet dağılımı alınamadı. '; return of(null); })),
-      high: this.insightsApi.highSeverity(patientId, range.fromUtc, range.toUtc).pipe(catchError(() => { this.analyticsError += 'Yüksek şiddetli kayıtlar alınamadı. '; return of(null); }))
+      counts: this.insightsApi.counts(patientId, range.fromUtc, range.toUtc).pipe(catchError(error => { this.analyticsError = this.joinErrors(this.analyticsError, this.apiError(error, 'Özet sayıları alınamadı.')); return of(null); })),
+      top: this.insightsApi.topSymptoms(patientId, range.fromUtc, range.toUtc).pipe(catchError(error => { this.analyticsError = this.joinErrors(this.analyticsError, this.apiError(error, 'Sık belirtiler alınamadı.')); return of(null); })),
+      calendar: this.insightsApi.calendar(patientId, range.fromUtc, range.toUtc).pipe(catchError(error => { this.analyticsError = this.joinErrors(this.analyticsError, this.apiError(error, 'Takvim alınamadı.')); return of(null); })),
+      months: this.insightsApi.monthlyTrends(patientId, range.fromUtc, range.toUtc).pipe(catchError(error => { this.analyticsError = this.joinErrors(this.analyticsError, this.apiError(error, 'Aylık eğilim alınamadı.')); return of(null); })),
+      severity: this.insightsApi.severityDistribution(patientId, range.fromUtc, range.toUtc).pipe(catchError(error => { this.analyticsError = this.joinErrors(this.analyticsError, this.apiError(error, 'Şiddet dağılımı alınamadı.')); return of(null); })),
+      high: this.insightsApi.highSeverity(patientId, range.fromUtc, range.toUtc).pipe(catchError(error => { this.analyticsError = this.joinErrors(this.analyticsError, this.apiError(error, 'Yüksek şiddetli kayıtlar alınamadı.')); return of(null); }))
     }).subscribe(result => {
       this.counts = result.counts;
       this.topSymptoms = result.top ?? [];
@@ -330,7 +378,7 @@ export class SymptomsComponent implements OnInit {
     const request = order === 'latest' ? this.insightsApi.latest(patientId, 20) : this.insightsApi.oldest(patientId, 20);
     request.subscribe({
       next: items => { this.items = items; this.total = items.length; this.page = 1; this.pageSize = 20; this.loading = false; this.failed = false; this.changeDetector.markForCheck(); },
-      error: () => { this.loading = false; this.failed = true; this.toastr.error('Belirti kayıtları alınamadı.'); this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.loading = false; this.failed = true; this.toastr.error(this.apiError(error, 'Belirti kayıtları alınamadı.')); this.changeDetector.markForCheck(); }
     });
   }
 
@@ -341,7 +389,7 @@ export class SymptomsComponent implements OnInit {
     this.loading = true;
     this.insightsApi.byName(patientId, this.filterSymptomName.trim(), range.fromUtc, range.toUtc).subscribe({
       next: result => { this.items = result.items; this.total = result.totalCount; this.page = result.page; this.pageSize = result.pageSize; this.loading = false; this.failed = false; this.query = ''; this.changeDetector.markForCheck(); },
-      error: () => { this.items = []; this.loading = false; this.failed = true; this.toastr.error('Bu belirti için kayıtlar alınamadı.'); this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.items = []; this.loading = false; this.failed = true; this.toastr.error(this.apiError(error, 'Bu belirti için kayıtlar alınamadı.')); this.changeDetector.markForCheck(); }
     });
   }
 
@@ -352,7 +400,7 @@ export class SymptomsComponent implements OnInit {
     this.loading = true;
     this.insightsApi.bySeverity(patientId, severity, range.fromUtc, range.toUtc).subscribe({
       next: result => { this.items = result.items; this.total = result.totalCount; this.page = result.page; this.pageSize = result.pageSize; this.loading = false; this.failed = false; this.query = ''; this.changeDetector.markForCheck(); },
-      error: () => { this.items = []; this.loading = false; this.failed = true; this.toastr.error('Şiddet filtresi uygulanamadı.'); this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.items = []; this.loading = false; this.failed = true; this.toastr.error(this.apiError(error, 'Şiddet filtresi uygulanamadı.')); this.changeDetector.markForCheck(); }
     });
   }
 
@@ -363,7 +411,7 @@ export class SymptomsComponent implements OnInit {
     this.loading = true;
     this.insightsApi.highSeverity(patientId, range.fromUtc, range.toUtc).subscribe({
       next: result => { this.items = result.items; this.total = result.items.length; this.page = 1; this.pageSize = result.items.length || 1; this.highSeverityDisclaimer = result.disclaimer; this.loading = false; this.failed = false; this.query = ''; this.changeDetector.markForCheck(); },
-      error: () => { this.loading = false; this.failed = true; this.toastr.error('Yüksek şiddetli kayıtlar alınamadı.'); this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.loading = false; this.failed = true; this.toastr.error(this.apiError(error, 'Yüksek şiddetli kayıtlar alınamadı.')); this.changeDetector.markForCheck(); }
     });
   }
 
@@ -373,7 +421,7 @@ export class SymptomsComponent implements OnInit {
     const range = this.analyticsRange();
     this.insightsApi.frequency(patientId, symptom, range.fromUtc, range.toUtc).subscribe({
       next: result => { this.frequency = result; this.changeDetector.markForCheck(); },
-      error: () => { this.frequency = null; this.toastr.error('Belirti sıklığı alınamadı.'); this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.frequency = null; this.toastr.error(this.apiError(error, 'Belirti sıklığı alınamadı.')); this.changeDetector.markForCheck(); }
     });
   }
 
@@ -391,7 +439,7 @@ export class SymptomsComponent implements OnInit {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         this.exportLoading = false; this.changeDetector.markForCheck();
       },
-      error: () => { this.exportError = 'CSV dosyası indirilemedi. Oturumunuzu ve tarih aralığını kontrol edin.'; this.exportLoading = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.exportError = this.apiError(error, 'CSV dosyası indirilemedi.'); this.exportLoading = false; this.changeDetector.markForCheck(); }
     });
   }
 
@@ -402,7 +450,7 @@ export class SymptomsComponent implements OnInit {
     this.briefLoading = true; this.briefError = '';
     this.insightsApi.consultationBrief(patientId, range.fromUtc, range.toUtc).subscribe({
       next: result => { this.brief = result; this.briefLoading = false; this.changeDetector.markForCheck(); },
-      error: () => { this.brief = null; this.briefError = 'Görüşme özeti alınamadı. Daha sonra tekrar deneyin.'; this.briefLoading = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.brief = null; this.briefError = this.apiError(error, 'Görüşme özeti alınamadı.'); this.briefLoading = false; this.changeDetector.markForCheck(); }
     });
   }
 
@@ -444,7 +492,7 @@ export class SymptomsComponent implements OnInit {
       activityImpact: this.episodeDraft.activityImpact
     }).subscribe({
       next: episode => { this.episode = episode; this.setEpisodeDraft(episode); this.episodeSaving = false; this.toastr.success('Epizot bilgisi kaydedildi.'); this.changeDetector.markForCheck(); },
-      error: () => { this.episodeError = 'Epizot bilgisi kaydedilemedi. Girdi sınırlarını kontrol edin.'; this.episodeSaving = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.episodeError = this.apiError(error, 'Epizot bilgisi kaydedilemedi.'); this.episodeSaving = false; this.changeDetector.markForCheck(); }
     });
   }
 
@@ -475,7 +523,7 @@ export class SymptomsComponent implements OnInit {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
         this.routineError = status === 503 || status === 502
           ? 'AI özeti şu anda alınamadı. İstek verileri işlenmiş olabilir; daha sonra tekrar deneyin.'
-          : 'Rutin özeti oluşturulamadı. Girdi bilgilerini kontrol edin.';
+          : this.apiError(error, 'Rutin özeti oluşturulamadı.');
         this.routineLoading = false; this.changeDetector.markForCheck();
       }
     });
@@ -498,7 +546,7 @@ export class SymptomsComponent implements OnInit {
       : this.api.createSymptom(patientId, request);
     operation.subscribe({
       next: () => { this.saving = false; this.reset(); this.page = 1; this.toastr.success('Belirti kaydedildi.'); this.load(); },
-      error: () => { this.saving = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.saving = false; this.toastr.error(this.apiError(error, 'Belirti kaydedilemedi.')); this.changeDetector.markForCheck(); }
     });
   }
 
@@ -515,7 +563,7 @@ export class SymptomsComponent implements OnInit {
     this.saving = true;
     this.api.deleteSymptom(patientId, item.id).subscribe({
       next: () => { this.saving = false; if (this.editingId === item.id) this.reset(); this.page = 1; this.load(); },
-      error: () => { this.saving = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => { this.saving = false; this.toastr.error(this.apiError(error, 'Belirti silinemedi.')); this.changeDetector.markForCheck(); }
     });
   }
 
@@ -547,5 +595,19 @@ export class SymptomsComponent implements OnInit {
 
   private localDateTime(date: Date): string {
     return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+
+  private joinErrors(existing: string, next: string): string {
+    return existing ? `${existing} ${next}` : next;
+  }
+
+  private apiError(error: unknown, action: string): string {
+    if (!(error instanceof HttpErrorResponse)) return `${action} Beklenmeyen bir hata oluştu.`;
+    if (error.status === 0) return `${action} API sunucusuna ulaşılamıyor. Sunucunun çalıştığını kontrol edin.`;
+    if (error.status === 401) return 'Oturumunuz sona ermiş. Yeniden giriş yapın.';
+    if (error.status === 403) return 'Bu işlem için hesabınızın yetkisi yok.';
+    if (error.status === 404) return `${action} Kayıt veya API uç noktası bulunamadı (404).`;
+    if (error.status === 400) return `${action} İstek bilgileri geçersiz; tarih aralığını ve girişleri kontrol edin.`;
+    return `${action} Sunucu hatası (HTTP ${error.status}). Daha sonra tekrar deneyin.`;
   }
 }

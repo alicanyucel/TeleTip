@@ -7,6 +7,33 @@ export interface DashboardSummary {
   openActionItemCount: number;
   overdueActionItemCount: number;
   activeEmergencyCount: number;
+  recentActionItems: Array<{
+    id: string;
+    patientId: string;
+    conferenceId: string;
+    description: string;
+    assignedDoctorId: string;
+    dueAt: string | null;
+    status: number;
+  }>;
+  recentConferences: Array<{
+    id: string;
+    patientId: string;
+    title: string;
+    scheduledAt: string;
+    status: number;
+    aiSummary: string | null;
+  }>;
+  activeEmergencies: Array<{
+    id: string;
+    patientId: string;
+    status: number;
+    latitude: number;
+    longitude: number;
+    createdAt: string;
+    dispatchedAt: string | null;
+    ambulanceId: string | null;
+  }>;
 }
 
 export interface Patient {
