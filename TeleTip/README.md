@@ -45,6 +45,7 @@ Sayfaların rotaları, erişim rolleri, çalışma adımları ve sınırlamalar�
 
 - **Kişilik eğilimleri öz değerlendirmesi:** 250 soruluk forma genel bakıştan veya Canlı Yardım'dan ulaşılabilir. Sonuçlar kişisel hesapta saklanır.
 - **Yapay zekâ destekli sesli ve yazılı Canlı Yardım:** Türkçe ve İngilizce konuşma metne dönüştürülür; kullanıcılar mesajlarını yazarak da gönderebilir. Genel sohbet soruları yerel Ollama'daki `qwen3:8b` modeline iletilir ve yanıtlar uygun yerel sesle okunabilir. Sayfa açma ve yönlendirme uygulamanın kendi eşleştirme kurallarıyla yapılır. Mikrofon izni, tarayıcı depolaması, yerel konuşma sesi ve çalışan Ollama gerekir. Docker kurulumu ve ayrıntılar [Angular rehberindedir](src/TeleTip.Angular/README.md#son-eklenen-özellikler).
+- **Kamera/el hareketiyle oturum kapatma:** Demo dışındaki bir oturum açıkken kamera izni istenir ve el hareketleri cihazda tanınır. Kameraya **başparmak aşağı** işaretini en az 0,7 saniye tutmak veya eli belirgin biçimde aşağı indirmek oturumu kapatıp giriş sayfasına götürür. Kamera durumu ekranda belirtilir; kamera bu alandaki düğmeyle durdurulup yeniden başlatılabilir. Normal **Çıkış** düğmesi de kullanılabilir. Kamera görüntüsü cihazda işlenir; hareket tanıma modeli Google'dan indirilir. Kamera erişimi için HTTPS veya localhost gerekir.
 
 ## Kişilik eğilimleri öz değerlendirmesi
 
