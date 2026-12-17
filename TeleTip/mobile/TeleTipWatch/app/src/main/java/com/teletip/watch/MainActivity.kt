@@ -6,14 +6,11 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.text.InputType
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -57,17 +54,7 @@ class MainActivity : ComponentActivity() {
 	private lateinit var status: TextView
 	private lateinit var deviceIdentityText: TextView
 	private lateinit var healthSummaryText: TextView
-	private lateinit var phoneVideoTransferStatus: TextView
-	private lateinit var phoneVideoTransferProgress: ProgressBar
-	private val transferProgressHandler = Handler(Looper.getMainLooper())
-	private val transferProgressUpdater = object : Runnable {
-		override fun run() {
-			updatePhoneVideoTransferProgress()
-			transferProgressHandler.postDelayed(this, 500)
-		}
-	}
 	private lateinit var healthConnectPermissionLauncher: ActivityResultLauncher<Set<String>>
-	private lateinit var watchVideoPickerLauncher: ActivityResultLauncher<Array<String>>
 	private lateinit var foregroundPermissionLauncher: ActivityResultLauncher<Array<String>>
 	private lateinit var backgroundPermissionLauncher: ActivityResultLauncher<String>
 	private lateinit var bluetoothPermissionLauncher: ActivityResultLauncher<Array<String>>
@@ -107,20 +94,8 @@ class MainActivity : ComponentActivity() {
 			if (grants.values.all { it }) issueAndStartOfflineRelay()
 			else showStatus("Sinyalsiz acil aktarım için Bluetooth izinleri gereklidir.")
 		}
-		watchVideoPickerLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-			if (uri == null) {
-				showStatus("Video seçilmedi.")
-			} else {
-				startActivity(Intent(this, VideoPlayerActivity::class.java)
-					.setData(uri)
-					.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-			}
-		}
 		buildScreen()
 		loadConfiguration()
-		if (intent?.action == ACTION_PLAY_LATEST_PHONE_VIDEO) {
-			playLatestPhoneVideoWhenReady()
-		}
 	}
 
 	private fun buildScreen() {
@@ -216,29 +191,6 @@ class MainActivity : ComponentActivity() {
 			startService(Intent(this, OfflineEmergencyRelayService::class.java).setAction(OfflineEmergencyRelayService.ACTION_STOP))
 			showStatus("Çevrimdışı acil aktarım durduruldu.")
 		}
-
-		addSectionTitle(content, "VİDEO")
-		phoneVideoTransferStatus = TextView(this).apply {
-			textSize = 11f
-			maxLines = 2
-			gravity = android.view.Gravity.CENTER
-			setTextColor(mutedText)
-			setPadding(0, dp(2), 0, dp(4))
-		}
-		content.addView(phoneVideoTransferStatus)
-		phoneVideoTransferProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-			max = 100
-			isIndeterminate = true
-			visibility = android.view.View.GONE
-		}
-		content.addView(phoneVideoTransferProgress, LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT,
-			dp(8)
-		).apply { bottomMargin = dp(6) })
-		addActionButton(content, "Örnek klip oluştur ve izle") { createAndPlaySampleVideo() }
-		addActionButton(content, "Telefondaki videoyu aç") { launchPhoneVideoPicker() }
-		addActionButton(content, "Saatten video seç ve izle") { watchVideoPickerLauncher.launch(arrayOf("video/*")) }
-		addActionButton(content, "Aktarılan videoyu izle") { playLatestPhoneVideo() }
 
 		setContentView(ScrollView(this).apply {
 			isFillViewport = true
@@ -363,131 +315,6 @@ class MainActivity : ComponentActivity() {
 				}
 			}
 		}
-	}
-
-	private fun launchPhoneVideoPicker() {
-		showStatus("Telefondaki video uygulaması açılıyor...")
-		companionLaunchExecutor.execute {
-			try {
-				val nodes = com.google.android.gms.tasks.Tasks.await(
-					com.google.android.gms.wearable.Wearable.getNodeClient(this).connectedNodes
-				)
-				val phone = nodes.firstOrNull()
-					?: throw IllegalStateException("Eşlenmiş telefon bulunamadı.")
-				val intent = Intent(Intent.ACTION_MAIN)
-					.addCategory(Intent.CATEGORY_LAUNCHER)
-					.setClassName("com.teletip.watch", "com.teletip.watch.PhoneVideoActivity")
-				RemoteActivityHelper(this, ContextCompat.getMainExecutor(this))
-					.startRemoteActivity(intent, phone.id)
-					.get(15, java.util.concurrent.TimeUnit.SECONDS)
-				runOnUiThread { showStatus("Telefonda video seçip aktarımı başlatın.") }
-			} catch (exception: Exception) {
-				android.util.Log.e("TeleTipWatch", "Could not launch the phone video companion.", exception)
-				val rootCause = generateSequence(exception as Throwable?) { it.cause }.lastOrNull()
-				val detail = rootCause?.message ?: rootCause?.javaClass?.simpleName ?: exception.javaClass.simpleName
-				runOnUiThread {
-					showStatus("Telefon uygulaması açılamadı: $detail. Telefona TeleTip Video APK'sını kurup Wear OS bağlantısını kontrol edin.")
-				}
-			}
-		}
-	}
-
-	private fun createAndPlaySampleVideo() {
-		showStatus("Telifsiz klip hazırlanıyor; birkaç saniye bekleyin...")
-		companionLaunchExecutor.execute {
-			try {
-				val sampleVideo = SampleVideoGenerator.create(this)
-				runOnUiThread {
-					startActivity(Intent(this, VideoPlayerActivity::class.java)
-						.setData(android.net.Uri.fromFile(sampleVideo)))
-				}
-			} catch (exception: Exception) {
-				runOnUiThread {
-					showStatus("Örnek video oluşturulamadı: ${exception.cause?.message ?: exception.message}")
-				}
-			}
-		}
-	}
-
-	private fun playLatestPhoneVideo() {
-		val path = getSharedPreferences("video_transfer", MODE_PRIVATE).getString("latestVideoPath", null)
-		val videoFile = path?.let { java.io.File(it) }
-		if (videoFile == null || !videoFile.isFile) {
-			showStatus("Önce telefon uygulamasından saate video gönderin.")
-			return
-		}
-		startActivity(Intent(this, VideoPlayerActivity::class.java).setData(android.net.Uri.fromFile(videoFile)))
-	}
-
-	private fun playLatestPhoneVideoWhenReady() {
-		showStatus("Aktarım tamamlandı; video açılıyor...")
-		companionLaunchExecutor.execute {
-			val deadline = android.os.SystemClock.elapsedRealtime() + PHONE_VIDEO_READY_TIMEOUT_MS
-			var videoFile: java.io.File? = null
-			while (android.os.SystemClock.elapsedRealtime() < deadline && !isFinishing && !isDestroyed) {
-				val transfer = getSharedPreferences("video_transfer", MODE_PRIVATE)
-				val path = transfer.getString("latestVideoPath", null)?.let { java.io.File(it) }
-				if (transfer.getString("transferState", "idle") == "complete" && path?.isFile == true) {
-					videoFile = path
-					break
-				}
-				Thread.sleep(PHONE_VIDEO_POLL_INTERVAL_MS)
-			}
-			runOnUiThread {
-				if (videoFile != null) {
-					startActivity(Intent(this, VideoPlayerActivity::class.java)
-						.setData(android.net.Uri.fromFile(videoFile)))
-				} else {
-					showStatus("Video alınamadı. Telefonla saat bağlantısını kontrol edin.")
-				}
-			}
-		}
-	}
-
-	private fun updatePhoneVideoTransferProgress() {
-		if (!::phoneVideoTransferStatus.isInitialized || isFinishing || isDestroyed) return
-		val transfer = getSharedPreferences("video_transfer", MODE_PRIVATE)
-		when (transfer.getString("transferState", "idle")) {
-			"receiving" -> {
-				val totalBytes = transfer.getLong("transferTotalBytes", -1L)
-				val receivedBytes = transfer.getLong("transferReceivedBytes", 0L)
-				phoneVideoTransferProgress.visibility = android.view.View.VISIBLE
-				if (totalBytes > 0) {
-					val percent = ((receivedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
-					phoneVideoTransferProgress.isIndeterminate = false
-					phoneVideoTransferProgress.progress = percent
-					phoneVideoTransferStatus.text = "Video alınıyor: %$percent"
-				} else {
-					phoneVideoTransferProgress.isIndeterminate = true
-					phoneVideoTransferStatus.text = "Video alınıyor..."
-				}
-			}
-			"complete" -> {
-				phoneVideoTransferProgress.visibility = android.view.View.VISIBLE
-				phoneVideoTransferProgress.isIndeterminate = false
-				phoneVideoTransferProgress.progress = 100
-				phoneVideoTransferStatus.text = "Video aktarımı tamamlandı (%100)."
-			}
-			"failed" -> {
-				phoneVideoTransferProgress.visibility = android.view.View.GONE
-				phoneVideoTransferStatus.text = "Video aktarımı başarısız oldu. Tekrar deneyin."
-			}
-			else -> {
-				phoneVideoTransferProgress.visibility = android.view.View.GONE
-				phoneVideoTransferStatus.text = ""
-			}
-		}
-	}
-
-	override fun onResume() {
-		super.onResume()
-		transferProgressHandler.removeCallbacks(transferProgressUpdater)
-		transferProgressUpdater.run()
-	}
-
-	override fun onPause() {
-		transferProgressHandler.removeCallbacks(transferProgressUpdater)
-		super.onPause()
 	}
 
 	private fun addInput(parent: LinearLayout, hintText: String, inputType: Int = InputType.TYPE_CLASS_TEXT): EditText =
@@ -813,8 +640,5 @@ class MainActivity : ComponentActivity() {
 
 	private companion object {
 		const val MAX_SENT_RECORD_IDS = 10_000
-		const val ACTION_PLAY_LATEST_PHONE_VIDEO = "com.teletip.watch.action.PLAY_LATEST_PHONE_VIDEO"
-		const val PHONE_VIDEO_READY_TIMEOUT_MS = 30_000L
-		const val PHONE_VIDEO_POLL_INTERVAL_MS = 250L
 	}
 }
