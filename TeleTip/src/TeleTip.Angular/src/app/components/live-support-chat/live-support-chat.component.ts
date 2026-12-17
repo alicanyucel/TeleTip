@@ -134,6 +134,8 @@ interface ChatEntry {
       background: var(--primary-bg); color: var(--primary-text); font-weight: 700;
     }
     .voice-status { flex-basis: 100%; margin: 0; font-size: .82rem; color: var(--muted); }
+    .voice-meter { display: flex; align-items: center; gap: .6rem; color: var(--text); font-weight: 600; }
+    .voice-meter progress { flex: 1; min-width: 4rem; height: 1rem; accent-color: var(--accent); }
   `],
   template: `
     <section #panel class="chat-panel" [class.expanded]="expanded"
@@ -207,6 +209,9 @@ interface ChatEntry {
         </button>
         <button type="submit" class="send-btn" [disabled]="!draft.trim() || typing">{{ 'Gönder' | t }}</button>
         @if (voiceStatus) { <p class="voice-status" role="status">{{ voiceStatus | t }}</p> }
+        @if (listening) {
+          <label class="voice-status voice-meter">{{ 'Mikrofon seviyesi' | t }} <progress max="100" [value]="voiceLevel"></progress></label>
+        }
         @if (voiceTranscript) { <p class="voice-status" aria-live="polite">{{ 'Duyulan:' | t }} {{ voiceTranscript }}</p> }
       </form>
     </section>
@@ -224,6 +229,7 @@ export class LiveSupportChatComponent implements OnDestroy {
   voiceBusy = false;
   voiceStatus = '';
   voiceTranscript = '';
+  voiceLevel = 0;
   private voicePreferenceSet = false;
   private voiceOperation = 0;
   private speechOperation = 0;
@@ -328,6 +334,7 @@ export class LiveSupportChatComponent implements OnDestroy {
     const operation = ++this.voiceOperation;
     this.voiceBusy = true;
     this.voiceTranscript = '';
+    this.voiceLevel = 0;
     this.voiceStatus = 'Sesli komut hazırlanıyor…';
     if (!this.voicePreferenceSet) this.spokenReplies = true;
     window.speechSynthesis?.cancel();
@@ -358,10 +365,16 @@ export class LiveSupportChatComponent implements OnDestroy {
         this.voiceBusy = true;
         this.voiceStatus = 'Sesiniz işleniyor…';
         this.changeDetector.markForCheck();
+      },
+      level => {
+        if (this.destroyed || operation !== this.voiceOperation) return;
+        this.voiceLevel = level;
+        this.changeDetector.markForCheck();
       });
     if (!this.destroyed && operation === this.voiceOperation) {
       this.voiceBusy = false;
       this.voiceTranscript = '';
+      this.voiceLevel = 0;
       this.listening = started;
       if (started) this.voiceStatus = 'Dinleniyor. Konuşmanız bitince Durdur’a basın.';
       this.changeDetector.markForCheck();
@@ -374,7 +387,11 @@ export class LiveSupportChatComponent implements OnDestroy {
     this.localSpeech.cancel();
     this.listening = false;
     this.voiceBusy = false;
+    this.voiceStatus = '';
+    this.voiceTranscript = '';
+    this.voiceLevel = 0;
     window.speechSynthesis?.cancel();
+    if (!this.destroyed) this.changeDetector.markForCheck();
   }
 
   toggleSpokenReplies(): void {
@@ -440,7 +457,9 @@ export class LiveSupportChatComponent implements OnDestroy {
   private handleVoiceCommand(query: string): void {
     const normalized = query.toLocaleLowerCase(this.voiceLocale);
     const isOpenCommand = /(?:^|[^\p{L}])(?:aç|açar|açabilir|open|go to)(?=$|[^\p{L}])/u.test(normalized);
-    if (!isOpenCommand) {
+    const isQuestion = /[?？]|(?:^|[^\p{L}])(?:ne|nedir|nasıl|neden|niçin|nerede|kim|misin|mısın|musun|müsün|how|what|why|where|when|who)(?=$|[^\p{L}])/u.test(normalized);
+    const implicitLinks = !isOpenCommand && !isQuestion ? this.buildReply(query)?.links : undefined;
+    if (!isOpenCommand && implicitLinks?.length !== 1) {
       this.voiceStatus = '';
       this.send(query);
       return;
@@ -457,7 +476,9 @@ export class LiveSupportChatComponent implements OnDestroy {
       return { link, score };
     });
     const best = Math.max(0, ...scores.map(item => item.score));
-    const matches = scores.filter(item => item.score === best && best > 0).map(item => item.link);
+    const matches = isOpenCommand
+      ? scores.filter(item => item.score === best && best > 0).map(item => item.link)
+      : implicitLinks ?? [];
     if (matches.length !== 1) {
       const text = this.language.translate(matches.length
         ? 'Birden fazla sayfa eşleşti. Lütfen sayfanın adını daha açık söyleyin.'
@@ -469,16 +490,21 @@ export class LiveSupportChatComponent implements OnDestroy {
     }
 
     const link = matches[0];
-    const text = this.language.translate('{page} açılıyor.').replace('{page}', this.language.translate(link.label));
-    this.entries.push({ id: this.nextId++, sender: 'bot', text, time: new Date() });
-    this.voiceStatus = '';
-    this.speak(text);
+    const alreadyOnPage = this.router.url.split(/[?#]/, 1)[0] === link.route;
     void this.router.navigateByUrl(link.route).then(success => {
-      if (!success && !this.destroyed) {
+      if (this.destroyed) return;
+      const onRequestedPage = this.router.url.split(/[?#]/, 1)[0] === link.route;
+      if ((!success && !alreadyOnPage) || !onRequestedPage) {
         this.voiceStatus = 'Sayfa açılamadı. Yetkinizi ve bağlantınızı kontrol edin.';
         this.speak(this.language.translate(this.voiceStatus));
-        this.changeDetector.markForCheck();
+      } else {
+        const text = this.language.translate('{page} açılıyor.').replace('{page}', this.language.translate(link.label));
+        this.entries.push({ id: this.nextId++, sender: 'bot', text, time: new Date() });
+        this.voiceStatus = '';
+        this.speak(text);
+        this.closed.emit();
       }
+      this.changeDetector.markForCheck();
     }).catch(() => {
       if (!this.destroyed) {
         this.voiceStatus = 'Sayfa açılamadı. Yetkinizi ve bağlantınızı kontrol edin.';

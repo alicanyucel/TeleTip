@@ -20,7 +20,8 @@ export class LocalSpeechService {
     onText: (text: string) => void,
     onError: (message: string) => void,
     onPartial: (text: string) => void,
-    onFinishing: () => void
+    onFinishing: () => void,
+    onLevel: (level: number) => void
   ): Promise<boolean> {
     this.cancel();
     const generation = this.generation;
@@ -78,6 +79,8 @@ export class LocalSpeechService {
       let pendingFrames = 0;
       let finishing = false;
       let partial = '';
+      let heardAudio = false;
+      let lastLevelAt = 0;
       const updatePartial = (): void => onPartial([...segments, partial].filter(Boolean).join(' '));
       recognizer.on('result', message => {
         if (generation !== this.generation || message.event !== 'result') return;
@@ -87,7 +90,9 @@ export class LocalSpeechService {
           const transcript = segments.join(' ').trim();
           this.cancel();
           if (transcript) onText(transcript);
-          else onError('Sesli komut anlaşılamadı. Tekrar deneyin.');
+          else onError(heardAudio
+            ? 'Ses duyuldu ama anlaşılamadı. Seçili dili kontrol edip tekrar deneyin.'
+            : 'Mikrofondan yeterli ses alınamadı. Seçili mikrofonu kontrol edin.');
           return;
         }
         pendingFrames = Math.max(0, pendingFrames - 1);
@@ -113,6 +118,16 @@ export class LocalSpeechService {
       this.processor.onaudioprocess = event => {
         if (finishing) return;
         try {
+          const samples = event.inputBuffer.getChannelData(0);
+          let sum = 0;
+          for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+          const rms = Math.sqrt(sum / samples.length);
+          if (rms >= 0.002) heardAudio = true;
+          const now = performance.now();
+          if (now - lastLevelAt >= 150) {
+            lastLevelAt = now;
+            onLevel(Math.min(100, Math.round(rms * 1000)));
+          }
           pendingFrames++;
           recognizer.acceptWaveform(event.inputBuffer);
         } catch {
@@ -137,7 +152,10 @@ export class LocalSpeechService {
           onError('Ses işleme zaman aşımına uğradı. Tekrar deneyin.');
         }, 30000);
       };
-      this.timer = setTimeout(() => this.finish(), 30000);
+      this.timer = setTimeout(() => {
+        this.cancel();
+        onError('Dinleme süresi doldu. Tekrar deneyin.');
+      }, 120000);
       return true;
     } catch (error) {
       if (generation !== this.generation) return false;

@@ -28,7 +28,7 @@ vi.doMock('vosk-browser', () => {
 class AudioContextMock {
   static latest: AudioContextMock;
   sampleRate = 48000;
-  processor: { onaudioprocess: ((event: { inputBuffer: AudioBuffer }) => void) | null; connect: () => void; disconnect: () => void } = {
+  processor: { onaudioprocess: ((event: { inputBuffer: Pick<AudioBuffer, 'getChannelData'> }) => void) | null; connect: () => void; disconnect: () => void } = {
     onaudioprocess: null,
     connect: () => {},
     disconnect: () => {}
@@ -62,9 +62,9 @@ describe('LocalSpeechService', () => {
     const onError = vi.fn();
     const onPartial = vi.fn();
     const onFinishing = vi.fn();
-    expect(await service.start('en', onText, onError, onPartial, onFinishing)).toBe(true);
+    expect(await service.start('en', onText, onError, onPartial, onFinishing, vi.fn())).toBe(true);
 
-    const frame = { inputBuffer: {} as AudioBuffer };
+    const frame = { inputBuffer: { getChannelData: () => new Float32Array([0.1, -0.1]) } };
     AudioContextMock.latest.processor.onaudioprocess!(frame);
     state.listeners['result']({ event: 'result', result: { text: 'hello' } });
     expect(onText).not.toHaveBeenCalled();
@@ -85,10 +85,23 @@ describe('LocalSpeechService', () => {
     const service = new LocalSpeechService();
     const onText = vi.fn();
     const onError = vi.fn();
-    await service.start('tr', onText, onError, vi.fn(), vi.fn());
+    await service.start('tr', onText, onError, vi.fn(), vi.fn(), vi.fn());
     service.finish();
     state.listeners['result']({ event: 'result', result: { text: '' } });
     expect(onText).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenCalledWith('Sesli komut anlaşılamadı. Tekrar deneyin.');
+    expect(onError).toHaveBeenCalledWith('Mikrofondan yeterli ses alınamadı. Seçili mikrofonu kontrol edin.');
+  });
+
+  it('distinguishes audible but unrecognized speech from a silent microphone', async () => {
+    const service = new LocalSpeechService();
+    const onError = vi.fn();
+    await service.start('tr', vi.fn(), onError, vi.fn(), vi.fn(), vi.fn());
+    AudioContextMock.latest.processor.onaudioprocess!({
+      inputBuffer: { getChannelData: () => new Float32Array([0.1, -0.1]) }
+    });
+    state.listeners['partialresult']({ event: 'partialresult', result: { partial: '' } });
+    service.finish();
+    state.listeners['result']({ event: 'result', result: { text: '' } });
+    expect(onError).toHaveBeenCalledWith('Ses duyuldu ama anlaşılamadı. Seçili dili kontrol edip tekrar deneyin.');
   });
 });

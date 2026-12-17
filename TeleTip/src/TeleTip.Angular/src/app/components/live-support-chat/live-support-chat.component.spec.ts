@@ -20,7 +20,7 @@ describe('LiveSupportChatComponent', () => {
 
   it('offers the personality assessment through the quick reply and navigates to it', () => {
     vi.useFakeTimers();
-    const router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
+    const router = { url: '/dashboard', navigateByUrl: vi.fn().mockResolvedValue(true) };
     TestBed.configureTestingModule({
       imports: [LiveSupportChatComponent],
       providers: [
@@ -80,7 +80,10 @@ describe('LiveSupportChatComponent', () => {
     const speech = { getVoices: () => [{ lang: 'tr-TR', localService: true }], cancel: vi.fn(), speak: vi.fn() };
     vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
     vi.stubGlobal('speechSynthesis', speech);
-    const router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
+    const router = {
+      url: '/dashboard',
+      navigateByUrl: vi.fn(async (url: string) => { router.url = url; return true; })
+    };
     TestBed.configureTestingModule({
       imports: [LiveSupportChatComponent],
       providers: [
@@ -91,13 +94,27 @@ describe('LiveSupportChatComponent', () => {
       ]
     });
     const fixture = TestBed.createComponent(LiveSupportChatComponent);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
     await fixture.componentInstance.toggleListening();
-    expect(localSpeech.start).toHaveBeenCalledWith('tr', expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function));
+    expect(localSpeech.start).toHaveBeenCalledWith('tr', expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function));
     onText('kişilik testini aç');
+    await Promise.resolve();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/personality-assessment');
     expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({ text: 'Kişilik eğilimleri testi açılıyor.' }));
+    expect(closed).toHaveBeenCalledOnce();
 
     router.navigateByUrl.mockClear();
+    await fixture.componentInstance.toggleListening();
+    onText('doktorlar servis maç');
+    await Promise.resolve();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/doctors');
+
+    router.navigateByUrl.mockClear();
+    await fixture.componentInstance.toggleListening();
+    onText('doktorlar hakkında bilgi verir misin');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
     await fixture.componentInstance.toggleListening();
     onText('hasta görev aç');
     expect(router.navigateByUrl).not.toHaveBeenCalled();
@@ -126,8 +143,13 @@ describe('LiveSupportChatComponent', () => {
     const fixture = TestBed.createComponent(LiveSupportChatComponent);
     await fixture.componentInstance.toggleListening();
     expect(fixture.componentInstance.voiceStatus).toContain('Mikrofon');
+    fixture.componentInstance.voiceTranscript = 'önceki konuşma';
+    fixture.componentInstance.voiceLevel = 50;
     fixture.componentInstance.stopVoice();
     expect(localSpeech.cancel).toHaveBeenCalled();
+    expect(fixture.componentInstance.voiceStatus).toBe('');
+    expect(fixture.componentInstance.voiceTranscript).toBe('');
+    expect(fixture.componentInstance.voiceLevel).toBe(0);
   });
 
   it('uses the English model for a spoken page command', async () => {
@@ -136,7 +158,7 @@ describe('LiveSupportChatComponent', () => {
       start: vi.fn(async (_language: string, callback: (text: string) => void) => { onText = callback; return true; }),
       cancel: vi.fn()
     };
-    const router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
+    const router = { url: '/dashboard', navigateByUrl: vi.fn().mockResolvedValue(true) };
     TestBed.configureTestingModule({
       imports: [LiveSupportChatComponent],
       providers: [
@@ -148,9 +170,70 @@ describe('LiveSupportChatComponent', () => {
     });
     const fixture = TestBed.createComponent(LiveSupportChatComponent);
     await fixture.componentInstance.toggleListening();
-    expect(localSpeech.start).toHaveBeenCalledWith('en', expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function));
+    expect(localSpeech.start).toHaveBeenCalledWith('en', expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function));
     onText('open personality test');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/personality-assessment');
+    fixture.destroy();
+  });
+
+  it('keeps chat open and reports an error when navigation redirects elsewhere', async () => {
+    let onText: (text: string) => void = () => {};
+    const localSpeech = {
+      start: vi.fn(async (_language: string, callback: (text: string) => void) => { onText = callback; return true; }),
+      cancel: vi.fn()
+    };
+    const router = {
+      url: '/dashboard',
+      navigateByUrl: vi.fn(async () => { router.url = '/login'; return true; })
+    };
+    TestBed.configureTestingModule({
+      imports: [LiveSupportChatComponent],
+      providers: [
+        { provide: AuthService, useValue: { session: (): null => null } },
+        { provide: Router, useValue: router },
+        { provide: LocalSpeechService, useValue: localSpeech },
+        { provide: LanguageService, useValue: { language: () => 'tr', translate: (value: string) => value } }
+      ]
+    });
+    const fixture = TestBed.createComponent(LiveSupportChatComponent);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    await fixture.componentInstance.toggleListening();
+    fixture.componentInstance.spokenReplies = false;
+    onText('kişilik testini aç');
+    await Promise.resolve();
+    expect(closed).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.voiceStatus).toContain('Sayfa açılamadı');
+    fixture.destroy();
+  });
+
+  it.each([
+    { currentUrl: '/personality-assessment', shouldClose: true },
+    { currentUrl: '/dashboard', shouldClose: false }
+  ])('handles a skipped navigation from $currentUrl', async ({ currentUrl, shouldClose }) => {
+    let onText: (text: string) => void = () => {};
+    const localSpeech = {
+      start: vi.fn(async (_language: string, callback: (text: string) => void) => { onText = callback; return true; }),
+      cancel: vi.fn()
+    };
+    TestBed.configureTestingModule({
+      imports: [LiveSupportChatComponent],
+      providers: [
+        { provide: AuthService, useValue: { session: (): null => null } },
+        { provide: Router, useValue: { url: currentUrl, navigateByUrl: vi.fn().mockResolvedValue(false) } },
+        { provide: LocalSpeechService, useValue: localSpeech },
+        { provide: LanguageService, useValue: { language: () => 'tr', translate: (value: string) => value } }
+      ]
+    });
+    const fixture = TestBed.createComponent(LiveSupportChatComponent);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    await fixture.componentInstance.toggleListening();
+    fixture.componentInstance.spokenReplies = false;
+    onText('kişilik testini aç');
+    await Promise.resolve();
+    expect(closed).toHaveBeenCalledTimes(shouldClose ? 1 : 0);
+    expect(fixture.componentInstance.voiceStatus).toBe(shouldClose ? '' : 'Sayfa açılamadı. Yetkinizi ve bağlantınızı kontrol edin.');
     fixture.destroy();
   });
 
