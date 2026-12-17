@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "TeleTipWatch"
-include(":app", ":phone")
+include(":app")

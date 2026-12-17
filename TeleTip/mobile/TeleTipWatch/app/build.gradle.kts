@@ -26,8 +26,6 @@ dependencies {
 	implementation("androidx.health:health-services-client:1.1.0")
 	implementation("androidx.health.connect:connect-client:1.1.0")
 	implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-	implementation("androidx.media3:media3-exoplayer:1.6.1")
-	implementation("androidx.media3:media3-ui:1.6.1")
 	implementation("androidx.security:security-crypto:1.1.0")
 	implementation("androidx.wear:wear-remote-interactions:1.0.0")
 	implementation("com.google.android.gms:play-services-wearable:19.0.0")

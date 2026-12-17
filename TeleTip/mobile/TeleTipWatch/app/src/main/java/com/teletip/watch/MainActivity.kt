@@ -132,19 +132,27 @@ class MainActivity : ComponentActivity() {
 			setBackgroundColor(android.graphics.Color.parseColor("#081923"))
 		}
 		content.addView(TextView(this).apply {
-			text = "TeleTip Watch"
-			textSize = 21f
-			setTextColor(android.graphics.Color.WHITE)
-			setTypeface(typeface, android.graphics.Typeface.BOLD)
+			text = "♥"
+			textSize = 26f
+			setTextColor(android.graphics.Color.parseColor("#FF6B81"))
 			gravity = android.view.Gravity.CENTER
-			setPadding(0, dp(4), 0, dp(2))
+			setPadding(0, dp(6), 0, 0)
 		})
 		content.addView(TextView(this).apply {
-			text = "Sağlık ve acil destek"
+			text = "TeleTip"
+			textSize = 22f
+			setTextColor(android.graphics.Color.WHITE)
+			setTypeface(typeface, android.graphics.Typeface.BOLD)
+			letterSpacing = 0.04f
+			gravity = android.view.Gravity.CENTER
+			setPadding(0, 0, 0, dp(2))
+		})
+		content.addView(TextView(this).apply {
+			text = "Sağlığınız bileğinizde"
 			textSize = 12f
 			setTextColor(mutedText)
 			gravity = android.view.Gravity.CENTER
-			setPadding(0, 0, 0, dp(12))
+			setPadding(0, 0, 0, dp(14))
 		})
 		status = TextView(this).apply {
 			text = "Ayarlarınızı kaydedin veya bir özellik seçin."
@@ -153,8 +161,8 @@ class MainActivity : ComponentActivity() {
 			setTypeface(typeface, android.graphics.Typeface.BOLD)
 			maxLines = 4
 			gravity = android.view.Gravity.CENTER
-			background = roundedBackground(android.graphics.Color.parseColor("#153B43"), 14)
-			setPadding(dp(12), dp(10), dp(12), dp(10))
+			background = gradientBackground("#147D78", "#1B4F72", 18)
+			setPadding(dp(14), dp(12), dp(14), dp(12))
 		}
 		content.addView(status, sectionSpacing())
 
@@ -241,11 +249,12 @@ class MainActivity : ComponentActivity() {
 
 	private fun addSectionTitle(parent: LinearLayout, title: String) {
 		parent.addView(TextView(this).apply {
-			text = title
+			text = "●  $title"
 			textSize = 11f
+			letterSpacing = 0.08f
 			setTextColor(android.graphics.Color.parseColor("#69D7C6"))
 			setTypeface(typeface, android.graphics.Typeface.BOLD)
-			setPadding(dp(2), dp(10), dp(2), dp(5))
+			setPadding(dp(4), dp(16), dp(2), dp(6))
 		}, sectionSpacing())
 	}
 
@@ -259,23 +268,35 @@ class MainActivity : ComponentActivity() {
 		parent.addView(Button(this).apply {
 			text = label
 			setOnClickListener { onClick() }
-			backgroundTintList = android.content.res.ColorStateList.valueOf(
-				when {
-					danger -> android.graphics.Color.parseColor("#A83D4A")
-					primary -> android.graphics.Color.parseColor("#147D78")
-					else -> android.graphics.Color.parseColor("#203B48")
-				}
+			val (start, end) = when {
+				danger -> "#E0475B" to "#A83D4A"
+				primary -> "#1FA99F" to "#147D78"
+				else -> "#2A4A59" to "#203B48"
+			}
+			background = android.graphics.drawable.RippleDrawable(
+				android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#55FFFFFF")),
+				gradientBackground(start, end, 24),
+				null
 			)
+			stateListAnimator = null
+			elevation = 0f
 			setTextColor(android.graphics.Color.WHITE)
 			setTypeface(typeface, android.graphics.Typeface.BOLD)
 			setAllCaps(false)
 			textSize = 12f
-			minHeight = dp(46)
+			minHeight = dp(48)
+			minimumHeight = dp(48)
 			maxLines = 2
 			gravity = android.view.Gravity.CENTER
-			setPadding(dp(8), dp(4), dp(8), dp(4))
+			setPadding(dp(12), dp(6), dp(12), dp(6))
 		}, sectionSpacing())
 	}
+
+	private fun gradientBackground(startHex: String, endHex: String, radiusDp: Int) =
+		android.graphics.drawable.GradientDrawable(
+			android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+			intArrayOf(android.graphics.Color.parseColor(startHex), android.graphics.Color.parseColor(endHex))
+		).apply { cornerRadius = dp(radiusDp).toFloat() }
 
 	private fun roundedBackground(color: Int, radiusDp: Int) =
 		android.graphics.drawable.GradientDrawable().apply {
