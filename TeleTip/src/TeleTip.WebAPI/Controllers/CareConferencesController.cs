@@ -181,7 +181,23 @@ public sealed class CareConferencesController(
         var result = conference.SetStatus(request.Status);
         if (result.IsFailure)
             return BadRequest(result.Error);
+        Notification? startNotification = null;
+        if (request.Status == CareConferenceStatus.InProgress)
+        {
+            var created = Notification.Create(conference.PatientId, NotificationType.CareConferenceInvitation,
+                "Bakım toplantısı başladı",
+                $"\"{conference.Title}\" toplantısı başladı. Bakım toplantıları ekranından görüntülü toplantıya katılabilirsiniz.",
+                conference.CreatedByDoctorId);
+            if (created.IsFailure)
+                return BadRequest(created.Error);
+            created.Value.SetTenant(conference.TenantId!);
+            db.Notifications.Add(created.Value);
+            startNotification = created.Value;
+        }
+        // The in-app notification is saved in the same transaction as the status change, so it cannot be lost.
         await db.SaveChangesAsync(ct);
+        if (startNotification is not null)
+            await notificationDeliveryService.SendPatientNotificationAsync(startNotification, ct);
         return Ok(conference);
     }
 

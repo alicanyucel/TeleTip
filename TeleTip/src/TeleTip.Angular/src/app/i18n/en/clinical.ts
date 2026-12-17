@@ -1,5 +1,5 @@
 export const clinicalEnglish: Record<string, string> = {
-  'Toplantı ayrıntılarından WebRTC ile görüntülü görüşmeye katılabilirsiniz; bildirim teslimi garanti edilmez.': 'You can join a WebRTC video call from the conference details; notification delivery is not guaranteed.',
+  'Toplantı ayrıntılarından WebRTC ile görüntülü görüşmeye katılabilirsiniz; toplantı daveti ve başlangıcı bildirimler ekranına kaydedilir.': 'You can join a WebRTC video call from the conference details; conference invitations and start events are saved to the notifications screen.',
   'Toplantıya katılmak için kamera ve mikrofon izni gerekir. Yalnızca hasta ve kabul eden doktorlar katılabilir.': 'Camera and microphone permission is required. Only the patient and accepted doctors can join.',
   'Görüntülü toplantıya katıl': 'Join video conference',
   'Toplantıdan ayrıl': 'Leave conference',

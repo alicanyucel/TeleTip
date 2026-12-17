@@ -22,7 +22,7 @@ import { CareConferenceVideoComponent } from './care-conference-video.component'
   template: `
     <a routerLink="/dashboard">{{ '← Genel bakış' | t }}</a>
     <h1>{{ 'Bakım toplantıları' | t }}</h1>
-    <p>{{ 'Toplantı ayrıntılarından WebRTC ile görüntülü görüşmeye katılabilirsiniz; bildirim teslimi garanti edilmez.' | t }}</p>
+    <p>{{ 'Toplantı ayrıntılarından WebRTC ile görüntülü görüşmeye katılabilirsiniz; toplantı daveti ve başlangıcı bildirimler ekranına kaydedilir.' | t }}</p>
     <app-search-box [label]="('Toplantılarda ara' | t)" [(query)]="conferenceQuery" [(page)]="conferencePage" [paginate]="true"
       [count]="(conferences | search:conferenceQuery:['title', 'id']).length" />
     <button type="button" [disabled]="loading || detailLoading || busy" (click)="loadList()">{{ 'Listeyi yenile' | t }}</button>
