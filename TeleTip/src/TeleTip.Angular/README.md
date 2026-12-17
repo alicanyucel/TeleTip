@@ -27,10 +27,10 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | DICOM | `/dicom` | Hasta ve doktor; dosya ve üst veri işlemleri, görüntüleyici değil. |
 | Radyoloji | `/radiology` | Hasta ve doktor; radyoloji istekleri, raporlar ve rolüne uygun işlemler. |
 | Bildirimler | `/notifications` | Hasta ve doktor; gelen kutusu ve bildirim tercihleri. |
-| Belirtiler | `/symptoms` | Hasta; kayıt, epizot ayrıntıları, dönem özetleri, görüşme hazırlığı ve isteğe bağlı öz-bildirim rutin özeti. |
+| Belirtiler | `/symptoms` | Hasta; kayıt, epizot ayrıntıları, dönem özetleri, görüşme hazırlığı ve isteğe bağlı öz-bildirim rutin özeti. Erişim yalnızca hasta rolüne açıktır; API hataları HTTP durumuna göre gösterilir. |
 | Rapor açıklaması | `/reports` | Hasta yalnızca rapor yazarı doktorun onayladığı güncel sade açıklamayı görür; doktor taslak oluşturup onaylar. |
 | Acil durum devir bilgisi | `/emergency`, `/emergency/handoff` | Hasta açık onayla 1–10 dakika geçerli tek kullanımlık belirteç üretir; alıcı belirteci yalnızca HTTPS üzerinden bu sayfada kullanır. |
-| Kişisel veriler | `/privacy` | Hasta ve doktor; veri indirme ve kişisel veri başvuruları. |
+| Kişisel veriler | `/privacy` | Hasta ve doktor; JSON ham veri, PDF okunabilir rapor ve Word DOCX indirme; kişisel veri başvuruları. PDF/DOCX biçimlendirmesi tarayıcıda yapılır. |
 | Ürünler | `/products` | Giriş yapan kullanıcı; ürün ve stok yönetimi. |
 | Abonelik | `/subscriptions`, `/subscriptions/success`, `/subscriptions/failure` | Hasta ve doktor; abonelik ve ödeme dönüşü. |
 | Sayfa bulunamadı | `/not-found` | Bilinmeyen adresler bu sayfaya yönlendirilir. |
@@ -47,11 +47,15 @@ Bakım planlarında hasta kendi planlarını, doktor ise erişebildiği hastalar
 
 Ölçüm analizi en fazla 90 günlük dönemleri, günlük/haftalık/aylık eğilimleri, takvimi, cihazları ve seçilen türün ayrıntılarını gösterir. Sonuçlar tıbbi yorum veya tanı değildir; UTC günleri yerel tarihten farklı olabilir. Sunucunun tür bazlı karşılaştırmaları farklı birimleri birleştirdiğinden birden fazla birim bulunan türlerde ayrıntı ve dönem karşılaştırması engellenir. Standart sapma en fazla 2.000 kayıt kullanır. Sayfalı ölçüm listelerinde arama yalnızca yüklenen sunucu sayfasındadır.
 
+Dashboard özet kartları yetkili özet endpoint’inden; görev pasta grafiği ise görev durumları özet endpoint’inden beslenir. Sütun grafiği yaklaşan görüşme/toplantı adetlerini ve görev/acil durum sayılarını karşılaştırır; geciken görevler açık görevlerin alt kümesidir. Grafik değerleri bilgilendirme amaçlıdır ve ekrandaki adetlerle aynı API verisini kullanır.
+
 İlaç kullanım günlüğü reçete edilen bir doz çizelgesi veya klinik uyum puanı oluşturmaz; yalnızca kullanıcının kaydettiği olayları sayar. Kendi kayıtlarını düzenleme ve silme işlemleri hasta hesabıyla yapılır. Belirti takvimi ve şiddet filtreleri de yalnızca öz-bildirim kayıtlarını gösterir; yüksek şiddet filtresi acil triyaj değildir. Epizot bilgileri hastanın bildirimidir; görüşme hazırlığı özetinde ölçüm/doz olaylarının zaman yakınlığı nedensellik göstermez.
 
 Beslenme ve uyku özeti isteğe bağlıdır; kullanıcı gönderimden önce AI destekli işleme için açık onay verir. Girdi, sunucuda yapılandırılan AI hizmetine gönderilebilir. Üretilen metin tanı, diyet/tedavi önerisi veya klinik karar değildir. Tıbbi rapor açıklamasını yalnızca rapor yazarı doktor onaylayabilir; hasta taslakları ve kaynak raporla eşleşmeyen eski açıklamaları göremez.
 
 Hasta profili ek ölçüm analizleri istatistiksel ve teknik veri denetimi sunar; bu sonuçlar klinik risk, cihaz arızası veya kalibrasyon kararı değildir. FHIR R4 dışa aktarım dosyası kişisel sağlık verisi içerir; güvenli biçimde saklanmalı ve yalnızca yetkili alıcılarla paylaşılmalıdır. Acil durum kapsülü açık hasta onayı gerektirir, 1–10 dakika içinde sona erer ve bir kez kullanılabilir. Belirteç URL'ye, loglara veya kalıcı tarayıcı depolamasına yazılmaz. Acil durum ekranı ve devir sayfası 112'yi aramaz; gerçek acillerde 112 aranmalıdır.
+
+Kişisel veri dışa aktarımında PDF ve DOCX dosyaları, API’den alınan JSON verisinin tarayıcıda yerel olarak biçimlendirilmesiyle oluşturulur; veri başka bir dönüştürme servisine gönderilmez. PDF/Word kopyaları da JSON gibi kişisel sağlık bilgisi içerir ve güvenli saklanmalıdır.
 
 Bildirim ekranında okunma durumu, özetler, tür/tarih/görüşme filtreleri ve filtreye göre toplu okundu işlemleri bulunur. Günlük özet 90, tarih aralığı filtresi 180 günle sınırlıdır. E-posta ve SMS tercihi teslim garantisi değildir; sunucudaki sağlayıcının ayrıca yapılandırılması gerekir.
 

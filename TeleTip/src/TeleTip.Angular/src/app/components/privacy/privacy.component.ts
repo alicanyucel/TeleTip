@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
@@ -80,7 +81,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
       <p>Başvurular yükleniyor…</p>
     }
     @if (failed) {
-      <p role="alert">Başvurular yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p>
+    <p role="alert">{{ loadError }} <button type="button" (click)="load()">Tekrar dene</button></p>
     }
     @if (!loading && !failed && items.length === 0) {
       <p>Henüz başvurunuz yok.</p>
@@ -105,6 +106,7 @@ export class PrivacyComponent implements OnInit {
   details = '';
   loading = false;
   failed = false;
+  loadError = '';
   saving = false;
   downloading = false;
   downloadError = '';
@@ -122,9 +124,16 @@ export class PrivacyComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.failed = false;
+    this.loadError = '';
     this.api.requests().subscribe({
       next: items => { this.items = items; this.loading = false; this.changeDetector.markForCheck(); },
-      error: () => { this.items = []; this.loading = false; this.failed = true; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => {
+        this.items = [];
+        this.loading = false;
+        this.failed = true;
+        this.loadError = this.describeRequestError(error);
+        this.changeDetector.markForCheck();
+      }
     });
   }
 
@@ -189,13 +198,12 @@ export class PrivacyComponent implements OnInit {
             import('pdfmake/build/pdfmake'),
             import('pdfmake/build/vfs_fonts')
           ]);
-          pdfMake.addVirtualFileSystem(pdfFonts.default);
-          const content: import('pdfmake/build/pdfmake').Content[] = lines.map(line => line.kind === 'section'
+          const content: import('pdfmake/interfaces').Content[] = lines.map(line => line.kind === 'section'
             ? { text: line.text, style: 'section', margin: [0, 10 + Math.min(line.level, 3) * 2, 0, 3] }
             : line.kind === 'record'
               ? { text: line.text, style: 'record', margin: [line.level * 10, 4, 0, 2] }
               : { text: line.text, margin: [line.level * 10, 2, 0, 2] });
-          const pdf = await pdfMake.createPdf({
+          const pdfDocument = pdfMake.createPdf({
             content: [
               { text: 'TeleTip · Kişisel Veri Kopyası', style: 'title' },
               { text: `Oluşturulma: ${new Date().toLocaleString('tr-TR')}`, style: 'meta', margin: [0, 0, 0, 12] },
@@ -211,7 +219,8 @@ export class PrivacyComponent implements OnInit {
               record: { fontSize: 10, bold: true }
             },
             pageMargins: [40, 48, 40, 48]
-          }).getBlob();
+          }, undefined, undefined, pdfFonts.default);
+          const pdf = await new Promise<Blob>(resolve => pdfDocument.getBlob(resolve));
           this.saveBlob(pdf, 'teletip-kisisel-veriler.pdf');
         } else {
           const { Document, HeadingLevel, Packer, Paragraph, TextRun } = await import('docx');
@@ -239,7 +248,7 @@ export class PrivacyComponent implements OnInit {
     } catch (error: unknown) {
       this.downloadError = error instanceof Error
         ? `Dosya oluşturulamadı: ${error.message}`
-        : 'Dosya oluşturulamadı. JSON dışa aktarımını deneyebilir veya daha sonra yeniden deneyebilirsiniz.';
+        : `Dosya oluşturulamadı: ${String(error)}. JSON dışa aktarımını deneyebilir veya daha sonra yeniden deneyebilirsiniz.`;
     } finally {
       this.downloading = false;
       this.changeDetector.markForCheck();
@@ -317,8 +326,23 @@ export class PrivacyComponent implements OnInit {
   }
 
   private describeDownloadError(error: unknown): string {
-    if (error instanceof Error && error.message) return `Veri kopyası alınamadı: ${error.message}`;
-    return 'Veri kopyası alınamadı. Oturumunuzu ve sunucu bağlantınızı kontrol edip yeniden deneyin.';
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) return 'API sunucusuna bağlanılamadı. Backend’in çalıştığını kontrol edin.';
+      if (error.status === 401) return 'Oturumunuz sona ermiş. Yeniden giriş yapın.';
+      if (error.status === 403) return 'Veri kopyasını indirme yetkiniz bulunmuyor.';
+      return `Veri kopyası alınamadı (HTTP ${error.status}).`;
+    }
+    return error instanceof Error && error.message
+      ? `Veri kopyası alınamadı: ${error.message}`
+      : 'Veri kopyası alınamadı. Tekrar deneyin.';
+  }
+
+  private describeRequestError(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) return 'Başvurular yüklenemedi. Beklenmeyen bir hata oluştu.';
+    if (error.status === 0) return 'Başvurular yüklenemedi: API sunucusuna bağlanılamıyor. Backend’in çalıştığını kontrol edin.';
+    if (error.status === 401) return 'Başvurular yüklenemedi: oturumunuz sona ermiş. Yeniden giriş yapın.';
+    if (error.status === 403) return 'Başvurular yüklenemedi: bu alan için hesabınızın yetkisi bulunmuyor.';
+    return `Başvurular yüklenemedi (HTTP ${error.status}). Tekrar deneyin.`;
   }
 
   typeLabel(type: PrivacyRequestType): string {
