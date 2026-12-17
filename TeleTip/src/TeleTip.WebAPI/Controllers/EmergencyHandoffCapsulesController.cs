@@ -312,14 +312,14 @@ public sealed class EmergencyHandoffCapsulesController(
 }
 
 public sealed record IssueEmergencyHandoffCapsuleRequest(
-    [property: Required] bool Confirmed,
-    [property: Range(1, 10)] int LifetimeMinutes = 5);
+    [param: Required] bool Confirmed,
+    [param: Range(1, 10)] int LifetimeMinutes = 5);
 
 public sealed record RedeemEmergencyHandoffCapsuleRequest(
-    [property: Required, StringLength(43, MinimumLength = 43)] string Token);
+    [param: Required, StringLength(43, MinimumLength = 43)] string Token);
 
 public sealed record RedeemOfflineRelayRequest(
-    [property: Required, StringLength(800, MinimumLength = 128)] string CiphertextBase64);
+    [param: Required, StringLength(800, MinimumLength = 128)] string CiphertextBase64);
 
 public sealed record OfflineRelayPublicKeyResponse(
     string Algorithm,

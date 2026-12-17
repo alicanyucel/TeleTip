@@ -234,6 +234,6 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
     public sealed record IoTMeasurementRequest(
         MeasurementType Type,
         decimal Value,
-        [property: Required, StringLength(30, MinimumLength = 1)] string Unit,
+        [param: Required, StringLength(30, MinimumLength = 1)] string Unit,
         DateTime MeasuredAt);
 }
