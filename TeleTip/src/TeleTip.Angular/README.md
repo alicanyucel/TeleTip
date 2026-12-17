@@ -101,6 +101,7 @@ Radyoloji ekranında doktor istek oluşturabilir, atama yapabilir; atanan doktor
 - **İlk Yönetici Kullanıcısı (Sunucu Ara Katmanı):** Veritabanında hiç kullanıcı yokken `InitialAdminSeedMiddleware` ilk açılışta tüm yetkilere (`Admin` rolü — Doktor, Hasta ve Operatör yetkileri) sahip varsayılan hesabı parola karma değeriyle oluşturur:
   - **E-posta (Kullanıcı adı):** `admin@teletip.local`
   - **Şifre:** `Alican123.`
+- **Saat Uygulaması – Backend Bağlantısı:** `mobile/TeleTipWatch` Wear OS uygulaması TeleTip hesabıyla giriş yapar (`/api/auth/login`), saati cihaz olarak kaydeder (`/api/iot/devices`) ve hem canlı nabız/adım hem Health Connect ölçümlerini `/api/iot/devices/{id}/measurements` ile REST üzerinden gönderir. Giriş yapılmadıysa eski MQTT yoluna döner. Emülatörde sunucu adresi `http://10.0.2.2:5270`'tir. Uygulama Ali Can YÜCEL tarafından yazılmıştır.
 
 ## Bağımlılıklar ve API
 
