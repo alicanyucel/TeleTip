@@ -223,7 +223,6 @@ interface DashboardTaskSlice {
             <h3 class="link-heading">{{ 'Klinik yönetim' | t }}</h3>
             <div class="links">
               <a routerLink="/patients"><i class="fa-solid fa-user" aria-hidden="true"></i> {{ 'Hastalarım' | t }}</a>
-              <a routerLink="/doctors"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> {{ 'Doktorlar' | t }}</a>
               <a routerLink="/devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> {{ 'Cihazlar' | t }}</a>
               <a routerLink="/iot-devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> {{ 'IoT cihazlarını yönet' | t }}</a>
               <a routerLink="/dicom"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> {{ 'DICOM kayıtları' | t }}</a>
