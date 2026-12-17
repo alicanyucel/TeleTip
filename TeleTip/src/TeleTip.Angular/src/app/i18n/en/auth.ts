@@ -349,5 +349,7 @@ export const authEnglish: Record<string, string> = {
   'Doktor / operatör kayıt anahtarı': 'Doctor / operator registration key',
   'Ekibinizi kayıt sırasında bu anahtarla davet edin.': 'Invite your team with this key during registration.',
   'Anahtarı yenile': 'Rotate key',
-  'Plan güncellendi.': 'Plan updated.'
+  'Plan güncellendi.': 'Plan updated.',
+  'Kurum adı zorunludur (2–200 karakter).': 'Organization name is required (2–200 characters).',
+  'Kurum kodu 3–40 karakter olmalı; yalnızca küçük harf, rakam ve tire içerebilir, tire ile başlayıp bitemez.': 'The organization code must be 3–40 characters, contain only lowercase letters, digits and hyphens, and not start or end with a hyphen.'
 };
