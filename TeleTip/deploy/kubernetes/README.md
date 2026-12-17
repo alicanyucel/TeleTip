@@ -1,44 +1,44 @@
-# TeleTip on Kubernetes
+# Kubernetes üzerinde TeleTip
 
-These manifests deploy the Angular web app and .NET API. SQL Server, Redis, RabbitMQ, the TLS-enabled MQTT broker, and the TURN service are expected to be provided externally.
+Bu manifestler Angular web uygulamasını ve .NET API'yi dağıtır. SQL Server, Redis, RabbitMQ, TLS kullanan MQTT broker'ı ve TURN servisinin harici olarak sağlanması gerekir.
 
-## Build images
+## İmajları oluşturma
 
-Run these commands from the `TeleTip` project directory containing the API `Dockerfile`. Replace the image names with images available to your Kubernetes cluster, or load the local images into a local cluster.
+Bu komutları API `Dockerfile` dosyasını içeren `TeleTip` proje klasöründe çalıştırın. İmaj adlarını Kubernetes kümenizin erişebildiği imajlarla değiştirin veya yerel imajları yerel kümeye yükleyin.
 
-Before building the web image, set `apiUrl` in `src/TeleTip.Angular/src/app/environments/environment.ts` to `/api` so browser requests reach the API through the same-origin Nginx proxy. The default `https://localhost:7139/api` points to the browser's own machine; `API_UPSTREAM` alone does not change it.
+Web imajını oluşturmadan önce `src/TeleTip.Angular/src/app/environments/environment.ts` dosyasındaki `apiUrl` değerini `/api` olarak ayarlayın. Böylece tarayıcı istekleri API'ye aynı kaynak üzerindeki Nginx vekil sunucusuyla ulaşır. Varsayılan `https://localhost:7139/api` adresi tarayıcının çalıştığı makineyi gösterir; `API_UPSTREAM` tek başına bu adresi değiştirmez.
 
 ```powershell
 docker build -t teletip-api:local -f Dockerfile .
 docker build -t teletip-web:local -f src\TeleTip.Angular\Dockerfile src\TeleTip.Angular
 ```
 
-For a remote cluster, push both images to a registry and update `image` in `api.yaml` and `web.yaml`.
+Uzak bir küme için her iki imajı bir imaj kayıt deposuna gönderin ve `api.yaml` ile `web.yaml` dosyalarındaki `image` değerlerini güncelleyin.
 
-## Configure
+## Yapılandırma
 
-1. Edit `api-config.yaml` and set `Auth__TenantId` and `Mqtt__Host` to values for the target environment.
-2. Create the namespace:
+1. `api-config.yaml` dosyasındaki `Auth__TenantId` ve `Mqtt__Host` değerlerini hedef ortama göre düzenleyin.
+2. Ad alanını oluşturun:
 
    ```powershell
    kubectl apply -f deploy\kubernetes\namespace.yaml
    ```
 
-3. Create `teletip-api-secrets` in the `teletip` namespace using a cluster secret manager or `kubectl create secret generic`. Required keys:
+3. Bir küme gizli bilgi yöneticisi veya `kubectl create secret generic` kullanarak `teletip` ad alanında `teletip-api-secrets` kaydını oluşturun. Gerekli anahtarlar:
 
    - `ConnectionStrings__SqlServer`
    - `ConnectionStrings__Redis`
    - `ConnectionStrings__RabbitMQ`
-   - `Jwt__SecretKey` (at least 32 UTF-8 bytes), `Jwt__Issuer`, and `Jwt__Audience`
-   - `SeedAdmin__Email` and a strong `SeedAdmin__Password` (used only when no user accounts exist yet)
-   - `Mqtt__Password` (at least 32 characters)
-   - `Turn__Urls__0` (a `turns:` URL), `Turn__SharedSecret` (at least 32 UTF-8 bytes), and `Turn__CredentialTtlMinutes` (1–60)
+   - `Jwt__SecretKey` (en az 32 UTF-8 bayt), `Jwt__Issuer` ve `Jwt__Audience`
+   - `SeedAdmin__Email` ve güçlü bir `SeedAdmin__Password` (yalnızca henüz kullanıcı hesabı yoksa kullanılır)
+   - `Mqtt__Password` (en az 32 karakter)
+   - `Turn__Urls__0` (`turns:` ile başlayan bir adres), `Turn__SharedSecret` (en az 32 UTF-8 bayt) ve `Turn__CredentialTtlMinutes` (1–60)
 
-   Production startup requires secure MQTT and TURN configuration. Do not commit credentials to this repository. Kubernetes Secrets are base64-encoded by default; enable encryption at rest and restrict access with RBAC or use an external secret manager.
+   Üretim ortamında başlatma için güvenli MQTT ve TURN yapılandırması gerekir. Kimlik bilgilerini bu depoya kaydetmeyin. Kubernetes Secret'ları varsayılan olarak base64 ile kodlanır; verilerin depoda şifrelenmesini etkinleştirin ve erişimi RBAC ile sınırlandırın veya harici bir gizli bilgi yöneticisi kullanın.
 
-4. Confirm the cluster has a default `StorageClass`, or set `storageClassName` and an appropriate capacity in `api.yaml`. The PVC stores uploaded DICOM files; use storage with encryption at rest and backups appropriate for health data.
+4. Kümede varsayılan bir `StorageClass` bulunduğunu doğrulayın veya `api.yaml` dosyasında `storageClassName` ve uygun kapasiteyi ayarlayın. PVC, yüklenen DICOM dosyalarını saklar; sağlık verilerine uygun, depoda şifreleme ve yedekleme sağlayan bir depolama alanı kullanın.
 
-## Deploy and access
+## Dağıtım ve erişim
 
 ```powershell
 kubectl apply -f deploy\kubernetes\
@@ -46,6 +46,6 @@ kubectl get pods,services,pvc -n teletip
 kubectl port-forward -n teletip service/teletip-web 8080:80
 ```
 
-Open `http://localhost:8080`. The web Service is internal-only by default. For external access, configure an Ingress or load balancer with TLS before exposing the application.
+`http://localhost:8080` adresini açın. Web servisi varsayılan olarak yalnızca küme içinden erişilebilir. Dış erişim için uygulamayı açmadan önce TLS kullanan bir Ingress veya yük dengeleyici yapılandırın.
 
-The API runs one replica and uses a `Recreate` update strategy because the current app applies database migrations during startup. The readiness probe includes SQL Server and Redis health checks. The DICOM PVC must remain bound when API pods are replaced.
+Uygulama veritabanı geçişlerini başlatma sırasında uyguladığı için API tek kopya ile çalışır ve `Recreate` güncelleme stratejisini kullanır. Hazır olma kontrolü SQL Server ve Redis sağlık kontrollerini içerir. API pod'ları değiştirildiğinde DICOM PVC'si bağlı kalmalıdır.
