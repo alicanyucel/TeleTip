@@ -10,7 +10,7 @@ export interface RegisterRequest extends LoginRequest {
   lastName: string;
   role: UserRole;
   dateOfBirth?: string;
-  phoneNumber?: string;
+  phoneNumber: string;
   specialization?: string;
   licenseNumber?: string;
   doctorRegistrationKey?: string;

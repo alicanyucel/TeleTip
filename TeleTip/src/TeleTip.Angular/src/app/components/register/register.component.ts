@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { RegisterRequest } from '../../models/auth.model';
 import { AuthService } from '../../services/auth.service';
@@ -8,13 +9,16 @@ import { ErrorService } from '../../services/error.service';
 
 @Component({
   selector: 'app-register',
-  standalone: false,
+  standalone: true,
+  imports: [FormsModule, RouterLink],
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
 export class RegisterComponent {
-  request: RegisterRequest = { firstName: '', lastName: '', email: '', password: '', role: 'Patient' };
+  request: RegisterRequest = { firstName: '', lastName: '', email: '', password: '', phoneNumber: '', role: 'Patient' };
   loading = false;
+  readonly phonePattern = /^(?=(?:\D*\d){7,15}\D*$)\+?[0-9 ()-]{7,30}$/;
+  readonly today = this.localDate(new Date());
 
   constructor(
     private readonly auth: AuthService,
@@ -27,8 +31,15 @@ export class RegisterComponent {
   submit(): void {
     if (this.loading) return;
     this.loading = true;
-    const { firstName, lastName, email, password, role, phoneNumber } = this.request;
-    const request: RegisterRequest = { firstName, lastName, email, password, role, phoneNumber };
+    const { firstName, lastName, email, password, role } = this.request;
+    const request: RegisterRequest = {
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      password,
+      role,
+      phoneNumber: this.request.phoneNumber.trim()
+    };
     if (role === 'Patient') request.dateOfBirth = this.request.dateOfBirth;
     if (role === 'Doctor') {
       request.specialization = this.request.specialization;
@@ -49,5 +60,11 @@ export class RegisterComponent {
         if (!(error instanceof HttpErrorResponse)) this.errors.show(error);
       }
     });
+  }
+
+  private localDate(date: Date): string {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
   }
 }

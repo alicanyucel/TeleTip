@@ -91,6 +91,24 @@
 .form-grid label {
   gap: .4rem;
 }
+.required-tag {
+  width: fit-content;
+  color: var(--alert-text);
+  font-size: .75rem;
+  font-weight: 700;
+}
+.field-error {
+  color: var(--alert-text);
+  font-size: .8rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.register-form input[aria-invalid='true'] {
+  border-color: var(--alert-border);
+}
+.register-form input[aria-invalid='true']:focus {
+  outline-color: color-mix(in srgb, var(--alert-border) 20%, transparent);
+}
 .form-span {
   grid-column: 1 / -1;
 }

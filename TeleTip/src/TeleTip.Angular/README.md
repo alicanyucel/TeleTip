@@ -8,7 +8,7 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 
 | Sayfa | Rota | Erişim ve kapsam |
 | --- | --- | --- |
-| Giriş ve kayıt | `/login`, `/register` | E-posta/şifre veya QR kod ile giriş; kayıt ekranından hasta, doktor ya da operatör hesabı oluşturma. Hasta için doğum tarihi, doktor için uzmanlık/lisans bilgileri ve yönetici tarafından verilen kayıt anahtarı gerekir. |
+| Giriş ve kayıt | `/login`, `/register` | E-posta/şifre veya QR kod ile giriş; kayıt ekranından hasta, doktor ya da operatör hesabı oluşturma. Telefon tüm roller için zorunludur; hasta için doğum tarihi, doktor için uzmanlık/lisans bilgileri ve yönetici tarafından verilen kayıt anahtarı gerekir. |
 | QR giriş onayı | `/qr-approve` | Oturumu açık kullanıcı; başka bir cihazdaki QR giriş oturumunu onaylama. |
 | Genel bakış | `/dashboard` | Giriş yapan kullanıcı; role göre özet metrikler, grafikler, son kayıtlar ve hızlı erişim bağlantıları. Doktor ve hasta görünümü role göre farklılaşır. |
 | Profil | `/profile` | Hasta ve doktor; profil güncelleme ve pasife alma. |
@@ -79,7 +79,8 @@ Radyoloji ekranında doktor istek oluşturabilir, atama yapabilir; atanan doktor
 
 ## Son eklenen özellikler
 
-- **Hasta ve Doktor Hesabı Kaydı (`/register`):** Hesap türü kartlarından hasta veya doktor seçilebilir; seçime göre ilgili kayıt alanları gösterilir. Hasta kaydında doğum tarihi, doktor kaydında uzmanlık alanı, diploma/lisans numarası ve kurum yöneticisinden alınan kayıt anahtarı zorunludur. Kayıt başarılı olduğunda kullanıcı oturumu otomatik açılır; hazır hasta/doktor parolaları oluşturulmaz.
+- **Hasta ve Doktor Hesabı Kaydı (`/register`):** Hesap türü kartlarından hasta veya doktor seçilebilir; seçime göre ilgili kayıt alanları gösterilir. Telefon numarası hasta, doktor ve operatör için zorunludur; 7–15 rakam ve desteklenen telefon biçimi kontrol edilir. Hasta kaydında doğum tarihi, doktor kaydında uzmanlık alanı, diploma/lisans numarası ve kurum yöneticisinden alınan kayıt anahtarı zorunludur. Kayıt başarılı olduğunda kullanıcı oturumu otomatik açılır; hazır hasta/doktor parolaları oluşturulmaz.
+- **Kayıt Formu Doğrulamaları:** Zorunlu alanlar, e-posta biçimi, 12–128 karakterlik parola, telefon biçimi ve uzunluğu ile rol bazlı alanlar formda anlaşılır ipuçları ve alan altı hata mesajlarıyla doğrulanır. Gelecek doğum tarihi seçilemez; Web API de kayıt isteğinde telefon numarasını tekrar doğrular.
 - **Giriş ve Kayıt Arayüzü:** `/login` ekranı mobil uyumlu iki bölümlü tanıtım ve giriş tasarımına sahiptir; `/register` formu rol seçimini öne çıkaran, mobilde tek sütuna geçen bir kart düzeni kullanır. İki ekran da açık/koyu tema değişkenleriyle uyumludur. Girişte e-posta/şifre ve QR seçenekleri korunur.
 - **Role Göre Dashboard Tasarımı:** Hasta ve doktor panelinde role uygun karşılama alanı, ikonlu özet kartları, iş yükü sütun grafiği, görev durumu pasta grafiği ve hızlı erişim bağlantıları bulunur. Operatör paneli acil durum ve operasyon araçlarına odaklanır; mevcut özetler giriş yapan kullanıcının yetkili API verilerinden beslenir.
 - **QR Kod ile Giriş (`/login`, `/qr-approve`):** Giriş ekranında **QR Kod ile Giriş** sekmesi seçildiğinde sunucuda 2 dakikalık tek kullanımlık QR oturumu (`POST /api/auth/qr-session`) başlatılır ve `qrcode` paketiyle dinamik QR görseli üretilir. Ekranda canlı geri sayım ve onay durumu gösterilir; oturumu açık olan başka bir cihazdan `/qr-approve` bağlantısı onaylandığında (`POST /api/auth/qr-session/{sessionId}/approve`) giriş ekranı otomatik olarak oturum açar.

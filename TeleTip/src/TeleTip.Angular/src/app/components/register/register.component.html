@@ -39,27 +39,37 @@
 
       <div class="form-grid">
         <label for="register-first-name">Ad
-          <input id="register-first-name" name="firstName" [(ngModel)]="request.firstName" maxlength="100" required autocomplete="given-name" placeholder="Adınız">
+          <input id="register-first-name" #firstNameControl="ngModel" name="firstName" [(ngModel)]="request.firstName" maxlength="100" required autocomplete="given-name" placeholder="Adınız" [attr.aria-invalid]="firstNameControl.invalid && (firstNameControl.touched || form.submitted)">
+          @if (firstNameControl.invalid && (firstNameControl.touched || form.submitted)) { <small class="field-error">Ad alanı zorunludur (en fazla 100 karakter).</small> }
         </label>
         <label for="register-last-name">Soyad
-          <input id="register-last-name" name="lastName" [(ngModel)]="request.lastName" maxlength="100" required autocomplete="family-name" placeholder="Soyadınız">
+          <input id="register-last-name" #lastNameControl="ngModel" name="lastName" [(ngModel)]="request.lastName" maxlength="100" required autocomplete="family-name" placeholder="Soyadınız" [attr.aria-invalid]="lastNameControl.invalid && (lastNameControl.touched || form.submitted)">
+          @if (lastNameControl.invalid && (lastNameControl.touched || form.submitted)) { <small class="field-error">Soyad alanı zorunludur (en fazla 100 karakter).</small> }
         </label>
         <label for="register-email">E-posta adresi
-          <input id="register-email" type="email" name="email" [(ngModel)]="request.email" maxlength="320" required email autocomplete="email" placeholder="ornek@eposta.com">
+          <input id="register-email" #emailControl="ngModel" type="email" name="email" [(ngModel)]="request.email" maxlength="320" required email autocomplete="email" placeholder="ornek@eposta.com" [attr.aria-invalid]="emailControl.invalid && (emailControl.touched || form.submitted)">
+          @if (emailControl.invalid && (emailControl.touched || form.submitted)) { <small class="field-error">Geçerli bir e-posta adresi girin.</small> }
         </label>
-        <label for="register-phone">Telefon <small>İsteğe bağlı</small>
-          <input id="register-phone" type="tel" name="phoneNumber" [(ngModel)]="request.phoneNumber" maxlength="30" autocomplete="tel" placeholder="05xx xxx xx xx">
+        <label for="register-phone">Telefon numarası <span class="required-tag">Zorunlu</span>
+          <input id="register-phone" #phoneControl="ngModel" type="tel" name="phoneNumber" [(ngModel)]="request.phoneNumber" maxlength="30" minlength="7" [pattern]="phonePattern" required autocomplete="tel" placeholder="0555 123 45 67" aria-describedby="register-phone-hint" [attr.aria-invalid]="phoneControl.invalid && (phoneControl.touched || form.submitted)">
+          <small id="register-phone-hint">7–15 rakam girin. Örnek: 0555 123 45 67 veya +90 555 123 45 67.</small>
+          @if (phoneControl.invalid && (phoneControl.touched || form.submitted)) {
+            <small class="field-error">Telefon numarası zorunludur. 7–15 rakam kullanın; yalnızca +, boşluk, parantez ve tire ekleyebilirsiniz.</small>
+          }
         </label>
         <label class="form-span" for="register-password">Şifre
-          <input id="register-password" type="password" name="password" [(ngModel)]="request.password" minlength="12" maxlength="128" required autocomplete="new-password" placeholder="En az 12 karakter">
-          <small>En az 12 karakter kullanın; parolanızı kimseyle paylaşmayın.</small>
+          <input id="register-password" #passwordControl="ngModel" type="password" name="password" [(ngModel)]="request.password" minlength="12" maxlength="128" required autocomplete="new-password" placeholder="En az 12 karakter" aria-describedby="register-password-hint" [attr.aria-invalid]="passwordControl.invalid && (passwordControl.touched || form.submitted)">
+          <small id="register-password-hint">12–128 karakter kullanın. Parolanızı kimseyle paylaşmayın.</small>
+          @if (passwordControl.invalid && (passwordControl.touched || form.submitted)) { <small class="field-error">Şifre zorunludur ve en az 12 karakter olmalıdır.</small> }
         </label>
       </div>
 
       @if (request.role === 'Patient') {
         <section class="role-fields">
           <label for="register-birth-date">Doğum tarihi
-            <input id="register-birth-date" type="date" name="dateOfBirth" [(ngModel)]="request.dateOfBirth" required autocomplete="bday">
+            <input id="register-birth-date" #birthDateControl="ngModel" type="date" name="dateOfBirth" [(ngModel)]="request.dateOfBirth" [max]="today" required autocomplete="bday" aria-describedby="register-birth-date-hint" [attr.aria-invalid]="birthDateControl.invalid && (birthDateControl.touched || form.submitted)">
+            <small id="register-birth-date-hint">Gelecek bir tarih seçilemez.</small>
+            @if (birthDateControl.invalid && (birthDateControl.touched || form.submitted)) { <small class="field-error">Geçerli ve bugünden ileri olmayan bir doğum tarihi girin.</small> }
           </label>
         </section>
       }
@@ -68,14 +78,17 @@
           <p class="fields-title">Mesleki bilgiler</p>
           <div class="form-grid">
             <label for="register-specialization">Uzmanlık alanı
-              <input id="register-specialization" name="specialization" [(ngModel)]="request.specialization" maxlength="150" required placeholder="Örn. Aile hekimliği">
+              <input id="register-specialization" #specializationControl="ngModel" name="specialization" [(ngModel)]="request.specialization" maxlength="150" required placeholder="Örn. Aile hekimliği" [attr.aria-invalid]="specializationControl.invalid && (specializationControl.touched || form.submitted)">
+              @if (specializationControl.invalid && (specializationControl.touched || form.submitted)) { <small class="field-error">Uzmanlık alanı zorunludur (en fazla 150 karakter).</small> }
             </label>
             <label for="register-license">Diploma / lisans numarası
-              <input id="register-license" name="licenseNumber" [(ngModel)]="request.licenseNumber" maxlength="100" required autocomplete="off">
+              <input id="register-license" #licenseControl="ngModel" name="licenseNumber" [(ngModel)]="request.licenseNumber" maxlength="100" required autocomplete="off" placeholder="Lisans numaranız" [attr.aria-invalid]="licenseControl.invalid && (licenseControl.touched || form.submitted)">
+              @if (licenseControl.invalid && (licenseControl.touched || form.submitted)) { <small class="field-error">Diploma / lisans numarası zorunludur.</small> }
             </label>
             <label class="form-span" for="register-doctor-key">Doktor kayıt anahtarı
-              <input id="register-doctor-key" type="password" name="doctorRegistrationKey" [(ngModel)]="request.doctorRegistrationKey" maxlength="256" required autocomplete="off">
-              <small>Bu anahtarı kurum yöneticinizden alın.</small>
+              <input id="register-doctor-key" #doctorKeyControl="ngModel" type="password" name="doctorRegistrationKey" [(ngModel)]="request.doctorRegistrationKey" maxlength="256" required autocomplete="off" aria-describedby="register-doctor-key-hint" [attr.aria-invalid]="doctorKeyControl.invalid && (doctorKeyControl.touched || form.submitted)">
+              <small id="register-doctor-key-hint">Bu anahtarı kurum yöneticinizden alın; e-posta veya mesajla paylaşmayın.</small>
+              @if (doctorKeyControl.invalid && (doctorKeyControl.touched || form.submitted)) { <small class="field-error">Doktor kayıt anahtarı zorunludur.</small> }
             </label>
           </div>
         </section>
@@ -83,12 +96,13 @@
       @if (request.role === 'Operator') {
         <section class="role-fields">
           <label for="register-operator-key">Operatör kayıt anahtarı
-            <input id="register-operator-key" type="password" name="operatorRegistrationKey" [(ngModel)]="request.operatorRegistrationKey" maxlength="256" required autocomplete="off">
+            <input id="register-operator-key" #operatorKeyControl="ngModel" type="password" name="operatorRegistrationKey" [(ngModel)]="request.operatorRegistrationKey" maxlength="256" required autocomplete="off" [attr.aria-invalid]="operatorKeyControl.invalid && (operatorKeyControl.touched || form.submitted)">
+            @if (operatorKeyControl.invalid && (operatorKeyControl.touched || form.submitted)) { <small class="field-error">Operatör kayıt anahtarı zorunludur.</small> }
           </label>
         </section>
       }
 
-      <button class="primary register-submit" type="submit" [disabled]="form.invalid || loading">
+      <button class="primary register-submit" type="submit" [disabled]="loading">
         <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
         {{ loading ? 'Hesap oluşturuluyor…' : 'Hesap oluştur' }}
       </button>

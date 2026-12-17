@@ -11,6 +11,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace MyProject.WebAPI.Controllers;
 
@@ -39,6 +40,12 @@ public sealed class AuthController(
             string.Equals(value, request.Role?.Trim(), StringComparison.OrdinalIgnoreCase));
         if (role is null)
             return BadRequest(new ProblemDetails { Title = "Role must be Patient, Doctor, or Operator." });
+
+        var phoneNumber = request.PhoneNumber.Trim();
+        var phoneDigitCount = phoneNumber.Count(char.IsAsciiDigit);
+        if (phoneNumber.Length > 30 || phoneDigitCount is < 7 or > 15 ||
+            !Regex.IsMatch(phoneNumber, @"^\+?[0-9 ()-]+$"))
+            return BadRequest(new ProblemDetails { Title = "Enter a valid phone number with 7 to 15 digits." });
 
         if (role == "Patient" && request.DateOfBirth is null)
             return BadRequest(new ProblemDetails { Title = "DateOfBirth is required for patient registration." });
@@ -76,7 +83,7 @@ public sealed class AuthController(
                 request.FirstName,
                 request.LastName,
                 request.DateOfBirth!.Value,
-                request.PhoneNumber,
+                phoneNumber,
                 email,
                 account.Id);
             if (patientResult.IsFailure)
@@ -92,7 +99,7 @@ public sealed class AuthController(
                 request.LastName,
                 request.Specialization!,
                 request.LicenseNumber!,
-                request.PhoneNumber,
+                phoneNumber,
                 email,
                 account.Id);
             if (doctorResult.IsFailure)
@@ -292,8 +299,8 @@ public sealed class AuthController(
 
         public DateOnly? DateOfBirth { get; init; }
 
-        [StringLength(30)]
-        public string? PhoneNumber { get; init; }
+        [Required, Phone, StringLength(30, MinimumLength = 7)]
+        public string PhoneNumber { get; init; } = string.Empty;
 
         [StringLength(150)]
         public string? Specialization { get; init; }

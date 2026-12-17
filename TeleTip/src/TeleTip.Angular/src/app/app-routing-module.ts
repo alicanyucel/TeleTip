@@ -2,7 +2,6 @@ import { NgModule } from '@angular/core';
 // @ts-ignore Angular router declarations in this environment are resolved incorrectly
 import { RouterModule, Routes } from '@angular/router';
 import { LoginComponent } from './components/login/login.component';
-import { RegisterComponent } from './components/register/register.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { ConsultationCreateComponent } from './components/consultation-create/consultation-create.component';
 import { ConsultationDetailComponent } from './components/consultation-detail/consultation-detail.component';
@@ -20,7 +19,7 @@ const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: 'login', component: LoginComponent },
   { path: 'qr-approve', loadComponent: () => import('./components/qr-approve/qr-approve.component').then(module => module.QrApproveComponent) },
-  { path: 'register', component: RegisterComponent },
+  { path: 'register', loadComponent: () => import('./components/register/register.component').then(module => module.RegisterComponent) },
   { path: 'dashboard', component: DashboardComponent },
   { path: 'profile', component: ProfileComponent },
   { path: 'emergency', loadComponent: () => import('./components/emergency/emergency.component').then(module => module.EmergencyComponent) },
