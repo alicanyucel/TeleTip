@@ -1,3 +1,11 @@
+## Kubernetes ile dağıtım
+
+Angular arayüzü ve .NET API için Kubernetes manifestleri [TeleTip/deploy/kubernetes](TeleTip/deploy/kubernetes/) klasöründedir. SQL Server, Redis, RabbitMQ, TLS kullanan MQTT ve TURN servisleri harici olarak sağlanmalıdır.
+
+Arayüzün varsayılan API adresi `https://localhost:7139/api` olduğundan, imajı oluşturmadan önce `TeleTip/src/TeleTip.Angular/src/app/environments/environment.ts` içindeki `apiUrl` değerini aynı kaynak üzerinden Nginx'e yönlendirmek için `/api` olarak ayarlayın. `API_UPSTREAM` tek başına bu adresi değiştirmez.
+
+İmaj hazırlama, Secret ve kalıcı DICOM depolaması ayarları ile dağıtım komutları için [Kubernetes kurulum rehberine](TeleTip/deploy/kubernetes/README.md) bakın. Manifestler bu ortamda çalışan bir kümede doğrulanmamıştır; canlı kullanım öncesinde TLS ve diğer güvenlik ayarları tamamlanmalıdır.
+
 <img width="792" height="847" alt="image" src="https://github.com/user-attachments/assets/b9cba7a0-d9b4-4b04-bbaf-a4707969249c" />
 <img width="680" height="825" alt="image" src="https://github.com/user-attachments/assets/5715ecca-64a0-4579-9941-0261937a92f7" />
 <img width="870" height="813" alt="image" src="https://github.com/user-attachments/assets/2bb37a52-03d8-4fce-ab05-14d9a9c8a268" />

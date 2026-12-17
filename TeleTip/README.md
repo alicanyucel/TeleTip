@@ -13,6 +13,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [Mimari](#mimari)
 - [Gereksinimler](#gereksinimler)
 - [Linux ve Gömülü Linux Dağıtımı](#linux-ve-gömülü-linux-dağıtımı)
+- [Kubernetes ile dağıtım](#kubernetes-ile-dağıtım)
 - [Kurulum](#kurulum)
 - [Veritabanı ve Code First](#veritabanı-ve-code-first)
 - [Uygulamayı Çalıştırma](#uygulamayı-çalıştırma)
@@ -132,6 +133,23 @@ Linux x64 veya ARM64 için çok mimarili imaj oluşturup registry'ye yayımlamak
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 -t <registry>/teletip-api:latest --push .
 ```
+
+## Kubernetes ile dağıtım
+
+[Kubernetes manifestleri](deploy/kubernetes/) Angular arayüzünü, API'yi ve DICOM dosyaları için kalıcı disk isteğini içerir. SQL Server, Redis, RabbitMQ, TLS kullanan MQTT ve TURN servisleri harici olarak sağlanmalıdır. API tek replica ile çalışır; veritabanı geçişleri uygulama açılırken uygulanır.
+
+Arayüz imajını oluşturmadan önce `src/TeleTip.Angular/src/app/environments/environment.ts` içindeki `apiUrl` değerini `/api` yapın. Varsayılan `https://localhost:7139/api`, Kubernetes servis adresine yönelmez; `API_UPSTREAM` yalnızca Nginx yönlendirmesini ayarlar.
+
+İmajlar, bağlantılar ve Kubernetes Secret'ları hazırlandıktan sonra `TeleTip` klasöründen:
+
+```powershell
+kubectl apply -f deploy\kubernetes\namespace.yaml
+kubectl apply -f deploy\kubernetes\
+kubectl get pods,services,pvc -n teletip
+kubectl port-forward -n teletip service/teletip-web 8080:80
+```
+
+Port yönlendirmesiyle arayüz `http://localhost:8080` adresinden açılabilir. Dış erişim için ayrıca TLS'li Ingress veya yük dengeleyici gerekir. Secret anahtarları, kalıcı disk ve imaj oluşturma adımları için [Kubernetes kurulum rehberine](deploy/kubernetes/README.md) bakın. Dağıtım çalışan bir kümede henüz doğrulanmamıştır.
 
 ## Kurulum
 

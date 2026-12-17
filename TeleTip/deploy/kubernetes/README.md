@@ -4,7 +4,9 @@ These manifests deploy the Angular web app and .NET API. SQL Server, Redis, Rabb
 
 ## Build images
 
-Run these commands from the repository root. Replace the image names with images available to your Kubernetes cluster, or load the local images into a local cluster.
+Run these commands from the `TeleTip` project directory containing the API `Dockerfile`. Replace the image names with images available to your Kubernetes cluster, or load the local images into a local cluster.
+
+Before building the web image, set `apiUrl` in `src/TeleTip.Angular/src/app/environments/environment.ts` to `/api` so browser requests reach the API through the same-origin Nginx proxy. The default `https://localhost:7139/api` points to the browser's own machine; `API_UPSTREAM` alone does not change it.
 
 ```powershell
 docker build -t teletip-api:local -f Dockerfile .
