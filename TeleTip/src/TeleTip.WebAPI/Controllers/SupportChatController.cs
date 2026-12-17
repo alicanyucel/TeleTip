@@ -13,6 +13,7 @@ public sealed class SupportChatController(ISupportChatService chat) : Controller
 {
     /// <summary>Returns a reply to the current conversation.</summary>
     [HttpPost("reply")]
+    [RequestSizeLimit(16000)]
     [ProducesResponseType(typeof(SupportChatResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]

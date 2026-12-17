@@ -54,6 +54,7 @@ export class App {
 
   async toggleChat(): Promise<void> {
     this.chatOpen = !this.chatOpen;
+    if (!this.chatOpen) this.chatRef?.instance.stopVoice();
     if (this.chatOpen && !this.chatRef && this.chatHost) {
       const { LiveSupportChatComponent } = await import('./components/live-support-chat/live-support-chat.component');
       this.chatRef = this.chatHost.createComponent(LiveSupportChatComponent);
