@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { RegisterRequest } from '../../models/auth.model';
@@ -28,8 +28,13 @@ export class RegisterComponent {
     private readonly router: Router,
   ) {}
 
-  submit(): void {
+  submit(form: NgForm): void {
     if (this.loading) return;
+    if (form.invalid) {
+      form.control.markAllAsTouched();
+      return;
+    }
+
     this.loading = true;
     const { firstName, lastName, email, password, role } = this.request;
     const request: RegisterRequest = {
