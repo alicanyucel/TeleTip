@@ -24,17 +24,19 @@ interface DashboardTaskSlice {
   selector: 'app-dashboard',
   imports: [DatePipe, DecimalPipe, RouterLink],
   styles: [`
+    :host { display:block; }
     .dashboard { display:grid; gap:1.25rem; max-width:1100px; margin:0 auto; }
     .hero, .panel { padding:clamp(1rem, 3vw, 1.5rem); border:1px solid var(--border); border-radius:14px; background:var(--surface); box-shadow:var(--card-shadow); }
-    .hero { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:1rem; }
+    .hero { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:1rem; background:linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--accent) 7%, var(--surface))); }
     .hero h1, .hero p, .panel h2, .panel h3 { margin-top:0; }
     .hero p, .panel-intro { color:var(--muted); }
     .eyebrow { color:var(--accent); font-size:.75rem; font-weight:750; letter-spacing:.09em; }
-    .refresh { min-height:2.6rem; padding:.55rem .9rem; border:1px solid var(--input-border); border-radius:8px; background:var(--button-bg); color:var(--text); font-weight:650; }
+    .refresh { min-height:2.6rem; padding:.55rem .9rem; border:1px solid var(--input-border); border-radius:10px; background:var(--button-bg); color:var(--text); font-weight:650; }
     .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap:.8rem; }
     .metric { display:grid; gap:.3rem; padding:1rem; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
     .metric strong { color:var(--accent); font-size:clamp(1.7rem, 4vw, 2.25rem); line-height:1; }
     .metric span { color:var(--muted); font-size:.92rem; }
+    .metric-icon { display:grid; place-items:center; width:2rem; height:2rem; margin-bottom:.3rem; border-radius:.65rem; background:color-mix(in srgb, var(--accent) 12%, var(--surface)); color:var(--accent); }
     .metric.overdue strong { color:var(--alert-text); }
     .chart-grid { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(16rem, .8fr); gap:1rem; }
     .chart-panel { min-width:0; }
@@ -62,7 +64,7 @@ interface DashboardTaskSlice {
     .section-heading { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:.75rem; }
     .section-heading h2, .section-heading p { margin:0; }
     .links { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap:.7rem; }
-    .links a { display:flex; align-items:center; gap:.65rem; min-height:3.2rem; }
+    .links a { display:flex; align-items:center; gap:.65rem; min-height:3.2rem; border-radius:11px; }
     .link-heading { margin:.5rem 0 0; color:var(--muted); font-size:.9rem; }
     @media (max-width:760px) { .chart-grid { grid-template-columns:1fr; } }
     @media (max-width:520px) {
@@ -77,7 +79,11 @@ interface DashboardTaskSlice {
     <main class="dashboard">
       @if (auth.session()?.role === 'Operator') {
         <header class="hero">
-          <div><span class="eyebrow">TELETIP</span><h1>Merhaba{{ auth.session()?.firstName ? ', ' + auth.session()?.firstName : '' }}</h1><p>Operatör hesabınızla giriş yaptınız.</p></div>
+          <div>
+            <span class="eyebrow">OPERASYON PANELİ</span>
+            <h1>Merhaba{{ auth.session()?.firstName ? ', ' + auth.session()?.firstName : '' }}</h1>
+            <p>Acil durum kayıtlarını ve operasyon araçlarını buradan yönetin.</p>
+          </div>
         </header>
         <section class="links">
           <a routerLink="/emergency"><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Acil durum kayıtları</a>
@@ -86,12 +92,12 @@ interface DashboardTaskSlice {
       } @else {
         <header class="hero">
           <div>
-            <span class="eyebrow">KİŞİSEL SAĞLIK ÖZETİ</span>
+            <span class="eyebrow">{{ auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin' ? 'KLİNİK ÇALIŞMA ALANI' : 'KİŞİSEL SAĞLIK ÖZETİ' }}</span>
             <h1>Merhaba{{ auth.session()?.firstName ? ', ' + auth.session()?.firstName : '' }}</h1>
-            <p>Randevularınızı, takip görevlerinizi ve bakım bilgilerinizi tek yerde görün.</p>
+            <p>{{ auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin' ? 'Hasta bakımınızı, yaklaşan görüşmeleri ve klinik görevlerinizi tek yerden takip edin.' : 'Görüşmelerinizi, takip görevlerinizi ve bakım bilgilerinizi tek yerde görün.' }}</p>
           </div>
           @if (auth.session() && !auth.isDemo()) {
-            <button type="button" class="refresh" (click)="load()" [disabled]="loading">↻ {{ loading ? 'Güncelleniyor…' : 'Özeti yenile' }}</button>
+            <button type="button" class="refresh" (click)="load()" [disabled]="loading"><i class="fa-solid fa-rotate" [class.fa-spin]="loading" aria-hidden="true"></i> {{ loading ? 'Güncelleniyor…' : 'Özeti yenile' }}</button>
           }
         </header>
         @if (auth.isDemo()) { <p class="notice"><i class="fa-solid fa-flask" aria-hidden="true"></i> Demo ekranı örnek veri içermez; API işlemleri devre dışıdır.</p> }
@@ -101,12 +107,12 @@ interface DashboardTaskSlice {
         @if (summary; as data) {
           <section aria-label="Özet göstergeleri">
             <div class="stats">
-              @if (data.role === 'Doctor') { <article class="metric"><strong>{{ data.patientCount }}</strong><span>Hastanız</span></article> }
-              <article class="metric"><strong>{{ data.upcomingConsultationCount }}</strong><span>7 gün içinde görüşme</span></article>
-              <article class="metric"><strong>{{ data.upcomingConferenceCount }}</strong><span>7 gün içinde bakım toplantısı</span></article>
-              <article class="metric"><strong>{{ data.openActionItemCount }}</strong><span>Açık takip görevi</span></article>
-              <article class="metric overdue"><strong>{{ data.overdueActionItemCount }}</strong><span>Geciken görev</span></article>
-              <article class="metric"><strong>{{ data.activeEmergencyCount }}</strong><span>Aktif acil durum</span></article>
+              @if (data.role === 'Doctor') { <article class="metric"><i class="metric-icon fa-solid fa-users" aria-hidden="true"></i><strong>{{ data.patientCount }}</strong><span>Hastanız</span></article> }
+              <article class="metric"><i class="metric-icon fa-solid fa-calendar-check" aria-hidden="true"></i><strong>{{ data.upcomingConsultationCount }}</strong><span>7 gün içinde görüşme</span></article>
+              <article class="metric"><i class="metric-icon fa-solid fa-people-group" aria-hidden="true"></i><strong>{{ data.upcomingConferenceCount }}</strong><span>7 gün içinde bakım toplantısı</span></article>
+              <article class="metric"><i class="metric-icon fa-solid fa-list-check" aria-hidden="true"></i><strong>{{ data.openActionItemCount }}</strong><span>Açık takip görevi</span></article>
+              <article class="metric overdue"><i class="metric-icon fa-solid fa-clock" aria-hidden="true"></i><strong>{{ data.overdueActionItemCount }}</strong><span>Geciken görev</span></article>
+              <article class="metric"><i class="metric-icon fa-solid fa-truck-medical" aria-hidden="true"></i><strong>{{ data.activeEmergencyCount }}</strong><span>Aktif acil durum</span></article>
             </div>
             <p class="muted">Son güncelleme: {{ data.asOfUtc | date:'dd.MM.yyyy HH:mm' }}</p>
           </section>

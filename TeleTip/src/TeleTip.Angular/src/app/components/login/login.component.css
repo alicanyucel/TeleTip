@@ -9,12 +9,14 @@
   align-items: center;
   justify-content: center;
   gap: .45rem;
+  min-height: 2.8rem;
   padding: .6rem .75rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--page-bg);
   color: var(--muted);
   font-weight: 600;
+  transition: border-color .15s, background-color .15s, color .15s;
 }
 .login-tabs button.active {
   border-color: var(--accent);
@@ -124,4 +126,25 @@
 .auth-footer {
   margin: 1.35rem 0 0;
   text-align: center;
+  line-height: 1.6;
+}
+.auth-footer a {
+  font-weight: 700;
+  text-underline-offset: .18em;
+}
+.login-form {
+  gap: 1.1rem;
+}
+.login-form label {
+  gap: .5rem;
+}
+.login-form input::placeholder {
+  color: color-mix(in srgb, var(--muted) 72%, transparent);
+}
+.login-form .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  margin-top: .2rem;
 }

@@ -1,6 +1,27 @@
-<section class="auth-card">
-  <h1>Giriş yap</h1>
-  <p>Teletıp hesabınıza giriş yapın.</p>
+<section class="auth-layout">
+  <aside class="auth-story">
+    <a class="auth-brand" routerLink="/login" aria-label="TeleTip ana sayfa">
+      <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> TeleTip
+    </a>
+    <div class="auth-story-copy">
+      <p class="eyebrow">SAĞLIK YOLCULUĞUNUZDA YANINIZDA</p>
+      <h2>Bakım süreciniz, tek bir güvenli yerde.</h2>
+      <p>Görüşmelerinizi, takip bilgilerinizi ve sağlık kayıtlarınızı size özel panelden kolayca yönetin.</p>
+      <ul class="auth-benefits">
+        <li><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Görüşme ve bakım bilgilerinize hızlı erişim</li>
+        <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Size uygun, anlaşılır sağlık özeti</li>
+        <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Hesabınıza güvenli giriş seçenekleri</li>
+      </ul>
+    </div>
+    <p class="auth-story-note">TeleTip sağlık ekibinizle iletişim ve bakım sürecinizi destekler; acil durumlarda 112'yi arayın.</p>
+  </aside>
+
+  <section class="auth-card login-card" aria-labelledby="login-title">
+    <header class="auth-heading">
+      <p class="eyebrow">TELETIP HESABI</p>
+      <h1 id="login-title">Tekrar hoş geldiniz</h1>
+      <p>Devam etmek için hesabınıza giriş yapın.</p>
+    </header>
   <div class="login-tabs" role="tablist" aria-label="Giriş yöntemi">
     <button type="button" role="tab" [attr.aria-selected]="mode === 'password'" [class.active]="mode === 'password'" (click)="setMode('password')">
       <i class="fa-solid fa-envelope" aria-hidden="true"></i> E-posta & Şifre
@@ -11,10 +32,17 @@
   </div>
 
   @if (mode === 'password') {
-    <form #form="ngForm" (ngSubmit)="form.valid && submit()">
-      <label>E-posta<input type="email" name="email" [(ngModel)]="email" required email autocomplete="username"></label>
-      <label>Şifre<input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"></label>
-      <button class="primary" type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Giriş yapılıyor…' : 'Giriş yap' }}</button>
+    <form class="login-form" #form="ngForm" (ngSubmit)="form.valid && submit()">
+      <label for="login-email">E-posta adresi
+        <input id="login-email" type="email" name="email" [(ngModel)]="email" required email autocomplete="username" placeholder="ornek@eposta.com">
+      </label>
+      <label for="login-password">Şifre
+        <input id="login-password" type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" placeholder="Şifrenizi girin">
+      </label>
+      <button class="primary" type="submit" [disabled]="form.invalid || loading">
+        <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+        {{ loading ? 'Giriş yapılıyor…' : 'Güvenli giriş yap' }}
+      </button>
     </form>
   } @else {
     <div class="qr-box">
@@ -65,5 +93,6 @@
       <p class="demo-hint">Gerçek oturum açılmaz; API istekleri ve canlı bağlantılar devre dışıdır.</p>
     </section>
   }
-  <p class="auth-footer">Hesabınız yok mu? <a routerLink="/register">Kayıt olun</a></p>
+    <p class="auth-footer">Henüz hesabınız yok mu? <a routerLink="/register">Hasta veya doktor hesabı oluşturun</a></p>
+  </section>
 </section>
