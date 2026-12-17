@@ -35,6 +35,7 @@
     "rxjs": "^7.8.2",
     "sweetalert2": "^11.26.27",
     "tslib": "^2.3.0",
+    "vosk-browser": "^0.0.8",
     "zone.js": "~0.16.0"
   },
   "devDependencies": {
