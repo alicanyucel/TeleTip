@@ -313,6 +313,7 @@ Aşağıdaki envanter, WebAPI controller’larında tanımlı HTTP uçlarının 
 | GET | `/health` | Veritabanı ve kayıtlı servis sağlık kontrollerinin durumunu JSON olarak döndürür. |
 | GET | `/metrics` | Prometheus tarafından kazınabilir uygulama metriklerini sunar; yalnızca güvenilir izleme ağına açılmalıdır. |
 | WebSocket / SignalR | `/hubs/consultation` | Görüşme katılımcılarının gerçek zamanlı tele-tıp iletişimini sağlar. İstemci metotları: `JoinConsultation` (yetkili odaya katılma), `SendChatMessage` (sohbeti kaydetme/iletme), `SendOffer` ve `SendAnswer` (WebRTC sinyalleşmesi), `SendIceCandidate` (ICE aktarımı). Hub kimlik doğrulaması ve katılımcı kontrolü uygular. |
+| WebSocket / SignalR | `/hubs/care-conference` | Bakım toplantısı görüntülü görüşmesinin WebRTC sinyalleşmesini yürütür (çoklu katılımcı, mesh). İstemci metotları: `JoinConference` (hasta, kurucu doktor ve izin açıkken daveti kabul eden doktorlar katılabilir; tamamlanmış/iptal toplantıya katılınamaz), `SendSignal` (teklif, yanıt ve ICE verisini aynı toplantıdaki hedef katılımcıya iletir). Katılımcı sayısı sınırlanmaz. |
 | WebSocket / SignalR | `/hubs/emergency` | İstemci metotları: `JoinEmergency` (yetkili olay odasına katılma), `JoinOperatorQueue` (operatör kuyruğuna katılma), `JoinAssignedAmbulance` ve `JoinAmbulanceTracking` (yetkili takip gruplarına katılma), `UpdatePatientLocation` (hasta konumu), `UpdateAmbulanceLocation` (atanmış ambulans konumu). Her metot rol ve olay ilişkisini doğrular. |
 
 #### IoT cihazları — `/api/iot/devices` (DoctorOrPatient)
@@ -977,7 +978,7 @@ TeleTip Watch'taki “112 Acil'i ara” düğmesi cihazın veya eşlenmiş telef
 | PUT | `/api/care-conferences/{id}/sharing-consent` | Hasta bu toplantı için çoklu doktor paylaşım iznini verir veya geri çeker. (Patient) |
 | POST | `/api/care-conferences/{id}/participants` | Kurucu doktor hastaya erişimi olan başka bir doktoru davet eder; hasta izni gerekir. (Doctor) |
 | POST | `/api/care-conferences/{id}/participants/accept` | Davet edilen doktor konsey katılımını kabul eder. (Doctor) |
-| PUT | `/api/care-conferences/{id}/status` | Toplantıyı başlatır, tamamlar veya iptal eder. |
+| PUT | `/api/care-conferences/{id}/status` | Toplantıyı başlatır, tamamlar veya iptal eder; başlatıldığında hasta için bildirim kaydı oluşturur. |
 | POST | `/api/care-conferences/{id}/notes` | Toplantıya katılımcının yazdığı notu ekler. |
 | POST | `/api/care-conferences/{id}/decisions` | Toplantı kararını kaydeder. |
 | POST | `/api/care-conferences/{id}/action-items` | Sorumlu ve son tarih içeren takip görevi oluşturur. |
@@ -1902,6 +1903,10 @@ Hazır olan başlıca altyapılar:
 - Toplantı notu ve kararlarından doktor onayına sunulan AI özeti taslağı.
 - Doktor/hasta erişim kapsamına göre randevu, toplantı, görev ve aktif acil olay özetini sunan `GET /api/dashboard/summary`.
 - Bakım toplantısı ve görev tabloları için `AddCareConferences` EF Core migration'ı.
+- **Bakım toplantılarında WebRTC görüntülü görüşme:** `/hubs/care-conference` SignalR hub'ı ile hasta, kurucu doktor ve daveti kabul eden doktorlar gerçek WebRTC ile görüntülü toplantıya katılır (çok katılımcılı mesh, katılımcı sayısı sınırlanmaz, medya peer-to-peer).
+- **Toplantı bildirimleri:** Doktor daveti ve toplantı başlangıcında hasta için bildirim kaydı oluşur; başlangıç bildirimi durum değişikliğiyle aynı veritabanı işleminde saklanır. Dış kanal (push/e-posta) teslimi sağlayıcıya bağlıdır.
+- **TR/EN dil paketi:** Tüm sayfalarda koyu tema düğmesinin solunda Türkçe/İngilizce seçici bulunur; seçim tarayıcıda saklanır.
+- **Güvenli QR giriş iyileştirmeleri:** Daha büyük QR, zaman aşımı ve açıklayıcı hata mesajları, LAN için `npm run start:lan`.
 - Unit test ve Codecov entegrasyonu.
 
 Bakım toplantısı ve dashboard API'leri uygulama koduna ve migration'a eklidir; veritabanı migration'ı uygulama başlangıcında uygulanır. Çalışan uygulama yeni kodu almak için yeniden başlatılmalıdır. Gerçek Galaxy Watch 8 üzerinde sensör/MQTT uçtan uca ve uzun süreli çalışma testi henüz bu geliştirme ortamında yapılmadı; README'deki test adımlarına göre cihazda doğrulanmalıdır. Harici tansiyon/glikoz aktarımı, cihaz ve eşlikçi uygulamanın Health Connect'e kayıt sağlamasına bağlıdır. Production MQTT için TLS, cihaz kimlik doğrulaması ve topic yetkilendirmesi ayrıca yapılandırılmalıdır. Ollama motoru teknik olarak entegre edilmiştir; klinik doğrulama, model değerlendirmesi ve mevzuat uygunluğu ayrıca gereklidir.
