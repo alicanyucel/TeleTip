@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teletip-web
+  namespace: teletip
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: teletip-web
+  template:
+    metadata:
+      labels:
+        app: teletip-web
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: teletip-web:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          env:
+            - name: API_UPSTREAM
+              value: http://teletip-api:8080
+            - name: NGINX_ENVSUBST_FILTER
+              value: ^API_UPSTREAM$
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: teletip-web
+  namespace: teletip
+spec:
+  type: ClusterIP
+  selector:
+    app: teletip-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

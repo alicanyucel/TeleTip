@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: teletip-api-config
+  namespace: teletip
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  Auth__TenantId: tenant-1
+  Jwt__AccessTokenMinutes: "60"
+  Mqtt__Host: REPLACE_WITH_TLS_MQTT_HOST
+  Mqtt__Port: "8883"
+  Mqtt__ClientId: teletip-api
+  Mqtt__Username: teletip-api
+  Mqtt__UseTls: "true"
+  Mqtt__RequireTls: "true"
