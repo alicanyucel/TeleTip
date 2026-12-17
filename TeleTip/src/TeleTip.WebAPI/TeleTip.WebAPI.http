@@ -1,5 +1,13 @@
 @MyProject.WebAPI_HostAddress = http://localhost:5270
 
+### Yerel genel sohbet (Ollama çalışıyor olmalı)
+POST {{MyProject.WebAPI_HostAddress}}/api/support-chat/reply
+Content-Type: application/json
+
+{"language":"tr","messages":[{"role":"user","content":"Merhaba, nasılsın?"}]}
+
+###
+
 #if (EnableOpenAPI)
 GET {{MyProject.WebAPI_HostAddress}}/openapi/v1.json
 Accept: application/json

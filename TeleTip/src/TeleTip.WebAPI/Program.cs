@@ -21,6 +21,8 @@ using MyProject.WebAPI.Filters;
 using MyProject.WebAPI.Navigation;
 using MyProject.WebAPI.Options;
 using MyProject.WebAPI.Security;
+using MyProject.WebAPI.Services;
+using MyProject.Infrastructure.Ai;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -39,6 +41,15 @@ builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configurati
 // ── Application + Infrastructure ──────────────────────────────────────────
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsProduction());
+builder.Services.AddHttpClient<ISupportChatService, SupportChatService>((services, client) =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<OllamaOptions>>().Value;
+    var address = new Uri(options.BaseUrl);
+    if (!address.IsLoopback || address.Scheme is not ("http" or "https"))
+        throw new InvalidOperationException("Support chat requires a local Ollama address.");
+    client.BaseAddress = new Uri(address.AbsoluteUri.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
 builder.Services.AddOptions<MapRoutingOptions>()
     .Bind(builder.Configuration.GetSection(MapRoutingOptions.SectionName))
     .Validate(options => Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var uri) &&
@@ -198,6 +209,14 @@ builder.Services.AddOptions<TurnServerOptions>()
 // ── Rate Limiting ─────────────────────────────────────────────────────────
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("support-chat", context =>
+        RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 12,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
     options.AddFixedWindowLimiter("fixed", o =>
     {
         o.PermitLimit = 100;

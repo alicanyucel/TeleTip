@@ -1,0 +1,118 @@
+import { Injectable } from '@angular/core';
+import type { KaldiRecognizer, Model } from 'vosk-browser';
+
+@Injectable({ providedIn: 'root' })
+export class LocalSpeechService {
+  private generation = 0;
+  private model: Model | null = null;
+  private recognizer: KaldiRecognizer | null = null;
+  private stream: MediaStream | null = null;
+  private context: AudioContext | null = null;
+  private source: MediaStreamAudioSourceNode | null = null;
+  private processor: ScriptProcessorNode | null = null;
+  private silence: GainNode | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  async start(language: 'tr' | 'en', onText: (text: string) => void, onError: (message: string) => void): Promise<boolean> {
+    this.cancel();
+    const generation = this.generation;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('microphone-unavailable');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      if (generation !== this.generation) {
+        stream.getTracks().forEach(track => track.stop());
+        return false;
+      }
+      this.stream = stream;
+      const { Model } = await import('vosk-browser');
+      if (generation !== this.generation) return false;
+      const url = new URL(`assets/speech/${language}.tar.gz`, document.baseURI).toString();
+      const model = new Model(url, -1);
+      this.model = model;
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('model-timeout')), 120000);
+        model.on('load', event => {
+          if (event.event !== 'load') return;
+          clearTimeout(timeout);
+          if (event.result) resolve();
+          else reject(new Error('model-load'));
+        });
+        model.on('error', event => {
+          if (event.event !== 'error') return;
+          clearTimeout(timeout);
+          reject(new Error(event.error));
+        });
+      });
+      if (generation !== this.generation) return false;
+      const context = new AudioContext();
+      this.context = context;
+      await context.resume();
+      if (generation !== this.generation) return false;
+      const recognizer = new model.KaldiRecognizer(context.sampleRate);
+      this.recognizer = recognizer;
+      recognizer.on('result', message => {
+        if (generation !== this.generation || message.event !== 'result') return;
+        const text = message.result.text.trim();
+        if (text) {
+          this.cancel();
+          onText(text);
+        }
+      });
+      recognizer.on('error', message => {
+        if (generation !== this.generation || message.event !== 'error') return;
+        this.cancel();
+        onError('Sesli komut alınamadı. Mikrofonunuzu kontrol edip tekrar deneyin.');
+      });
+      this.source = context.createMediaStreamSource(stream);
+      this.processor = context.createScriptProcessor(4096, 1, 1);
+      this.silence = context.createGain();
+      this.silence.gain.value = 0;
+      this.processor.onaudioprocess = event => recognizer.acceptWaveform(event.inputBuffer);
+      this.source.connect(this.processor);
+      this.processor.connect(this.silence);
+      this.silence.connect(context.destination);
+      this.timer = setTimeout(() => this.finish(onError), 30000);
+      return true;
+    } catch (error) {
+      if (generation !== this.generation) return false;
+      this.cancel();
+      onError(error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
+        ? 'Mikrofon iznini kontrol edin.'
+        : 'Sesli komut başlatılamadı. Mikrofonu ve dil paketini kontrol edin.');
+      return false;
+    }
+  }
+
+  finish(onError: (message: string) => void): void {
+    if (!this.recognizer) return;
+    this.processor?.disconnect();
+    this.stream?.getTracks().forEach(track => track.stop());
+    this.recognizer.retrieveFinalResult();
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.cancel();
+      onError('Sesli komut anlaşılamadı. Tekrar deneyin.');
+    }, 3000);
+  }
+
+  cancel(): void {
+    this.generation++;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (this.processor) this.processor.onaudioprocess = null;
+    this.processor?.disconnect();
+    this.source?.disconnect();
+    this.silence?.disconnect();
+    this.stream?.getTracks().forEach(track => track.stop());
+    this.recognizer?.remove();
+    this.model?.terminate();
+    if (this.context) void this.context.close();
+    this.processor = null;
+    this.source = null;
+    this.silence = null;
+    this.stream = null;
+    this.recognizer = null;
+    this.model = null;
+    this.context = null;
+  }
+}
