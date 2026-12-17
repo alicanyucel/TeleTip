@@ -12,10 +12,11 @@ import { MeasurementInsightsService, MeasurementRange, MeasurementSummaryRow } f
 import { TelecareService } from '../../services/telecare.service';
 import { environment } from '../../environments/environment';
 import { SearchBoxComponent } from '../search-box/search-box.component';
+import { PatientHealthToolsComponent } from '../patient-health-tools/patient-health-tools.component';
 
 @Component({
   selector: 'app-patient-detail',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, PatientHealthToolsComponent],
   styleUrl: './patient-detail.component.css',
   template: `
     <main class="patient-detail">
@@ -62,7 +63,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
 
         <nav class="patient-nav" aria-label="Hasta profili bölümleri">
           <a href="#patient-summary">Özet</a><a href="#patient-timeline">Zaman çizelgesi</a>
-          <a href="#patient-symptoms">Belirtiler</a><a href="#patient-measurements">Ölçümler</a><a href="#patient-care-plans">Bakım planları</a>
+          <a href="#patient-symptoms">Belirtiler</a><a href="#patient-measurements">Ölçümler</a><a href="#patient-tools">Ek analizler</a><a href="#patient-care-plans">Bakım planları</a>
         </nav>
 
         <section id="patient-summary" class="patient-section">
@@ -176,6 +177,10 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
               <button type="button" (click)="measurementPage = measurementCurrentPage(filteredMeasurements.length) + 1" [disabled]="measurementCurrentPage(filteredMeasurements.length) >= measurementPageCount(filteredMeasurements.length)">Sonraki</button>
             </nav>
           }
+        </section>
+
+        <section id="patient-tools" class="patient-section">
+          <app-patient-health-tools [patientId]="profile.id" />
         </section>
 
         <section id="patient-care-plans" class="patient-section">

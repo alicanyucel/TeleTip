@@ -10,10 +10,11 @@ import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
 import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-route-map.component';
+import { EmergencyCapsuleIssueComponent } from '../emergency-capsule-issue/emergency-capsule-issue.component';
 
 @Component({
   selector: 'app-emergency-incident-details',
-  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent],
+  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent, EmergencyCapsuleIssueComponent],
   styles: [`
     .incident-card { display: grid; gap: 1rem; border-radius: 12px; }
     .incident-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
@@ -67,6 +68,7 @@ import { EmergencyRouteMapComponent } from '../emergency-route-map/emergency-rou
         }
       </div>
       @if (auth.session()?.role === 'Patient' && incident.status < 4) {
+        <app-emergency-capsule-issue [incidentId]="incident.id" [incidentOpen]="incident.status < 4" />
         <form class="form-card" #locationForm="ngForm" (ngSubmit)="locationForm.valid && updateLocation()">
           <h4>Konumu güncelle</h4>
           <label>Enlem<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>

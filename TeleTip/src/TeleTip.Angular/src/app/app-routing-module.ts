@@ -4,8 +4,6 @@ import { RouterModule, Routes } from '@angular/router';
 import { LoginComponent } from './components/login/login.component';
 import { RegisterComponent } from './components/register/register.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
-import { ListComponent } from './components/list/list.component';
-import { SymptomsComponent } from './components/symptoms/symptoms.component';
 import { ConsultationCreateComponent } from './components/consultation-create/consultation-create.component';
 import { ConsultationDetailComponent } from './components/consultation-detail/consultation-detail.component';
 import { NotFoundComponent } from './components/not-found/not-found.component';
@@ -26,27 +24,29 @@ const routes: Routes = [
   { path: 'dashboard', component: DashboardComponent },
   { path: 'profile', component: ProfileComponent },
   { path: 'emergency', loadComponent: () => import('./components/emergency/emergency.component').then(module => module.EmergencyComponent) },
+  { path: 'emergency/handoff', loadComponent: () => import('./components/emergency-handoff/emergency-handoff.component').then(module => module.EmergencyHandoffComponent) },
   { path: 'dicom', component: DicomComponent },
   { path: 'radiology', loadComponent: () => import('./components/radiology/radiology.component').then(module => module.RadiologyComponent) },
-  { path: 'patients', component: ListComponent, data: { title: 'Hastalarım', resource: 'patients' } },
+  { path: 'patients', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Hastalarım', resource: 'patients' } },
   { path: 'patients/:id', loadComponent: () => import('./components/patient-detail/patient-detail.component').then(module => module.PatientDetailComponent) },
-  { path: 'doctors', component: ListComponent, data: { title: 'Doktorlar', resource: 'doctors' } },
+  { path: 'doctors', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Doktorlar', resource: 'doctors' } },
   { path: 'consultations/new', component: ConsultationCreateComponent },
   { path: 'consultations/:id', component: ConsultationDetailComponent },
-  { path: 'consultations', component: ListComponent, data: { title: 'Görüşmeler', resource: 'consultations' } },
+  { path: 'consultations', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Görüşmeler', resource: 'consultations' } },
   { path: 'waitlist', component: WaitlistComponent },
-  { path: 'devices', component: ListComponent, data: { title: 'Cihazlar', resource: 'devices' } },
+  { path: 'devices', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Cihazlar', resource: 'devices' } },
   { path: 'iot-devices', component: IoTDevicesComponent },
-  { path: 'measurements', component: ListComponent, data: { title: 'Ölçümler', resource: 'measurements' } },
+  { path: 'measurements', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Ölçümler', resource: 'measurements' } },
   { path: 'measurement-insights', loadComponent: () => import('./components/measurement-insights/measurement-insights.component').then(module => module.MeasurementInsightsComponent) },
-  { path: 'prescriptions', component: ListComponent, data: { title: 'Reçeteler', resource: 'prescriptions' } },
-  { path: 'reports', component: ListComponent, data: { title: 'Raporlar', resource: 'reports' } },
-  { path: 'analyses', component: ListComponent, data: { title: 'Analizler', resource: 'analyses' } },
+  { path: 'prescriptions', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Reçeteler', resource: 'prescriptions' } },
+  { path: 'medication-adherence', loadComponent: () => import('./components/medication-adherence/medication-adherence.component').then(module => module.MedicationAdherenceComponent) },
+  { path: 'reports', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Raporlar', resource: 'reports' } },
+  { path: 'analyses', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Analizler', resource: 'analyses' } },
   { path: 'notifications', loadComponent: () => import('./components/notifications/notifications.component').then(module => module.NotificationsComponent) },
   { path: 'care-tasks', component: CareTasksComponent },
   { path: 'care-conferences', component: CareConferencesComponent },
   { path: 'care-plans', loadComponent: () => import('./components/care-plans/care-plans.component').then(module => module.CarePlansComponent) },
-  { path: 'symptoms', component: SymptomsComponent },
+  { path: 'symptoms', loadComponent: () => import('./components/symptoms/symptoms.component').then(module => module.SymptomsComponent) },
   { path: 'privacy', component: PrivacyComponent },
   { path: 'products', component: ProductsComponent },
   { path: 'subscriptions/success', loadComponent: () => import('./components/subscriptions/subscriptions.component').then(module => module.SubscriptionsComponent), data: { result: 'success' } },

@@ -2,7 +2,7 @@
 <img width="1884" height="953" alt="Teletıp uygulaması" src="https://github.com/user-attachments/assets/f79be1b6-6aba-452a-9ffc-277e8ab3a3f2" />
 
 
-Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve başvuruları ile bazı sağlık kayıtlarını sunar. Sunucudaki diğer iş akışlarının ekranları henüz tamamlanmamıştır. Görüşme ayrıntı sayfasında, görüşme devam ederken görüntülü görüşme paneli bulunur (doktor teklif başlatır, hasta yanıtlar). Panel şu an sabit STUN adresini kullanır; sunucunun TURN ICE uç noktası henüz çağrılmaz.
+Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetimini; hasta ve doktor için abonelik işlemleri, genel bakış, görüşmeler, gündem ve mesajlar, belirtiler, bildirimler, takip görevleri, kişisel veri indirme ve sağlık kayıtlarını sunar. İlaç uyumu, hasta ölçüm analizleri, FHIR dışa aktarımı, belirti analitiği, rapor sadeleştirme ve tek kullanımlık acil durum paylaşımı için kullanıcı ekranları da eklenmiştir. Bazı sunucu iş akışları ve harici entegrasyonlar hâlâ arayüzde yer almaz. Görüşme ayrıntı sayfasında, görüşme devam ederken görüntülü görüşme paneli bulunur (doktor teklif başlatır, hasta yanıtlar). Panel şu an sabit STUN adresini kullanır; sunucunun TURN ICE uç noktası henüz çağrılmaz.
 
 ## Angular sayfaları
 
@@ -21,11 +21,15 @@ Angular arayüzü hasta, doktor ve operatör kayıt/girişini ve ürün yönetim
 | Acil durum | `/emergency` | Hasta, doktor ve operatör; uygulama içi kayıt ve filo işlemleri. **112 bağlantısı değildir.** |
 | Cihazlar ve IoT | `/devices`, `/iot-devices` | Hasta ve doktor; cihaz listesi, IoT cihaz ve ölçüm işlemleri. |
 | Sağlık kayıtları | `/measurements`, `/prescriptions`, `/reports`, `/analyses` | Hasta ve doktor; listeler, yetkiye bağlı kayıt ve blok zinciri işlemleri. |
+| İlaç kullanım günlüğü | `/medication-adherence` | Hasta kendi doz olaylarını kaydeder/düzenler; doktor yetkili hastaların kayıtlarını görüntüler. Kayıt yokluğu dozun atlandığı anlamına gelmez. |
 | Ölçüm analizi | `/measurement-insights` | Hasta ve yetkili doktor; ölçüm eğilimleri, özetler ve dönem karşılaştırması. |
+| Hasta ölçüm araçları | `/patients/:id` (Ek analizler) | Yetkili hasta profili; kişisel baz çizgisi, veri sürekliliği/tutarlılığı, cihazlar arası karşılaştırma ve FHIR R4 dışa aktarımı. |
 | DICOM | `/dicom` | Hasta ve doktor; dosya ve üst veri işlemleri, görüntüleyici değil. |
 | Radyoloji | `/radiology` | Hasta ve doktor; radyoloji istekleri, raporlar ve rolüne uygun işlemler. |
 | Bildirimler | `/notifications` | Hasta ve doktor; gelen kutusu ve bildirim tercihleri. |
-| Belirtiler | `/symptoms` | Hasta; belirti kaydı ve geçmişi. |
+| Belirtiler | `/symptoms` | Hasta; kayıt, epizot ayrıntıları, dönem özetleri, görüşme hazırlığı ve isteğe bağlı öz-bildirim rutin özeti. |
+| Rapor açıklaması | `/reports` | Hasta yalnızca rapor yazarı doktorun onayladığı güncel sade açıklamayı görür; doktor taslak oluşturup onaylar. |
+| Acil durum devir bilgisi | `/emergency`, `/emergency/handoff` | Hasta açık onayla 1–10 dakika geçerli tek kullanımlık belirteç üretir; alıcı belirteci yalnızca HTTPS üzerinden bu sayfada kullanır. |
 | Kişisel veriler | `/privacy` | Hasta ve doktor; veri indirme ve kişisel veri başvuruları. |
 | Ürünler | `/products` | Giriş yapan kullanıcı; ürün ve stok yönetimi. |
 | Abonelik | `/subscriptions`, `/subscriptions/success`, `/subscriptions/failure` | Hasta ve doktor; abonelik ve ödeme dönüşü. |
@@ -42,6 +46,12 @@ Hasta ve doktorlar görüşme bekleme listesini de kullanabilir: hasta uygunluk 
 Bakım planlarında hasta kendi planlarını, doktor ise erişebildiği hastaların planlarını görüntüler. Plan sahibi doktor plan ve hedefleri yönetebilir, değerlendirme kaydedebilir; hasta ve yetkili doktor hedef ilerlemesini güncelleyebilir. Plan listesi sunucuda sayfalanır ve arama yalnızca yüklenen sayfayı kapsar; hedef ve değerlendirme listeleri istemcide sayfalanır. Planlar tıbbi değerlendirmenin yerine geçmez.
 
 Ölçüm analizi en fazla 90 günlük dönemleri, günlük/haftalık/aylık eğilimleri, takvimi, cihazları ve seçilen türün ayrıntılarını gösterir. Sonuçlar tıbbi yorum veya tanı değildir; UTC günleri yerel tarihten farklı olabilir. Sunucunun tür bazlı karşılaştırmaları farklı birimleri birleştirdiğinden birden fazla birim bulunan türlerde ayrıntı ve dönem karşılaştırması engellenir. Standart sapma en fazla 2.000 kayıt kullanır. Sayfalı ölçüm listelerinde arama yalnızca yüklenen sunucu sayfasındadır.
+
+İlaç kullanım günlüğü reçete edilen bir doz çizelgesi veya klinik uyum puanı oluşturmaz; yalnızca kullanıcının kaydettiği olayları sayar. Kendi kayıtlarını düzenleme ve silme işlemleri hasta hesabıyla yapılır. Belirti takvimi ve şiddet filtreleri de yalnızca öz-bildirim kayıtlarını gösterir; yüksek şiddet filtresi acil triyaj değildir. Epizot bilgileri hastanın bildirimidir; görüşme hazırlığı özetinde ölçüm/doz olaylarının zaman yakınlığı nedensellik göstermez.
+
+Beslenme ve uyku özeti isteğe bağlıdır; kullanıcı gönderimden önce AI destekli işleme için açık onay verir. Girdi, sunucuda yapılandırılan AI hizmetine gönderilebilir. Üretilen metin tanı, diyet/tedavi önerisi veya klinik karar değildir. Tıbbi rapor açıklamasını yalnızca rapor yazarı doktor onaylayabilir; hasta taslakları ve kaynak raporla eşleşmeyen eski açıklamaları göremez.
+
+Hasta profili ek ölçüm analizleri istatistiksel ve teknik veri denetimi sunar; bu sonuçlar klinik risk, cihaz arızası veya kalibrasyon kararı değildir. FHIR R4 dışa aktarım dosyası kişisel sağlık verisi içerir; güvenli biçimde saklanmalı ve yalnızca yetkili alıcılarla paylaşılmalıdır. Acil durum kapsülü açık hasta onayı gerektirir, 1–10 dakika içinde sona erer ve bir kez kullanılabilir. Belirteç URL'ye, loglara veya kalıcı tarayıcı depolamasına yazılmaz. Acil durum ekranı ve devir sayfası 112'yi aramaz; gerçek acillerde 112 aranmalıdır.
 
 Bildirim ekranında okunma durumu, özetler, tür/tarih/görüşme filtreleri ve filtreye göre toplu okundu işlemleri bulunur. Günlük özet 90, tarih aralığı filtresi 180 günle sınırlıdır. E-posta ve SMS tercihi teslim garantisi değildir; sunucudaki sağlayıcının ayrıca yapılandırılması gerekir.
 

@@ -13,6 +13,7 @@ import { ConsultationAgendaComponent } from '../consultation-agenda/consultation
 import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
+import { ReportExplanationComponent } from '../report-explanation/report-explanation.component';
 
 interface ListRow {
   id: string;
@@ -25,7 +26,7 @@ interface ListRow {
 @Component({
   selector: 'app-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent, ConsultationAgendaComponent, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent, ConsultationAgendaComponent, SearchPipe, PaginatePipe, SearchBoxComponent, ReportExplanationComponent],
   template: `
     <a routerLink="/dashboard">← Genel bakış</a>
     <h1>{{ title }}</h1>
@@ -56,6 +57,9 @@ interface ListRow {
         }
         @if (row.clinical && canEdit(row.clinical)) {
           <app-clinical-record-actions [record]="row.clinical" (changed)="load()" />
+        }
+        @if (route.snapshot.data['resource'] === 'reports' && (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Patient')) {
+          <app-report-explanation [reportId]="row.id" />
         }
         @if ((auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') && blockchainType; as type) {
           <app-blockchain-record [recordType]="type" [recordId]="row.id" [revision]="revision" />

@@ -46,6 +46,9 @@ import { TelecareService } from '../../services/telecare.service';
         <a routerLink="/measurements"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Ölçümler</a>
         <a routerLink="/measurement-insights"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Ölçüm analizi</a>
         <a routerLink="/prescriptions"><i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i> Reçeteler</a>
+        @if (auth.session()?.role === 'Patient' || auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
+          <a routerLink="/medication-adherence"><i class="fa-solid fa-pills" aria-hidden="true"></i> İlaç kullanım günlüğü</a>
+        }
         <a routerLink="/reports"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Raporlar</a>
         <a routerLink="/dicom"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> DICOM kayıtları</a>
         <a routerLink="/radiology"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Radyoloji</a>
