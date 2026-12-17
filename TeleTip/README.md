@@ -1369,6 +1369,16 @@ Galaxy Watch 8 uygulaması Health Services üzerinden canlı nabız alır. Andro
 
 Bu hesap yalnızca yerel veritabanında geliştirme için oluşturulmuştur; kendi hastanızı `POST /api/auth/register` (rol `Patient`) veya web arayüzündeki kayıt ekranıyla oluşturup onun e-posta/şifresini kullanabilirsiniz. Şifre en az 12 karakter olmalıdır. Üretimde bu örnek hesabı kullanmayın ve şifreleri README'ye yazmayın.
 
+**MQTT adresi nereden bulunur?** MQTT yalnızca giriş yapmadan kullanılan eski yoldur; REST ile giriş yaptıysanız MQTT alanı gerekmez. Adres, kendi kurduğunuz broker'ındır (projede sabit adres yoktur): backend ayarı `src/TeleTip.WebAPI/appsettings.json` içindeki `Mqtt` bölümünde (`Host: 127.0.0.1`, `Port: 1883`), broker ise `docker-compose.yml` ile çalışan Mosquitto'dur (`docker/mosquitto/mosquitto.conf`, `listener 1883 0.0.0.0`). Saat uygulamasına yazılacak adres:
+
+| Ortam | Broker adresi |
+|-------|---------------|
+| Android emülatörü | `tcp://10.0.2.2:1883` |
+| Gerçek saat (aynı Wi-Fi) | `tcp://<bilgisayarın LAN IP'si>:1883` (IP'yi `ipconfig` ile bulun) |
+| TLS broker | `ssl://<broker-host>:8883` |
+
+`127.0.0.1` / `localhost` yazmayın; saat bunu kendi cihazı sanır ve bilgisayara ulaşamaz.
+
 Android emülatöründe sunucu adresi `http://10.0.2.2:5270`'tir (geliştirme için manifestte `usesCleartextTraffic` açıktır; üretimde HTTPS kullanın). Saatte yazı yazmak zor olduğundan **yalnızca debug derlemede** uygulama `adb` extra'larıyla otomatik giriş yapıp saati kaydedebilir:
 
 ```powershell
