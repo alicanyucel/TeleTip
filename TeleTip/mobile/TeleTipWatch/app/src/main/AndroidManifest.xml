@@ -32,7 +32,8 @@
 
     <application
         android:theme="@style/Theme.TeleTipWatch"
-        android:label="TeleTip Watch">
+        android:label="TeleTip Watch"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".PermissionsRationaleActivity"
             android:exported="true">

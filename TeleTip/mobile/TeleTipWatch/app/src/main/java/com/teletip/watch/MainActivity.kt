@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
 	private lateinit var usernameInput: EditText
 	private lateinit var passwordInput: EditText
 	private lateinit var apiUrlInput: EditText
+	private lateinit var emailInput: EditText
+	private lateinit var apiPasswordInput: EditText
 	private lateinit var accessTokenInput: EditText
 	private lateinit var incidentIdInput: EditText
 	private lateinit var status: TextView
@@ -59,6 +61,7 @@ class MainActivity : ComponentActivity() {
 	private lateinit var backgroundPermissionLauncher: ActivityResultLauncher<String>
 	private lateinit var bluetoothPermissionLauncher: ActivityResultLauncher<Array<String>>
 	private val companionLaunchExecutor = Executors.newSingleThreadExecutor()
+	private val backgroundExecutor = Executors.newSingleThreadExecutor()
 	private var publisher: MqttTelemetryPublisher? = null
 	private var deviceId: UUID = UUID.randomUUID()
 	private val preferences by lazy {
@@ -170,13 +173,19 @@ class MainActivity : ComponentActivity() {
 		}
 		content.addView(healthSummaryText, sectionSpacing())
 
+		addSectionTitle(content, "TELETİP HESABI")
+		apiUrlInput = addInput(content, "TeleTip sunucu adresi", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+		emailInput = addInput(content, "E-posta adresi", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+		apiPasswordInput = addInput(content, "Hesap şifresi", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+		addActionButton(content, "Hesaba giriş yap", primary = true) { loginToBackend() }
+		addActionButton(content, "Saati sunucuya kaydet") { registerWatchOnBackend() }
+
 		addSectionTitle(content, "BAĞLANTI AYARLARI")
 		brokerInput = addInput(content, "MQTT sunucu adresi")
 		tenantInput = addInput(content, "Kurum kodu")
 		patientInput = addInput(content, "Hasta kimliği (UUID)")
 		usernameInput = addInput(content, "MQTT kullanıcı adı")
 		passwordInput = addInput(content, "MQTT şifresi", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-		apiUrlInput = addInput(content, "TeleTip sunucu adresi")
 		accessTokenInput = addInput(content, "Hasta erişim anahtarı", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
 		incidentIdInput = addInput(content, "Acil çağrı kimliği (UUID)")
 		addActionButton(content, "Ayarları kaydet", primary = true) { saveConfiguration() }
@@ -347,9 +356,65 @@ class MainActivity : ComponentActivity() {
 		patientInput.setText(preferences.getString("patient", ""))
 		usernameInput.setText(preferences.getString("username", ""))
 		passwordInput.setText(preferences.getString("password", ""))
-		apiUrlInput.setText(preferences.getString("apiUrl", ""))
+		apiUrlInput.setText(preferences.getString("apiUrl", "").orEmpty().ifBlank { DEFAULT_API_URL })
+		emailInput.setText(preferences.getString("email", ""))
 		accessTokenInput.setText(preferences.getString("accessToken", ""))
 		incidentIdInput.setText(preferences.getString("incidentId", ""))
+	}
+
+	private fun backendClient(): TeleTipApiClient? {
+		val apiUrl = apiUrlInput.text.toString().trim()
+		val token = accessTokenInput.text.toString().trim()
+		return if (apiUrl.isBlank() || token.isBlank()) null else TeleTipApiClient(apiUrl, token)
+	}
+
+	private fun loginToBackend() {
+		val apiUrl = apiUrlInput.text.toString().trim().trimEnd('/')
+		val email = emailInput.text.toString().trim()
+		val password = apiPasswordInput.text.toString()
+		if (apiUrl.isBlank() || email.isBlank() || password.isBlank()) {
+			showStatus("Sunucu adresi, e-posta ve şifre gerekli.")
+			return
+		}
+		showStatus("TeleTip sunucusuna giriş yapılıyor...")
+		val tenantSlug = tenantInput.text.toString().trim()
+		backgroundExecutor.execute {
+			try {
+				val session = TeleTipApiClient(apiUrl).login(tenantSlug.ifBlank { null }, email, password)
+				preferences.edit()
+					.putString("apiUrl", apiUrl)
+					.putString("email", email)
+					.putString("accessToken", session.accessToken)
+					.putString("patient", session.userId.toString())
+					.apply()
+				runOnUiThread {
+					accessTokenInput.setText(session.accessToken)
+					patientInput.setText(session.userId.toString())
+					apiPasswordInput.setText("")
+					showStatus("Giriş başarılı: ${session.displayName.ifBlank { email }} (${session.role}).")
+				}
+			} catch (exception: Exception) {
+				showStatus("Giriş yapılamadı: ${exception.message ?: exception.javaClass.simpleName}")
+			}
+		}
+	}
+
+	private fun registerWatchOnBackend() {
+		val client = backendClient()
+		val patient = runCatching { UUID.fromString(patientInput.text.toString().trim()) }.getOrNull()
+		if (client == null || patient == null) {
+			showStatus("Önce hasta hesabıyla giriş yapın.")
+			return
+		}
+		showStatus("Saat sunucuya kaydediliyor...")
+		backgroundExecutor.execute {
+			try {
+				val created = client.registerWatch(patient, deviceId, "TeleTip Watch")
+				showStatus(if (created) "Saat sunucuya kaydedildi." else "Saat sunucuda zaten kayıtlı.")
+			} catch (exception: Exception) {
+				showStatus("Saat kaydedilemedi: ${exception.message ?: exception.javaClass.simpleName}")
+			}
+		}
 	}
 
 	private fun saveConfiguration(): Boolean {
@@ -544,7 +609,7 @@ class MainActivity : ComponentActivity() {
 	}
 
 	private fun requestHealthConnectPermissions() {
-		if (!saveConfiguration()) return
+		if (backendClient() == null && !saveConfiguration()) return
 		val status = HealthConnectClient.getSdkStatus(this, HealthConnectImporter.PROVIDER_PACKAGE_NAME)
 		if (status != HealthConnectClient.SDK_AVAILABLE) {
 			showStatus("Bu cihazda Health Connect kullanılamıyor. Uyku, beslenme, nabız ve ölçüm kayıtları için desteklenen cihaz/telefon sağlayıcısının Health Connect eşitlemesi gerekir.")
@@ -564,7 +629,8 @@ class MainActivity : ComponentActivity() {
 	)
 
 	private fun importHealthConnectRecords() {
-		val config = currentConfiguration() ?: return
+		val client = backendClient()
+		val config = if (client == null) currentConfiguration() ?: return else null
 		lifecycleScope.launch {
 			try {
 				val snapshot = HealthConnectImporter(this@MainActivity).readRecentHealthSnapshot(deviceId)
@@ -576,8 +642,26 @@ class MainActivity : ComponentActivity() {
 					showStatus("Sağlık paneli güncellendi; son 7 günde aktarılacak yeni ölçüm kaydı yok.")
 					return@launch
 				}
+				if (client != null) {
+					var sent = 0
+					try {
+						kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+							pending.forEach { measurement ->
+								client.postMeasurement(deviceId, measurement)
+								measurement.recordId?.let { sentIds += it }
+								sent++
+							}
+						}
+						showStatus("$sent ölçüm TeleTip sunucusuna gönderildi.")
+					} catch (exception: Exception) {
+						showStatus("Sunucuya gönderilemedi ($sent/${pending.size}): ${exception.message}. Saati sunucuya kaydettiğinizden emin olun.")
+					} finally {
+						preferences.edit().putStringSet("healthConnectSentIds", sentIds.toList().takeLast(MAX_SENT_RECORD_IDS).toSet()).apply()
+					}
+					return@launch
+				}
 				val importPublisher = MqttTelemetryPublisher(
-					applicationContext, config.broker, config.tenant, config.patient, deviceId, config.username, config.password
+					applicationContext, config!!.broker, config.tenant, config.patient, deviceId, config.username, config.password
 				)
 				importPublisher.connect { result ->
 					result.fold(
@@ -634,6 +718,7 @@ class MainActivity : ComponentActivity() {
 	override fun onDestroy() {
 		publisher?.disconnect()
 		companionLaunchExecutor.shutdown()
+		backgroundExecutor.shutdown()
 		super.onDestroy()
 	}
 
@@ -647,5 +732,6 @@ class MainActivity : ComponentActivity() {
 
 	private companion object {
 		const val MAX_SENT_RECORD_IDS = 10_000
+		const val DEFAULT_API_URL = "http://10.0.2.2:5270"
 	}
 }
