@@ -46,7 +46,14 @@
         <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
         {{ (loading ? 'Giriş yapılıyor…' : 'Güvenli giriş yap') | t }}
       </button>
-      <p class="tenant-link"><a routerLink="/register-clinic">{{ 'Kurumunuzu ücretsiz oluşturun' | t }}</a></p>
+      <a class="tenant-cta" routerLink="/register-clinic">
+        <span class="tenant-cta-icon" aria-hidden="true">🏥</span>
+        <span class="tenant-cta-text">
+          <strong>{{ 'Kurumunuzu ücretsiz oluşturun' | t }}</strong>
+          <small>{{ 'Dakikalar içinde kurulum, kredi kartı gerekmez' | t }}</small>
+        </span>
+        <span class="tenant-cta-arrow" aria-hidden="true">→</span>
+      </a>
     </form>
   } @else {
     <div class="qr-box">

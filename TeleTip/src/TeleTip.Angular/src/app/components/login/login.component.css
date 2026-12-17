@@ -151,3 +151,47 @@
   gap: .55rem;
   margin-top: .2rem;
 }
+
+.tenant-cta {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  margin-top: 1.1rem;
+  padding: .85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, #fff), #fff);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.tenant-cta:hover,
+.tenant-cta:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.tenant-cta-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  background: var(--accent);
+  font-size: 1.2rem;
+}
+.tenant-cta-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: .1rem;
+}
+.tenant-cta-text strong { color: var(--accent); }
+.tenant-cta-text small { color: var(--muted); }
+.tenant-cta-arrow {
+  font-size: 1.25rem;
+  color: var(--accent);
+  transition: transform .15s ease;
+}
+.tenant-cta:hover .tenant-cta-arrow { transform: translateX(4px); }
