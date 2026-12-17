@@ -83,6 +83,9 @@ Radyoloji ekranında doktor istek oluşturabilir, atama yapabilir; atanan doktor
 - **Canlı Yardım Sohbet Robotu (`LiveSupportChatComponent`):** Uygulamanın sağ alt köşesindeki **Canlı Yardım** düğmesiyle açılan, üst başlığından sürüklenebilen ve genişletilebilen, ihtiyaç duyulduğunda yüklenen destek penceresi. Kategori sekmeleri (`Görüşme`, `Sağlık & Ölçüm`, `Görüntüleme`, `Acil & Destek`, `Hesap & Plan`), hızlı sorular ve Türkçe anahtar kelime eşleştirme ile kullanıcıyı doğrudan ilgili Angular sayfasına yönlendirir.
 - **Takip Görevleri ve Abonelik İyileştirmeleri:** `/care-tasks` sayfası `care-action-items` API grubundaki tüm liste, filtre, özet, düzenleme ve yeniden atama uçlarına bağlanmıştır. `/subscriptions` sayfası durum rozetli özet kartı, fiyatlandırma tablosu ve 2 sütunlu fatura formuyla yenilenmiştir (yıllık plan `2.600 TRY`).
 - **Ortak Hata ve Tekrar Dene Tasarımı:** Tüm `[role="alert"]` hata kutuları ve içindeki **Tekrar dene** düğmeleri açık/koyu tema uyumlu renkler ve yenileme ikonuyla ortak CSS üzerinden biçimlendirilmiştir.
+- **Kişisel Veri Dışa Aktarma:** `/privacy` ekranından JSON ham veri, PDF okunabilir rapor ve Word DOCX kopyası indirilebilir. PDF/DOCX oluşturma tarayıcıda yapılır; kişisel veri üçüncü taraf bir dönüştürme servisine gönderilmez.
+- **Belirti Sayfası Hata ve Erişim Akışı:** `/symptoms` yalnızca hasta rolünde API çağrısı yapar. Bağlantı, oturum, yetki ve istek hataları için uygun açıklama ve tekrar deneme gösterilir; ayrıntılı araçlar daraltılabilir bölümlerdedir.
+- **Dashboard İstatistikleri ve Grafikler:** Özet kartlarına hasta, yaklaşan görüşme/toplantı, açık/geciken görev ve aktif acil durum adetleri eklendi. Sütun grafik iş yükünü, pasta grafik görev durumlarının sayısını ve yüzdesini; son görev/toplantı listeleri ise ilgili dashboard API yanıtını gösterir.
 - **Ortak Türkçe Takvim Seçici (`CalendarOverlayComponent`):** Uygulamadaki tüm `date` ve `datetime-local` tarih/saat alanlarına tıklandığında ay/yıl seçimi, saat-dakika seçici, **Bugün** ve **Temizle** butonlarıyla ortak Türkçe takvim penceresi açılır.
 - **Canlı Ambulans Takibi ve Rota Haritası (`/emergency`):** Atanan ambulanslar ve filo araçları için rota haritası, konum güncellemeleri, **Olaya ata** / **Takip et** işlemleri ve ambulans takip demosu bulunur. Seçili araç beş saniyede bir yenilenir ve bağlantı varsa `/hubs/emergency` üzerinden canlı konum bildirimlerini alır. Yol mesafesi ve tahmini süre, rota servisi çalıştığında gösterilir.
 - **İlk Yönetici Kullanıcısı (Sunucu Ara Katmanı):** Veritabanında hiç kullanıcı yokken `InitialAdminSeedMiddleware` ilk açılışta tüm yetkilere (`Admin` rolü — Doktor, Hasta ve Operatör yetkileri) sahip varsayılan hesabı parola karma değeriyle oluşturur:
@@ -97,7 +100,15 @@ Angular 22 ile `ngx-toastr` 20'nin eş bağımlılığı resmen uyumlu değildir
 npm ci --legacy-peer-deps
 ```
 
-Angular API adresi üretim ortamında (`src/app/environments/environment.ts`) `https://localhost:7139/api`, yerel geliştirme ortamında (`src/app/environments/environment.development.ts`) ise `/api` olarak ayarlanmıştır; `ng serve` geliştirme isteklerini `proxy.conf.json` üzerinden sunucuya (`https://localhost:7139` ve `/hubs` için `http://localhost:5270`) yönlendirir. Sunucuyu HTTPS profiliyle başlatın ve farklı bir ortamda API adresini/CORS izinlerini o ortama göre yapılandırın.
+Angular API adresi üretim ortamında (`src/app/environments/environment.ts`) `https://localhost:7139/api`, yerel geliştirme ortamında (`src/app/environments/environment.development.ts`) `http://localhost:5270/api` olarak ayarlanmıştır. Böylece `ng serve` geliştirme API isteklerini doğrudan `http://localhost:5270` adresine gönderir. `proxy.conf.json` ayrıca `/api` isteklerini `https://localhost:7139` adresine ve `/hubs` isteklerini WebSocket desteğiyle `http://localhost:5270` adresine yönlendirecek şekilde yapılandırılmıştır; göreli API adresi kullanan ortamlarda proxy hedefini kullanın.
+
+Yerel Web API'yi Angular proje klasöründen başlatmak için:
+
+```powershell
+dotnet run --project ..\TeleTip.WebAPI\TeleTip.WebAPI.csproj --no-launch-profile --urls http://localhost:5270
+```
+
+Dashboard API özeti ve kişisel veri işlemleri için SQL Server erişilebilir olmalıdır. Redis ve RabbitMQ çalışmıyorsa `/health` yanıtı sağlıksız olabilir ve bunlara bağlı önbellek/mesajlaşma özellikleri kullanılamaz. HTTPS/üretim ortamında API adresini, geliştirme sertifikasını ve CORS izinlerini ortama göre ayrıca yapılandırın.
 
 Görüşme sohbetinde canlı güncellemeler için `/hubs/consultation` SignalR bağlantısı kullanılır; `/hubs` için vekil sunucu hedefi API adresinden bağımsızdır ve canlı sohbet sunucusuna göre ayarlanmalıdır. Canlı bağlantı yoksa sohbet geçmişi elle yenilenebilir ve mesajlar HTTP üzerinden gönderilir. Sunucu ortamında `/hubs` için WebSocket destekli vekil sunucu gerekir.
 
