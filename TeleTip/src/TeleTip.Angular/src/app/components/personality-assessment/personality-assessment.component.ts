@@ -8,6 +8,7 @@ import {
   PersonalityQuestion,
   PersonalityAssessmentService
 } from '../../services/personality-assessment.service';
+import { LanguageService } from '../../services/language.service';
 
 @Component({
   selector: 'app-personality-assessment',
@@ -63,88 +64,88 @@ import {
   template: `
     <main class="assessment">
       <header class="hero">
-        <span class="eyebrow">ÖZÜNÜ TANI</span>
-        <h1>{{ definition?.title ?? 'Kişilik Eğilimleri Öz Değerlendirmesi' }}</h1>
-        <p>{{ definition?.description ?? 'Bu kısa açıklamalarla günlük hayattaki tercihlerini ve eğilimlerini keşfet.' }}</p>
+        <span class="eyebrow">{{ translate('ÖZÜNÜ TANI') }}</span>
+        <h1>{{ translate(definition?.title ?? 'Kişilik Eğilimleri Öz Değerlendirmesi') }}</h1>
+        <p>{{ translate(definition?.description ?? 'Bu kısa açıklamalarla günlük hayattaki tercihlerini ve eğilimlerini keşfet.') }}</p>
         @if (definition) {
-          <p class="muted">{{ definition.questionCount }} soru · Yaklaşık {{ definition.estimatedMinutes }} dakika</p>
+          <p class="muted">{{ definition.questionCount }} {{ translate('soru') }} · {{ translate('Yaklaşık') }} {{ definition.estimatedMinutes }} {{ translate('dakika') }}</p>
         }
       </header>
 
-      <p class="notice"><strong>Kendini keşfetmeye hazır mısın?</strong> Bu değerlendirme, günlük hayattaki eğilimlerini fark etmene yardımcı olur. Soruları içtenlikle yanıtla; tamamladığında yanıtlarına dayalı kişisel özetini göreceksin. Yanıtların hesabına kaydedilir ve istediğin zaman yeniden çözebilirsin.</p>
+      <p class="notice"><strong>{{ translate('Kendini keşfetmeye hazır mısın?') }}</strong> {{ translate('Bu değerlendirme, günlük hayattaki eğilimlerini fark etmene yardımcı olur. Soruları içtenlikle yanıtla; tamamladığında yanıtlarına dayalı kişisel özetini göreceksin. Yanıtların hesabına kaydedilir ve istediğin zaman yeniden çözebilirsin.') }}</p>
 
       @if (!auth.session() || auth.isDemo()) {
         <section class="panel">
           @if (!auth.session()) {
-            <p>Bu testi kullanmak için hesabına giriş yap.</p>
-            <a routerLink="/login">Giriş yap</a>
+            <p>{{ translate('Bu testi kullanmak için hesabına giriş yap.') }}</p>
+            <a routerLink="/login">{{ translate('Giriş yap') }}</a>
           } @else {
-            <p>Bu değerlendirme için gerçek bir kullanıcı hesabıyla giriş yapmalısın.</p>
+            <p>{{ translate('Bu değerlendirme için gerçek bir kullanıcı hesabıyla giriş yapmalısın.') }}</p>
           }
         </section>
       } @else if (loading) {
-        <section class="panel" role="status">Sorular yükleniyor…</section>
+        <section class="panel" role="status">{{ translate('Sorular yükleniyor…') }}</section>
       } @else if (error) {
         <section class="panel">
           <p class="error" role="alert">{{ error }}</p>
-          <button type="button" class="start-button" (click)="load()">Yeniden dene</button>
+          <button type="button" class="start-button" (click)="load()">{{ translate('Yeniden dene') }}</button>
         </section>
       } @else if (result; as completed) {
         <section class="panel" aria-labelledby="result-title">
-          <span class="eyebrow">TAMAMLANDI</span>
-          <h2 id="result-title">Yanıtlarının özeti</h2>
-          <p class="muted">Tamamlanma: {{ completed.completedAtUtc | date:'dd.MM.yyyy HH:mm' }} · {{ completed.answeredQuestionCount }} soru</p>
+          <span class="eyebrow">{{ translate('TAMAMLANDI') }}</span>
+          <h2 id="result-title">{{ translate('Yanıtlarının özeti') }}</h2>
+          <p class="muted">{{ translate('Tamamlanma:') }} {{ completed.completedAtUtc | date:(language.language() === 'en' ? 'medium' : 'dd.MM.yyyy HH:mm') }} · {{ completed.answeredQuestionCount }} {{ translate('soru') }}</p>
           <div class="result-grid">
             @for (score of completed.scores; track score.trait) {
               <article class="result-card">
-                <div class="score-head"><strong>{{ score.trait }}</strong><strong>{{ score.score }}/100</strong></div>
-                <p class="description">{{ score.description }}</p>
-                <div class="score-track" role="img" [attr.aria-label]="score.trait + ': ' + score.score + ' / 100'">
+                <div class="score-head"><strong>{{ translate(score.trait) }}</strong><strong>{{ score.score }}/100</strong></div>
+                <p class="description">{{ translate(score.description) }}</p>
+                <div class="score-track" role="img" [attr.aria-label]="translate(score.trait) + ': ' + score.score + ' / 100'">
                   <div class="score-fill" [style.width.%]="score.score"></div>
                 </div>
-                <p class="description">{{ score.summary }}</p>
+                <p class="description">{{ translate(score.summary) }}</p>
               </article>
             }
           </div>
-          <p class="notice">{{ completed.disclaimer }}</p>
-          <button type="button" class="start-button" (click)="startAgain()">Testi yeniden çöz</button>
+          <p class="notice">{{ translate(completed.disclaimer) }}</p>
+          <button type="button" class="start-button" (click)="startAgain()">{{ translate('Testi yeniden çöz') }}</button>
         </section>
       } @else if (definition) {
         <section class="panel" aria-labelledby="questionnaire-title">
           <div class="toolbar">
             <div>
-              <h2 id="questionnaire-title">Kendine en yakın yanıtı seç</h2>
-              <p class="progress-copy">Sayfa {{ page + 1 }} / {{ pageCount }} · {{ answeredCount }} / {{ definition.questionCount }} yanıt</p>
+              <h2 id="questionnaire-title">{{ translate('Kendine en yakın yanıtı seç') }}</h2>
+              <p class="progress-copy">{{ translate('Sayfa') }} {{ page + 1 }} / {{ pageCount }} · {{ answeredCount }} / {{ definition.questionCount }} {{ translate('yanıt') }}</p>
             </div>
-            <span class="progress-copy">{{ progressPercent }}% tamamlandı</span>
+            <span class="progress-copy">{{ progressPercent }}% {{ translate('tamamlandı') }}</span>
           </div>
-          <div class="progress-track" role="progressbar" [attr.aria-valuenow]="progressPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Test ilerlemesi">
+          <div class="progress-track" role="progressbar" [attr.aria-valuenow]="progressPercent" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="translate('Test ilerlemesi')">
             <div class="progress-fill" [style.width.%]="progressPercent"></div>
           </div>
-          <nav class="pagination-wrap" aria-label="Test sayfaları">
-            <span class="pagination-label">Sayfa seç · Dolu sayfalar renkli noktayla işaretlenir</span>
+          <nav class="pagination-wrap" [attr.aria-label]="translate('Test sayfaları')">
+            <span class="pagination-label">{{ translate('Sayfa seç · Dolu sayfalar renkli noktayla işaretlenir') }}</span>
             <div class="pagination">
               @for (pageNumber of pageNumbers; track pageNumber) {
                 <button type="button" class="page-button" [class.current]="page === pageNumber"
                   [class.completed]="isPageComplete(pageNumber)" [attr.aria-current]="page === pageNumber ? 'page' : null"
-                  [attr.aria-label]="'Sayfa ' + (pageNumber + 1) + (isPageComplete(pageNumber) ? ', tamamlandı' : '')"
+                  [attr.aria-label]="translate('Sayfa') + ' ' + (pageNumber + 1) + (isPageComplete(pageNumber) ? ', ' + translate('tamamlandı') : '')"
                   (click)="goToPage(pageNumber)">{{ pageNumber + 1 }}</button>
               }
             </div>
           </nav>
-          <p class="muted">Doğru ya da yanlış yanıt yok. Kendini genel olarak düşündüğünde sana en uygun seçeneği işaretle.</p>
+          <p class="muted">{{ translate('Doğru ya da yanlış yanıt yok. Kendini genel olarak düşündüğünde sana en uygun seçeneği işaretle.') }}</p>
           @if (historyError) { <p class="error" role="status">{{ historyError }}</p> }
 
           <div class="question-list">
             @for (question of visibleQuestions; track question.id; let index = $index) {
               <article class="question">
-                <h3><span class="question-number">{{ page * pageSize + index + 1 }}</span>{{ question.text }}</h3>
-                <div class="choices" role="group" [attr.aria-label]="'Soru ' + question.id + ' yanıt seçenekleri'">
+                <h3><span class="question-number">{{ page * pageSize + index + 1 }}</span>{{ questionText(question) }}</h3>
+                <div class="choices" role="group" [attr.aria-label]="translate('Soru') + ' ' + question.id + ' ' + translate('yanıt seçenekleri')">
                   @for (option of definition.responseOptions; track option.value) {
                     <button type="button" class="choice" [class.selected]="answers[question.id] === option.value"
                       [attr.aria-pressed]="answers[question.id] === option.value"
                       (click)="choose(question.id, option.value)">
-                      {{ option.label }}
+                      {{ translate(option.label) }}
                     </button>
                   }
                 </div>
@@ -154,12 +155,12 @@ import {
           @if (pageError) { <p class="error" role="alert">{{ pageError }}</p> }
           @if (submitError) { <p class="error" role="alert">{{ submitError }}</p> }
           <div class="actions">
-            <button type="button" (click)="previousPage()" [disabled]="page === 0 || submitting">Önceki</button>
+            <button type="button" (click)="previousPage()" [disabled]="page === 0 || submitting">{{ translate('Önceki') }}</button>
             @if (page < pageCount - 1) {
-              <button type="button" class="primary" (click)="nextPage()" [disabled]="submitting">Devam et</button>
+              <button type="button" class="primary" (click)="nextPage()" [disabled]="submitting">{{ translate('Devam et') }}</button>
             } @else {
               <button type="button" class="primary" (click)="submit()" [disabled]="submitting">
-                {{ submitting ? 'Sonuç hazırlanıyor…' : 'Yanıtlarımı tamamla' }}
+                {{ translate(submitting ? 'Sonuç hazırlanıyor…' : 'Yanıtlarımı tamamla') }}
               </button>
             }
           </div>
@@ -184,8 +185,17 @@ export class PersonalityAssessmentComponent implements OnInit {
   constructor(
     public readonly auth: AuthService,
     private readonly api: PersonalityAssessmentService,
-    private readonly changeDetector: ChangeDetectorRef
+    private readonly changeDetector: ChangeDetectorRef,
+    public readonly language: LanguageService
   ) {}
+
+  translate(value: string): string { return this.language.translate(value); }
+
+  questionText(question: PersonalityQuestion): string {
+    return this.language.language() === 'en'
+      ? this.translate(`personality.question.${question.id}`)
+      : question.text;
+  }
 
   get pageCount(): number { return Math.ceil((this.definition?.questionCount ?? 0) / this.pageSize); }
   get visibleQuestions(): PersonalityQuestion[] {
@@ -213,12 +223,12 @@ export class PersonalityAssessmentComponent implements OnInit {
         this.loading = false;
         this.api.latest().subscribe({
           next: latest => { this.result = latest; this.changed(); },
-          error: () => { this.historyError = 'Önceki sonuç görüntülenemedi; yeni bir değerlendirme başlatabilirsin.'; this.changed(); }
+          error: () => { this.historyError = this.translate('Önceki sonuç görüntülenemedi; yeni bir değerlendirme başlatabilirsin.'); this.changed(); }
         });
         this.changed();
       },
       error: () => {
-        this.error = 'Sorular yüklenemedi. Bağlantını kontrol edip yeniden dene.';
+        this.error = this.translate('Sorular yüklenemedi. Bağlantını kontrol edip yeniden dene.');
         this.loading = false;
         this.changed();
       }
@@ -233,7 +243,7 @@ export class PersonalityAssessmentComponent implements OnInit {
 
   nextPage(): void {
     if (this.visibleQuestions.some(question => this.answers[question.id] === undefined)) {
-      this.pageError = 'Devam etmeden önce bu sayfadaki tüm soruları yanıtla.';
+      this.pageError = this.translate('Devam etmeden önce bu sayfadaki tüm soruları yanıtla.');
       return;
     }
     this.page = Math.min(this.page + 1, this.pageCount - 1);
@@ -261,7 +271,7 @@ export class PersonalityAssessmentComponent implements OnInit {
     if (this.answeredCount !== this.definition.questionCount) {
       const missing = this.definition.questions.find(question => this.answers[question.id] === undefined);
       if (missing) this.page = Math.floor((missing.id - 1) / this.pageSize);
-      this.submitError = 'Sonucu görmek için tüm soruları yanıtla.';
+      this.submitError = this.translate('Sonucu görmek için tüm soruları yanıtla.');
       return;
     }
 
@@ -273,7 +283,7 @@ export class PersonalityAssessmentComponent implements OnInit {
     }));
     this.api.submit(answers).subscribe({
       next: result => { this.result = result; this.submitting = false; this.changed(); },
-      error: () => { this.submitError = 'Yanıtların kaydedilemedi. Bağlantını kontrol edip yeniden dene.'; this.submitting = false; this.changed(); }
+      error: () => { this.submitError = this.translate('Yanıtların kaydedilemedi. Bağlantını kontrol edip yeniden dene.'); this.submitting = false; this.changed(); }
     });
   }
 
