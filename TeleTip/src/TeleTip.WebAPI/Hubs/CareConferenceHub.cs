@@ -14,7 +14,6 @@ namespace MyProject.WebAPI.Hubs
     [Authorize]
     public sealed class CareConferenceHub : Hub
     {
-        private const int MaxParticipants = 6;
         private static readonly ConcurrentDictionary<Guid, ConcurrentDictionary<string, Peer>> Rooms = new();
         private readonly AppDbContext _db;
 
@@ -34,8 +33,6 @@ namespace MyProject.WebAPI.Hubs
             var room = Rooms.GetOrAdd(conferenceId, _ => new ConcurrentDictionary<string, Peer>());
             if (room.Values.Any(p => p.UserId == identity.UserId))
                 throw new HubException("You are already connected to this conference.");
-            if (room.Count >= MaxParticipants)
-                throw new HubException("The conference is full.");
 
             var connectionId = Context.ConnectionId;
             var existing = room.Values.Select(p => new { p.ConnectionId, p.Role }).ToArray();
