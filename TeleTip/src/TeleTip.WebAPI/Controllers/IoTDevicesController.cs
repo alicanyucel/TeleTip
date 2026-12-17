@@ -131,12 +131,12 @@ public sealed class IoTDevicesController(ISender sender, AppDbContext db) : Cont
         var query = db.HealthMeasurements.AsNoTracking()
             .Where(measurement => measurement.DeviceId == deviceId);
         var totalCount = await query.CountAsync(ct);
-        var measurements = await query
+        var fetched = await query
             .OrderByDescending(measurement => measurement.MeasuredAt)
             .ThenByDescending(measurement => measurement.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Take(page * pageSize)
             .ToListAsync(ct);
+        var measurements = fetched.Skip((page - 1) * pageSize).ToList();
 
         return Ok(new { items = measurements, page, pageSize, totalCount });
     }
