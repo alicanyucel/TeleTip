@@ -1352,7 +1352,19 @@ Galaxy Watch 8 uygulaması Health Services üzerinden canlı nabız alır. Andro
 
 **Yeni sağlık paneli:** Saat uygulamasına, kullanıcının seçerek izin verdiği Health Connect kayıtlarından son 7 günlük nabız, adım, oksijen doygunluğu, tansiyon, kan şekeri, uyku ve beslenmeyi gösteren panel eklendi. Desteklenen ölçümler broker üzerinden mevcut backend'e aktarılır; uyku/beslenme özetleri cihazda gösterilir. İzin yoksa veya sağlık sağlayıcısı veriyi eşitlemiyorsa kayıt üretilmez. Uyku ve adım verilerinden hesaplanan TeleTip enerji tahmini resmi Samsung Energy Score ya da tıbbi/kalp skoru değildir. Samsung EKG/tansiyon uygulamasını açma kısayolu bulunur; gerçek EKG TeleTip tarafından ölçülmez veya içe aktarılmaz. Tansiyon yalnızca Health Connect'e yazılmış izinli kayıt olarak alınır.
 
-Video izlemek için `:app:assembleDebug` ile Wear OS APK'sını saate, `:phone:assembleDebug` ile `phone` modülünün APK'sını eşlenmiş Android telefona yükleyin. Saatte **Örnek videoyu izle** düğmesi kısa bir test klibini saatte oluşturup çevrimdışı oynatır. **Telefondaki videoyu aç** telefondaki TeleTip Video uygulamasını açar; telefondan seçilen video yüzde göstergesiyle saate aktarılır ve aktarım bitince saatin oynatıcısı otomatik açılır. Aktarım büyük veri bloklarıyla yapılır; gerçek hız Bluetooth bağlantısı, dosya boyutu ve cihazlara göre değişir. Video seçici açılmazsa telefona `TeleTipVideoCompanion-Debug.apk` kurulu olduğunu ve Wear OS Veri Katmanı bağlantısını doğrulayın. Media3 yaygın MP4, WebM, MKV ve 3GP türlerini destekleyebilir; FLV yerleşik olarak desteklenmez ve her türde gerçek oynatma ses/video codec'inin cihaza uygun olmasına bağlıdır.
+**REST ile backend bağlantısı (MQTT'siz):** Saat uygulamasındaki **TELETİP HESABI** bölümüne sunucu adresi, e-posta ve hesap şifresi girilir (şifre en az 12 karakter olmalıdır). Akış şöyledir:
+
+1. **Hesaba giriş yap:** `POST /api/auth/login` ile giriş yapılır; erişim anahtarı ve hasta kimliği (`userId`) saklanır, şifre alanı temizlenir.
+2. **Saati sunucuya kaydet:** `POST /api/iot/devices` ile saat, ekrandaki **Cihaz kayıt kimliği** (`deviceId`) ile cihaz olarak kaydedilir. Aynı kimlik zaten varsa (409) saat “zaten kayıtlı” olarak gösterilir; plan kotası dolduysa 402 döner.
+3. **Ölçüm gönderimi:** Giriş yapılmışsa canlı nabız/adım (`HealthMonitoringService`) ve Health Connect içe aktarımı ölçümleri `POST /api/iot/devices/{id}/measurements` ile gönderir. Giriş yapılmamışsa MQTT yolu kullanılır; REST modunda MQTT ayarı gerekmez.
+
+Android emülatöründe sunucu adresi `http://10.0.2.2:5270`'tir (geliştirme için manifestte `usesCleartextTraffic` açıktır; üretimde HTTPS kullanın). Saatte yazı yazmak zor olduğundan **yalnızca debug derlemede** uygulama `adb` extra'larıyla otomatik giriş yapıp saati kaydedebilir:
+
+```powershell
+adb -s emulator-5554 shell am start -n com.teletip.watch/.MainActivity --es debug_email <e-posta> --es debug_password '<sifre>'
+```
+
+Video izleme ve telefon eşlik modülü (`phone`) kaldırılmıştır; saat uygulaması yalnızca sağlık, acil durum ve hesap/sunucu bağlantısı özelliklerini içerir. Arayüz yenilenmiştir ve “Ali Can YÜCEL tarafından yazılmıştır” notu başlığın altında yer alır.
 
 > `127.0.0.1` veya `localhost` saatten erişilebilen broker adresi değildir; broker'ın LAN adresini kullanın. MQTT broker erişim bilgileri uygulama ekranından girilebilir. Sağlık verisini gerçek ortamda yalnızca TLS ve kimlik doğrulamalı bir broker üzerinden gönderin.
 
