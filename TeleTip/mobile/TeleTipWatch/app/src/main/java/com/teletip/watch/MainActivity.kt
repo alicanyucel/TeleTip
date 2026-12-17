@@ -127,6 +127,13 @@ class MainActivity : ComponentActivity() {
 			textSize = 12f
 			setTextColor(mutedText)
 			gravity = android.view.Gravity.CENTER
+			setPadding(0, 0, 0, dp(2))
+		})
+		content.addView(TextView(this).apply {
+			text = "Ali Can Yücel tarafından yazılmıştır"
+			textSize = 10f
+			setTextColor(android.graphics.Color.parseColor("#69D7C6"))
+			gravity = android.view.Gravity.CENTER
 			setPadding(0, 0, 0, dp(14))
 		})
 		status = TextView(this).apply {
