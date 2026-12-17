@@ -24,6 +24,26 @@ interface ChatEntry {
   quickReplies?: string[];
 }
 
+interface LocalSpeechRecognition {
+  lang: string;
+  processLocally: boolean;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  abort(): void;
+}
+
+interface LocalSpeechRecognitionConstructor {
+  new(): LocalSpeechRecognition;
+  available(options: { langs: string[]; processLocally: true }): Promise<'available' | 'unavailable' | 'downloadable' | 'downloading'>;
+  install(options: { langs: string[]; processLocally: true }): Promise<boolean>;
+}
+
+type SpeechWindow = Window & { SpeechRecognition?: LocalSpeechRecognitionConstructor };
+
 @Component({
   selector: 'app-live-support-chat',
   imports: [DatePipe, FormsModule, TranslatePipe],
@@ -121,14 +141,15 @@ interface ChatEntry {
       color: var(--text); font-size: .78rem;
     }
     .chat-input {
-      display: grid; grid-template-columns: 1fr auto; gap: .5rem;
+      display: flex; flex-wrap: wrap; gap: .5rem;
       padding: .75rem .85rem; border-top: 1px solid var(--border); background: var(--surface);
     }
-    .chat-input input { padding: .6rem .8rem; border-radius: 8px; }
-    .send-btn {
+    .chat-input input { flex: 1 1 12rem; min-width: 0; padding: .6rem .8rem; border-radius: 8px; }
+    .send-btn, .voice-btn {
       padding: .6rem 1rem; border: 0; border-radius: 8px;
       background: var(--primary-bg); color: var(--primary-text); font-weight: 700;
     }
+    .voice-status { flex-basis: 100%; margin: 0; font-size: .82rem; color: var(--muted); }
   `],
   template: `
     <section #panel class="chat-panel" [class.expanded]="expanded"
@@ -191,8 +212,20 @@ interface ChatEntry {
       </div>
 
       <form class="chat-input" (ngSubmit)="send()">
-        <input name="chatDraft" [(ngModel)]="draft" [placeholder]="'Nereye gitmek veya ne yapmak istiyorsunuz?' | t" autocomplete="off">
+        <input name="chatDraft" [(ngModel)]="draft" [attr.aria-label]="'Nereye gitmek veya ne yapmak istiyorsunuz?' | t" [placeholder]="'Nereye gitmek veya ne yapmak istiyorsunuz?' | t" autocomplete="off">
+        <button type="button" class="voice-btn" (click)="toggleListening()" [disabled]="voiceBusy" [attr.aria-pressed]="listening" [attr.aria-label]="(listening ? 'Dinlemeyi durdur' : 'Sesli komut ver') | t">
+          <i class="fa-solid" [class.fa-stop]="listening" [class.fa-microphone]="!listening" aria-hidden="true"></i>
+          {{ (listening ? 'Durdur' : 'Konuş') | t }}
+        </button>
+        <button type="button" class="voice-btn" (click)="toggleSpokenReplies()" [attr.aria-pressed]="spokenReplies" [attr.aria-label]="(spokenReplies ? 'Sesli yanıtı kapat' : 'Sesli yanıtı aç') | t">
+          <i class="fa-solid" [class.fa-volume-high]="spokenReplies" [class.fa-volume-xmark]="!spokenReplies" aria-hidden="true"></i>
+          {{ (spokenReplies ? 'Ses açık' : 'Ses kapalı') | t }}
+        </button>
         <button type="submit" class="send-btn" [disabled]="!draft.trim()">{{ 'Gönder' | t }}</button>
+        @if (voiceStatus) { <p class="voice-status" role="status">{{ voiceStatus | t }}</p> }
+        @if (voicePackAvailable) {
+          <button type="button" class="voice-btn" (click)="installVoicePack()" [disabled]="voiceBusy">{{ 'Dil paketini indir' | t }}</button>
+        }
       </form>
     </section>
   `
@@ -204,6 +237,15 @@ export class LiveSupportChatComponent implements OnDestroy {
   expanded = false;
   typing = false;
   draft = '';
+  listening = false;
+  spokenReplies = false;
+  voiceBusy = false;
+  voicePackAvailable = false;
+  voiceStatus = '';
+  private voicePreferenceSet = false;
+  private recognition: LocalSpeechRecognition | null = null;
+  private voiceOperation = 0;
+  private destroyed = false;
   selectedCategory = 'Tümü';
   posX: number | null = null;
   posY: number | null = null;
@@ -277,7 +319,215 @@ export class LiveSupportChatComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.voiceOperation++;
+    this.recognition?.abort();
+    if (this.spokenReplies) window.speechSynthesis?.cancel();
     this.onPointerUp();
+  }
+
+  private get voiceLocale(): string { return this.language.language() === 'en' ? 'en-US' : 'tr-TR'; }
+
+  async toggleListening(): Promise<void> {
+    if (this.listening) {
+      this.recognition?.abort();
+      this.listening = false;
+      this.voiceStatus = 'Dinleme durduruldu.';
+      return;
+    }
+
+    const constructor = (window as SpeechWindow).SpeechRecognition;
+    if (!constructor || typeof constructor.available !== 'function') {
+      this.voiceStatus = 'Bu tarayıcı cihaz üzerinde sesli komutu desteklemiyor.';
+      return;
+    }
+
+    const operation = ++this.voiceOperation;
+    const locale = this.voiceLocale;
+    this.voiceBusy = true;
+    this.voicePackAvailable = false;
+    this.voiceStatus = 'Sesli komut hazırlanıyor…';
+    try {
+      const availability = await constructor.available({ langs: [locale], processLocally: true });
+      if (this.destroyed || operation !== this.voiceOperation) return;
+      if (availability !== 'available') {
+        this.voicePackAvailable = availability === 'downloadable' && typeof constructor.install === 'function';
+        this.voiceStatus = availability === 'downloading'
+          ? 'Dil paketi indiriliyor; tamamlandığında tekrar deneyin.'
+          : this.voicePackAvailable
+            ? 'Sesli komut için dil paketini indirin.'
+            : 'Bu dilde cihaz üzerinde sesli komut kullanılamıyor.';
+        return;
+      }
+
+      const recognition = new constructor();
+      if (!('processLocally' in recognition)) {
+        this.voiceStatus = 'Bu tarayıcı cihaz üzerinde sesli komutu desteklemiyor.';
+        return;
+      }
+      recognition.processLocally = true;
+      recognition.lang = locale;
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.onresult = event => {
+        if (this.destroyed || this.recognition !== recognition) return;
+        const transcript = event.results[0]?.[0]?.transcript?.trim();
+        if (transcript) this.handleVoiceCommand(transcript);
+        else this.voiceStatus = 'Sesli komut anlaşılamadı. Tekrar deneyin.';
+        this.changeDetector.markForCheck();
+      };
+      recognition.onerror = event => {
+        if (this.destroyed || this.recognition !== recognition) return;
+        this.voiceStatus = event.error === 'not-allowed' || event.error === 'service-not-allowed'
+          ? 'Mikrofon iznini ve cihaz üzerindeki dil paketini kontrol edin.'
+          : event.error === 'aborted'
+            ? 'Dinleme durduruldu.'
+            : 'Sesli komut alınamadı. Mikrofonunuzu kontrol edip tekrar deneyin.';
+        this.listening = false;
+        this.changeDetector.markForCheck();
+      };
+      recognition.onend = () => {
+        if (this.destroyed || this.recognition !== recognition) return;
+        this.listening = false;
+        this.recognition = null;
+        if (this.voiceStatus.startsWith('Dinleniyor.')) this.voiceStatus = 'Sesli komut anlaşılamadı. Tekrar deneyin.';
+        this.changeDetector.markForCheck();
+      };
+      this.recognition = recognition;
+      this.listening = true;
+      if (!this.voicePreferenceSet && this.localVoice()) this.spokenReplies = true;
+      this.voiceStatus = !this.voicePreferenceSet && !this.spokenReplies
+        ? 'Dinleniyor. Bu dil için cihazda sesli yanıt kullanılamıyor.'
+        : 'Dinleniyor. Örneğin “kişilik testini aç” diyebilirsiniz.';
+      if (this.spokenReplies) window.speechSynthesis?.cancel();
+      recognition.start();
+    } catch {
+      if (!this.destroyed && operation === this.voiceOperation) {
+        this.recognition = null;
+        this.listening = false;
+        this.voiceStatus = 'Sesli komut başlatılamadı. Mikrofon izinlerini kontrol edin.';
+      }
+    } finally {
+      if (!this.destroyed && operation === this.voiceOperation) {
+        this.voiceBusy = false;
+        this.changeDetector.markForCheck();
+      }
+    }
+  }
+
+  async installVoicePack(): Promise<void> {
+    const constructor = (window as SpeechWindow).SpeechRecognition;
+    if (!constructor || typeof constructor.install !== 'function') return;
+    const operation = ++this.voiceOperation;
+    this.voiceBusy = true;
+    this.voiceStatus = 'Dil paketi indiriliyor…';
+    try {
+      const installed = await constructor.install({ langs: [this.voiceLocale], processLocally: true });
+      if (this.destroyed || operation !== this.voiceOperation) return;
+      this.voicePackAvailable = !installed;
+      this.voiceStatus = installed ? 'Dil paketi hazır. Sesli komutu yeniden başlatın.' : 'Dil paketi indirilemedi. Tekrar deneyin.';
+    } catch {
+      if (!this.destroyed && operation === this.voiceOperation) this.voiceStatus = 'Dil paketi indirilemedi. Tekrar deneyin.';
+    } finally {
+      if (!this.destroyed && operation === this.voiceOperation) {
+        this.voiceBusy = false;
+        this.changeDetector.markForCheck();
+      }
+    }
+  }
+
+  toggleSpokenReplies(): void {
+    this.voicePreferenceSet = true;
+    if (this.spokenReplies) {
+      this.spokenReplies = false;
+      window.speechSynthesis?.cancel();
+      this.voiceStatus = 'Sesli yanıt kapatıldı.';
+      return;
+    }
+    if (!this.localVoice()) {
+      this.voiceStatus = 'Bu dil için cihazda sesli yanıt kullanılamıyor.';
+      return;
+    }
+    this.spokenReplies = true;
+    this.voiceStatus = 'Sesli yanıt açıldı.';
+    this.speak(this.language.translate(this.voiceStatus));
+  }
+
+  private localVoice(): SpeechSynthesisVoice | undefined {
+    const language = this.voiceLocale.split('-')[0];
+    return window.speechSynthesis?.getVoices().find(voice =>
+      voice.localService && voice.lang.toLowerCase().startsWith(language + '-'));
+  }
+
+  private speak(text: string): void {
+    if (!this.spokenReplies) return;
+    const voice = this.localVoice();
+    if (!voice || typeof SpeechSynthesisUtterance === 'undefined') {
+      this.voiceStatus = 'Bu dil için cihazda sesli yanıt kullanılamıyor.';
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = this.voiceLocale;
+    utterance.voice = voice;
+    utterance.onerror = () => {
+      this.voiceStatus = 'Sesli yanıt çalınamadı.';
+      this.changeDetector.markForCheck();
+    };
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }
+
+  private handleVoiceCommand(query: string): void {
+    this.entries.push({ id: this.nextId++, sender: 'user', text: query, time: new Date() });
+    const normalized = query.toLocaleLowerCase(this.voiceLocale);
+    const isOpenCommand = /(?:^|[^\p{L}])(?:aç|açar|açabilir|open|go to)(?=$|[^\p{L}])/u.test(normalized);
+    if (!isOpenCommand) {
+      const reply = this.buildReply(query);
+      this.entries.push(reply);
+      this.voiceStatus = 'Sayfa açmak için sayfanın adını söyleyip “aç” deyin.';
+      this.speak(reply.text);
+      return;
+    }
+
+    const scores = this.allLinks.map(link => {
+      const terms = [link.label, this.language.translate(link.label), ...link.keywords];
+      const score = Math.max(0, ...terms.map(term => {
+        const words = term.toLocaleLowerCase(this.voiceLocale).split(/\s+/);
+        const pattern = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+        return new RegExp(`(?:^|[^\\p{L}\\p{N}])${pattern}`, 'u').test(normalized) ? term.length : 0;
+      }));
+      return { link, score };
+    });
+    const best = Math.max(0, ...scores.map(item => item.score));
+    const matches = scores.filter(item => item.score === best && best > 0).map(item => item.link);
+    if (matches.length !== 1) {
+      const text = this.language.translate(matches.length
+        ? 'Birden fazla sayfa eşleşti. Lütfen sayfanın adını daha açık söyleyin.'
+        : 'Sayfa bulunamadı. Lütfen sayfanın adını tekrar söyleyin.');
+      this.entries.push({ id: this.nextId++, sender: 'bot', text, time: new Date(), links: matches });
+      this.voiceStatus = matches.length ? 'Birden fazla sayfa eşleşti. Lütfen sayfanın adını daha açık söyleyin.' : 'Sayfa bulunamadı. Lütfen sayfanın adını tekrar söyleyin.';
+      this.speak(text + (matches.length ? ' ' + matches.map(link => this.language.translate(link.label)).join(', ') : ''));
+      return;
+    }
+
+    const link = matches[0];
+    const text = this.language.translate('{page} açılıyor.').replace('{page}', this.language.translate(link.label));
+    this.entries.push({ id: this.nextId++, sender: 'bot', text, time: new Date() });
+    this.voiceStatus = '';
+    this.speak(text);
+    void this.router.navigateByUrl(link.route).then(success => {
+      if (!success && !this.destroyed) {
+        this.voiceStatus = 'Sayfa açılamadı. Yetkinizi ve bağlantınızı kontrol edin.';
+        this.speak(this.language.translate(this.voiceStatus));
+        this.changeDetector.markForCheck();
+      }
+    }).catch(() => {
+      if (!this.destroyed) {
+        this.voiceStatus = 'Sayfa açılamadı. Yetkinizi ve bağlantınızı kontrol edin.';
+        this.speak(this.language.translate(this.voiceStatus));
+        this.changeDetector.markForCheck();
+      }
+    });
   }
 
   startDrag(event: PointerEvent): void {
@@ -314,13 +564,15 @@ export class LiveSupportChatComponent implements OnDestroy {
     const links = category === 'Tümü'
       ? this.allLinks
       : this.allLinks.filter(link => link.category === category);
+    const text = `${this.language.translate(category)} ${this.language.translate('kategorisindeki sayfalar:')}`;
     this.entries.push({
       id: this.nextId++,
       sender: 'bot',
-      text: `${this.language.translate(category)} ${this.language.translate('kategorisindeki sayfalar:')}`,
+      text,
       time: new Date(),
       links
     });
+    this.speak(`${text} ${links.map(link => this.language.translate(link.label)).join(', ')}`);
   }
 
   ask(prompt: string): void {
@@ -337,7 +589,9 @@ export class LiveSupportChatComponent implements OnDestroy {
 
     setTimeout(() => {
       this.typing = false;
-      this.entries.push(this.buildReply(query));
+      const reply = this.buildReply(query);
+      this.entries.push(reply);
+      this.speak(reply.text);
       this.changeDetector.markForCheck();
     }, 180);
   }

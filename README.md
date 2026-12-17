@@ -4,6 +4,11 @@ TeleTip, beş faktör yaklaşımından yararlanan 250 soruluk özgün bir kişil
 
 Sorular 10'ar adetlik sayfalarda gösterilir. Değerlendirme, resmî NEO-PI-R envanteri veya klinik tanı testi değildir. Kullanım ve API ayrıntıları için [proje rehberine](TeleTip/README.md#kişilik-eğilimleri-öz-değerlendirmesi) bakın.
 
+## Son eklenen özellikler
+
+- Canlı Yardım'a kişilik değerlendirmesi için hızlı erişim ve arama eklendi.
+- Desteklenen cihazlarda sesli komutla sayfa açma ve sesli yanıt kullanılabilir. Cihaz üzerinde konuşma tanıma, uygun dil paketi ve yerel ses gereksinimleri için [Angular rehberine](TeleTip/src/TeleTip.Angular/README.md#son-eklenen-özellikler) bakın.
+
 ## Kubernetes ile dağıtım
 
 Angular arayüzü ve .NET API için Kubernetes manifestleri [TeleTip/deploy/kubernetes](TeleTip/deploy/kubernetes/) klasöründedir. SQL Server, Redis, RabbitMQ, TLS kullanan MQTT ve TURN servisleri harici olarak sağlanmalıdır.

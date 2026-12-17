@@ -30,6 +30,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [Proje Yapısı](#proje-yapısı)
 - [Test ve Codecov Coverage](#test-ve-codecov-coverage)
 - [Angular arayüzü](#angular-arayüzü)
+- [Son eklenen özellikler](#son-eklenen-özellikler)
 - [Kişilik eğilimleri öz değerlendirmesi](#kişilik-eğilimleri-öz-değerlendirmesi)
 - [Mobil Proje](#mobil-proje)
 - [Lisans](#lisans)
@@ -39,6 +40,11 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 Angular uygulamasında giriş ve kayıt, genel bakış, profil, hasta ve doktor listeleri, görüşmeler ve bekleme listesi, bakım toplantıları, bakım planları ve takip görevleri, acil durum kayıtları, cihaz ve IoT yönetimi, sağlık kayıtları ve ölçüm analizi, DICOM, radyoloji, belirtiler, bildirimler, kişisel veriler, ürünler ve abonelik sayfaları bulunur. Görüşme ayrıntıları gündem ve mesajlaşmayı da içerir.
 
 Sayfaların rotaları, erişim rolleri, çalışma adımları ve sınırlamaları için [Angular README](src/TeleTip.Angular/README.md) dosyasına bakın. Bazı backend iş akışlarının ekranları henüz yoktur. Görüşme ayrıntı sayfasında, görüşme devam ederken (durum "Devam ediyor") canlı görüntülü görüşme paneli bulunur. Acil durum ekranı **112'ye bağlı değildir** ve gerçek acil durumlarda 112 aranmalıdır.
+
+## Son eklenen özellikler
+
+- **Kişilik eğilimleri öz değerlendirmesi:** 250 soruluk forma genel bakıştan veya Canlı Yardım'dan ulaşılabilir. Sonuçlar kişisel hesapta saklanır.
+- **Sesli Canlı Yardım:** **Konuş** düğmesiyle “kişilik testini aç” gibi bir komut verilebilir; tek eşleşen sayfa açılır. Sesli yanıtlar açılıp kapatılabilir. Ses tanıma için cihaz üzerinde işlemeyi destekleyen tarayıcı ve uygun dil paketi, sesli yanıt için uygun yerel ses gerekir. Ayrıntılar [Angular rehberindedir](src/TeleTip.Angular/README.md#son-eklenen-özellikler).
 
 ## Kişilik eğilimleri öz değerlendirmesi
 

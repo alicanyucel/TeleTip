@@ -2,6 +2,8 @@
 
 TeleTip'in 250 soruluk kişilik eğilimleri öz değerlendirmesi ve API uçları için [proje rehberine](../../README.md#kişilik-eğilimleri-öz-değerlendirmesi) bakın. Bu değerlendirme, resmî NEO-PI-R envanteri değildir.
 
+Canlı Yardım'daki sesli komut ve sesli yanıtların tarayıcı gereksinimleri [Angular rehberinde](../../src/TeleTip.Angular/README.md#son-eklenen-özellikler) açıklanmıştır.
+
 Bu manifestler Angular web uygulamasını ve .NET API'yi dağıtır. SQL Server, Redis, RabbitMQ, TLS kullanan MQTT broker'ı ve TURN servisinin harici olarak sağlanması gerekir.
 
 ## İmajları oluşturma
