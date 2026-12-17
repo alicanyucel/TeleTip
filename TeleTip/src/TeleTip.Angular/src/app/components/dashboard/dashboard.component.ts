@@ -206,6 +206,9 @@ interface DashboardTaskSlice {
             <a routerLink="/waitlist"><i class="fa-solid fa-clock" aria-hidden="true"></i> {{ 'Görüşme bekleme listesi' | t }}</a>
             <a routerLink="/measurements"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> {{ 'Ölçümler' | t }}</a>
             <a routerLink="/measurement-insights"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> {{ 'Ölçüm analizi' | t }}</a>
+            @if (auth.session()?.role === 'Patient') {
+              <a routerLink="/personality-assessment"><i class="fa-solid fa-compass" aria-hidden="true"></i> Kişilik eğilimleri testi</a>
+            }
             <a routerLink="/prescriptions"><i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i> {{ 'Reçeteler' | t }}</a>
             @if (auth.session()?.role === 'Patient' || auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
               <a routerLink="/medication-adherence"><i class="fa-solid fa-pills" aria-hidden="true"></i> {{ 'İlaç kullanım günlüğü' | t }}</a>

@@ -37,6 +37,7 @@ const routes: Routes = [
   { path: 'iot-devices', component: IoTDevicesComponent },
   { path: 'measurements', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Ölçümler', resource: 'measurements' } },
   { path: 'measurement-insights', loadComponent: () => import('./components/measurement-insights/measurement-insights.component').then(module => module.MeasurementInsightsComponent) },
+  { path: 'personality-assessment', loadComponent: () => import('./components/personality-assessment/personality-assessment.component').then(module => module.PersonalityAssessmentComponent) },
   { path: 'prescriptions', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Reçeteler', resource: 'prescriptions' } },
   { path: 'medication-adherence', loadComponent: () => import('./components/medication-adherence/medication-adherence.component').then(module => module.MedicationAdherenceComponent) },
   { path: 'reports', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Raporlar', resource: 'reports' } },

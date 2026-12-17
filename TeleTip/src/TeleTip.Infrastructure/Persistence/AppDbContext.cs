@@ -49,6 +49,7 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<PrivacyRequest> PrivacyRequests => Set<PrivacyRequest>();
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
+        public DbSet<PersonalityAssessment> PersonalityAssessments => Set<PersonalityAssessment>();
 
         public DbSet<Tenant> Tenants => Set<Tenant>();
 
@@ -107,6 +108,8 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<PrivacyRequest>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<SubscriptionPlan>().HasQueryFilter(entity => !entity.IsDeleted);
             modelBuilder.Entity<Subscription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<PersonalityAssessment>().HasQueryFilter(entity =>
+                !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
 
             ConfigureTeleCareEntities(modelBuilder);
 
@@ -128,6 +131,15 @@ namespace MyProject.Infrastructure.Persistence
                 entity.HasIndex(item => new { item.TenantId, item.NormalizedEmail })
                     .IsUnique()
                     .HasFilter("[IsDeleted] = 0");
+            });
+
+            modelBuilder.Entity<PersonalityAssessment>(entity =>
+            {
+                entity.ToTable("PersonalityAssessments");
+                entity.Property(item => item.TenantId).HasMaxLength(100).IsRequired();
+                entity.Property(item => item.AnswersJson).IsRequired();
+                entity.Property(item => item.ScoresJson).IsRequired();
+                entity.HasIndex(item => new { item.TenantId, item.UserId, item.CompletedAtUtc });
             });
 
             modelBuilder.Entity<Patient>(entity =>
