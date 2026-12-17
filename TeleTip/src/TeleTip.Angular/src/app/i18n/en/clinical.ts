@@ -1,4 +1,13 @@
 export const clinicalEnglish: Record<string, string> = {
+  'Toplantı ayrıntılarından WebRTC ile görüntülü görüşmeye katılabilirsiniz; bildirim teslimi garanti edilmez.': 'You can join a WebRTC video call from the conference details; notification delivery is not guaranteed.',
+  'Toplantıya katılmak için kamera ve mikrofon izni gerekir. Yalnızca hasta ve kabul eden doktorlar katılabilir.': 'Camera and microphone permission is required. Only the patient and accepted doctors can join.',
+  'Görüntülü toplantıya katıl': 'Join video conference',
+  'Toplantıdan ayrıl': 'Leave conference',
+  'Toplantıdan ayrıldınız.': 'You left the conference.',
+  'Diğer katılımcılar bekleniyor…': 'Waiting for other participants…',
+  'Toplantıya katılınamadı. Yetkinizi ve toplantı durumunu kontrol edin.': 'Could not join. Check your access and the conference status.',
+  'Canlı bağlantı kesildi.': 'Live connection lost.',
+  'Demo modunda canlı bağlantı kullanılamaz.': 'Live connection is unavailable in demo mode.',
   'Bu ekran toplantı kayıtlarını yönetir; görüntülü görüşme veya bildirim teslimini garanti etmez.': 'This screen manages conference records; it does not guarantee video calls or notification delivery.',
   'Bekleyen davetler listede görünmez; size güvenli şekilde iletilen toplantı numarasını girin.': 'Pending invitations are not shown in the list; enter the conference ID sent to you securely.',
   'Ayrıntılar yüklenemedi; erişim kaldırılmış olabilir.': 'Details could not be loaded; access may have been removed.',

@@ -12,7 +12,6 @@ import { WaitlistComponent } from './components/waitlist/waitlist.component';
 import { IoTDevicesComponent } from './components/iot-devices/iot-devices.component';
 import { ProfileComponent } from './components/profile/profile.component';
 import { DicomComponent } from './components/dicom/dicom.component';
-import { CareConferencesComponent } from './components/care-conferences/care-conferences.component';
 
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -42,7 +41,7 @@ const routes: Routes = [
   { path: 'analyses', loadComponent: () => import('./components/list/list.component').then(module => module.ListComponent), data: { title: 'Analizler', resource: 'analyses' } },
   { path: 'notifications', loadComponent: () => import('./components/notifications/notifications.component').then(module => module.NotificationsComponent) },
   { path: 'care-tasks', component: CareTasksComponent },
-  { path: 'care-conferences', component: CareConferencesComponent },
+  { path: 'care-conferences', loadComponent: () => import('./components/care-conferences/care-conferences.component').then(module => module.CareConferencesComponent) },
   { path: 'care-plans', loadComponent: () => import('./components/care-plans/care-plans.component').then(module => module.CarePlansComponent) },
   { path: 'symptoms', loadComponent: () => import('./components/symptoms/symptoms.component').then(module => module.SymptomsComponent) },
   { path: 'privacy', component: PrivacyComponent },

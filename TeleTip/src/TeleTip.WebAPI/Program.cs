@@ -281,6 +281,7 @@ app.UseAuthorization();
 app.MapControllers().RequireRateLimiting("fixed");
 app.MapHub<ConsultationHub>("/hubs/consultation");
 app.MapHub<EmergencyHub>("/hubs/emergency");
+app.MapHub<CareConferenceHub>("/hubs/care-conference");
 
 // ── Health Check endpoint ─────────────────────────────────────────────────
 app.MapHealthChecks("/health", new HealthCheckOptions

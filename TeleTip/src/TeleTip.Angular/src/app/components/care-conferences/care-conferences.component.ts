@@ -14,14 +14,15 @@ import { TelecareService } from '../../services/telecare.service';
 import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
+import { CareConferenceVideoComponent } from './care-conference-video.component';
 
 @Component({
   selector: 'app-care-conferences',
-  imports: [TranslatePipe, DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, CareConferenceVideoComponent],
   template: `
     <a routerLink="/dashboard">{{ '← Genel bakış' | t }}</a>
     <h1>{{ 'Bakım toplantıları' | t }}</h1>
-    <p>{{ 'Bu ekran toplantı kayıtlarını yönetir; görüntülü görüşme veya bildirim teslimini garanti etmez.' | t }}</p>
+    <p>{{ 'Toplantı ayrıntılarından WebRTC ile görüntülü görüşmeye katılabilirsiniz; bildirim teslimi garanti edilmez.' | t }}</p>
     <app-search-box [label]="('Toplantılarda ara' | t)" [(query)]="conferenceQuery" [(page)]="conferencePage" [paginate]="true"
       [count]="(conferences | search:conferenceQuery:['title', 'id']).length" />
     <button type="button" [disabled]="loading || detailLoading || busy" (click)="loadList()">{{ 'Listeyi yenile' | t }}</button>
@@ -80,6 +81,11 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             <p>{{ 'Davet için hastanın açık paylaşım izni ve doktorun hasta erişimi gerekir.' | t }}</p>
             <button type="submit" [disabled]="busy || detailUncertain || !hasConsent(data.conference) || inviteForm.invalid">{{ 'Doktor davet et' | t }}</button>
           </form>
+        }
+        @if (data.conference.status < 2) {
+          @if (hasConsent(data.conference) || auth.session()?.role === 'Patient' || isCreator(data.conference)) {
+            <app-care-conference-video [conferenceId]="data.conference.id" />
+          }
         }
         <button type="button" [disabled]="busy || detailLoading" (click)="open(data.conference.id)">{{ 'Ayrıntıları yenile' | t }}</button>
         @if (detailUncertain) { <p role="alert">{{ 'İşlem sonucu doğrulanamadı. Tekrar denemeden önce ayrıntıları yenileyip kontrol edin.' | t }}</p> }
