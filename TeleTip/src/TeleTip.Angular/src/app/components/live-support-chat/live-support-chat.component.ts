@@ -207,6 +207,7 @@ interface ChatEntry {
         </button>
         <button type="submit" class="send-btn" [disabled]="!draft.trim() || typing">{{ 'Gönder' | t }}</button>
         @if (voiceStatus) { <p class="voice-status" role="status">{{ voiceStatus | t }}</p> }
+        @if (voiceTranscript) { <p class="voice-status" aria-live="polite">{{ 'Duyulan:' | t }} {{ voiceTranscript }}</p> }
       </form>
     </section>
   `
@@ -222,6 +223,7 @@ export class LiveSupportChatComponent implements OnDestroy {
   spokenReplies = false;
   voiceBusy = false;
   voiceStatus = '';
+  voiceTranscript = '';
   private voicePreferenceSet = false;
   private voiceOperation = 0;
   private speechOperation = 0;
@@ -320,19 +322,12 @@ export class LiveSupportChatComponent implements OnDestroy {
       return;
     }
     if (this.listening) {
-      this.localSpeech.finish(message => {
-        this.listening = false;
-        this.voiceBusy = false;
-        this.voiceStatus = message;
-        this.changeDetector.markForCheck();
-      });
-      this.listening = false;
-      this.voiceBusy = true;
-      this.voiceStatus = 'Sesli komut hazırlanıyor…';
+      this.localSpeech.finish();
       return;
     }
     const operation = ++this.voiceOperation;
     this.voiceBusy = true;
+    this.voiceTranscript = '';
     this.voiceStatus = 'Sesli komut hazırlanıyor…';
     if (!this.voicePreferenceSet) this.spokenReplies = true;
     window.speechSynthesis?.cancel();
@@ -341,6 +336,7 @@ export class LiveSupportChatComponent implements OnDestroy {
         if (this.destroyed || operation !== this.voiceOperation) return;
         this.listening = false;
         this.voiceBusy = false;
+        this.voiceTranscript = '';
         this.handleVoiceCommand(transcript);
         this.changeDetector.markForCheck();
       },
@@ -350,11 +346,24 @@ export class LiveSupportChatComponent implements OnDestroy {
         this.voiceBusy = false;
         this.voiceStatus = message;
         this.changeDetector.markForCheck();
+      },
+      text => {
+        if (this.destroyed || operation !== this.voiceOperation) return;
+        this.voiceTranscript = text;
+        this.changeDetector.markForCheck();
+      },
+      () => {
+        if (this.destroyed || operation !== this.voiceOperation) return;
+        this.listening = false;
+        this.voiceBusy = true;
+        this.voiceStatus = 'Sesiniz işleniyor…';
+        this.changeDetector.markForCheck();
       });
     if (!this.destroyed && operation === this.voiceOperation) {
       this.voiceBusy = false;
+      this.voiceTranscript = '';
       this.listening = started;
-      if (started) this.voiceStatus = 'Dinleniyor. Örneğin “kişilik testini aç” diyebilirsiniz.';
+      if (started) this.voiceStatus = 'Dinleniyor. Konuşmanız bitince Durdur’a basın.';
       this.changeDetector.markForCheck();
     }
   }

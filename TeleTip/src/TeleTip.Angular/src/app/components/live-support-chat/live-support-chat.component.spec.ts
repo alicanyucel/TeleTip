@@ -92,7 +92,7 @@ describe('LiveSupportChatComponent', () => {
     });
     const fixture = TestBed.createComponent(LiveSupportChatComponent);
     await fixture.componentInstance.toggleListening();
-    expect(localSpeech.start).toHaveBeenCalledWith('tr', expect.any(Function), expect.any(Function));
+    expect(localSpeech.start).toHaveBeenCalledWith('tr', expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function));
     onText('kişilik testini aç');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/personality-assessment');
     expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({ text: 'Kişilik eğilimleri testi açılıyor.' }));
@@ -148,7 +148,7 @@ describe('LiveSupportChatComponent', () => {
     });
     const fixture = TestBed.createComponent(LiveSupportChatComponent);
     await fixture.componentInstance.toggleListening();
-    expect(localSpeech.start).toHaveBeenCalledWith('en', expect.any(Function), expect.any(Function));
+    expect(localSpeech.start).toHaveBeenCalledWith('en', expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function));
     onText('open personality test');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/personality-assessment');
     fixture.destroy();
