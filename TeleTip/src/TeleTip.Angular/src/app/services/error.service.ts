@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
+import { LanguageService } from './language.service';
 
 @Injectable({ providedIn: 'root' })
 export class ErrorService {
-  constructor(private readonly toastr: ToastrService) {}
+  constructor(private readonly toastr: ToastrService, private readonly language: LanguageService) {}
 
   show(error: unknown): void {
     let message = 'Beklenmeyen bir hata oluştu.';
@@ -19,6 +20,6 @@ export class ErrorService {
     } else if (error instanceof Error) {
       message = error.message;
     }
-    this.toastr.error(message, 'Hata');
+    this.toastr.error(this.language.translate(message), this.language.translate('Hata'));
   }
 }

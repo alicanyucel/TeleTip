@@ -9,11 +9,14 @@ import { AuthService } from './services/auth.service';
 describe('App theme control', () => {
   afterEach(() => {
     localStorage.removeItem('teletip.theme');
+    localStorage.removeItem('teletip.language');
     document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('lang');
   });
 
   it('is available while logged out and updates its accessible state', () => {
     localStorage.removeItem('teletip.theme');
+    localStorage.removeItem('teletip.language');
     TestBed.configureTestingModule({
       declarations: [App],
       imports: [FooterComponent, CalendarOverlayComponent, RouterModule],
@@ -27,5 +30,23 @@ describe('App theme control', () => {
     fixture.detectChanges();
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('switches the application language and persists the selection', () => {
+    localStorage.removeItem('teletip.language');
+    TestBed.configureTestingModule({
+      declarations: [App],
+      imports: [FooterComponent, CalendarOverlayComponent, RouterModule],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { session: (): null => null, isDemo: () => false } }]
+    });
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const englishButton: HTMLButtonElement = fixture.nativeElement.querySelector('[data-language="en"]');
+    englishButton.click();
+    fixture.detectChanges();
+    expect(document.documentElement.getAttribute('lang')).toBe('en');
+    expect(localStorage.getItem('teletip.language')).toBe('en');
+    expect(fixture.nativeElement.querySelector('nav a[routerLink="/dashboard"]').textContent).toContain('Overview');
+    fixture.destroy();
   });
 });
