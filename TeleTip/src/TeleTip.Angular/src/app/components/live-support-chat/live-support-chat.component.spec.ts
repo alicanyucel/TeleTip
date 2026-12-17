@@ -1,11 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../services/auth.service';
 import { LanguageService } from '../../services/language.service';
+import { LocalSpeechService } from '../../services/local-speech.service';
+import { environment } from '../../environments/environment';
 import { LiveSupportChatComponent } from './live-support-chat.component';
 
 describe('LiveSupportChatComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -58,20 +65,12 @@ describe('LiveSupportChatComponent', () => {
   });
 
   it('opens a spoken command and reads the response using a local voice', async () => {
-    class Recognition {
-      static latest: Recognition;
-      static available = vi.fn().mockResolvedValue('available');
-      lang = '';
-      processLocally = false;
-      continuous = false;
-      interimResults = false;
-      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null = null;
-      onerror: ((event: { error: string }) => void) | null = null;
-      onend: (() => void) | null = null;
-      start = vi.fn();
-      abort = vi.fn();
-      constructor() { Recognition.latest = this; }
-    }
+    let onText: (text: string) => void = () => {};
+    const localSpeech = {
+      start: vi.fn(async (_language: string, callback: (text: string) => void) => { onText = callback; return true; }),
+      cancel: vi.fn(),
+      finish: vi.fn()
+    };
     class Utterance {
       lang = '';
       voice: unknown;
@@ -79,7 +78,6 @@ describe('LiveSupportChatComponent', () => {
       constructor(public text: string) {}
     }
     const speech = { getVoices: () => [{ lang: 'tr-TR', localService: true }], cancel: vi.fn(), speak: vi.fn() };
-    vi.stubGlobal('SpeechRecognition', Recognition);
     vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
     vi.stubGlobal('speechSynthesis', speech);
     const router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
@@ -88,39 +86,78 @@ describe('LiveSupportChatComponent', () => {
       providers: [
         { provide: AuthService, useValue: { session: (): null => null } },
         { provide: Router, useValue: router },
+        { provide: LocalSpeechService, useValue: localSpeech },
         { provide: LanguageService, useValue: { language: () => 'tr', translate: (value: string) => value } }
       ]
     });
     const fixture = TestBed.createComponent(LiveSupportChatComponent);
     await fixture.componentInstance.toggleListening();
-    expect(Recognition.available).toHaveBeenCalledWith({ langs: ['tr-TR'], processLocally: true });
-    expect(Recognition.latest.processLocally).toBe(true);
-    Recognition.latest.onresult!({ results: [[{ transcript: 'kişilik testini aç' }]] });
+    expect(localSpeech.start).toHaveBeenCalledWith('tr', expect.any(Function), expect.any(Function));
+    onText('kişilik testini aç');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/personality-assessment');
     expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({ text: 'Kişilik eğilimleri testi açılıyor.' }));
 
     router.navigateByUrl.mockClear();
-    Recognition.latest.onresult!({ results: [[{ transcript: 'hasta görev aç' }]] });
+    await fixture.componentInstance.toggleListening();
+    onText('hasta görev aç');
     expect(router.navigateByUrl).not.toHaveBeenCalled();
     expect(fixture.componentInstance.entries.at(-1)?.text).toContain('Birden fazla sayfa');
     expect(speech.speak).toHaveBeenLastCalledWith(expect.objectContaining({ text: expect.stringContaining('Birden fazla sayfa') }));
     fixture.destroy();
   });
 
-  it('does not start recognition when on-device processing is unavailable', async () => {
-    const recognition = vi.fn();
-    vi.stubGlobal('SpeechRecognition', recognition);
+  it('shows recognition errors and releases the microphone on close', async () => {
+    const localSpeech = {
+      start: vi.fn(async (_language: string, _onText: (text: string) => void, onError: (message: string) => void) => {
+        onError('Mikrofon iznini kontrol edin.');
+        return false;
+      }),
+      cancel: vi.fn()
+    };
     TestBed.configureTestingModule({
       imports: [LiveSupportChatComponent],
       providers: [
         { provide: AuthService, useValue: { session: (): null => null } },
         { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+        { provide: LocalSpeechService, useValue: localSpeech },
         { provide: LanguageService, useValue: { language: () => 'tr', translate: (value: string) => value } }
       ]
     });
     const fixture = TestBed.createComponent(LiveSupportChatComponent);
     await fixture.componentInstance.toggleListening();
-    expect(recognition).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.voiceStatus).toContain('cihaz üzerinde');
+    expect(fixture.componentInstance.voiceStatus).toContain('Mikrofon');
+    fixture.componentInstance.stopVoice();
+    expect(localSpeech.cancel).toHaveBeenCalled();
+  });
+
+  it('sends general conversation to the local chat API with session-only history', () => {
+    TestBed.configureTestingModule({
+      imports: [LiveSupportChatComponent],
+      providers: [
+        { provide: AuthService, useValue: { session: (): null => null } },
+        { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+        { provide: LanguageService, useValue: { language: () => 'en', translate: (value: string) => value } }
+      ]
+    });
+    const component = TestBed.createComponent(LiveSupportChatComponent).componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    component.send('Hello how are you?');
+    const first = http.expectOne(`${environment.apiUrl}/support-chat/reply`);
+    expect(first.request.body).toEqual({ language: 'en', messages: [{ role: 'user', content: 'Hello how are you?' }] });
+    first.flush({ text: 'I am well!' });
+    component.send('Tell me a joke');
+    const second = http.expectOne(`${environment.apiUrl}/support-chat/reply`);
+    expect(second.request.body.messages).toEqual([
+      { role: 'user', content: 'Hello how are you?' },
+      { role: 'assistant', content: 'I am well!' },
+      { role: 'user', content: 'Tell me a joke' }
+    ]);
+    second.flush({ text: 'Sure!' });
+    component.resetChat();
+    component.send('Hello again');
+    const third = http.expectOne(`${environment.apiUrl}/support-chat/reply`);
+    expect(third.request.body.messages).toHaveLength(1);
+    third.flush({ text: 'Welcome back!' });
+    http.verify();
   });
 });

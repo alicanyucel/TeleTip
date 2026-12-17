@@ -594,7 +594,12 @@ export class LiveSupportChatComponent implements OnDestroy {
     const matches = this.allLinks.filter(link =>
       link.label.toLocaleLowerCase('tr-TR').includes(q) ||
       link.description.toLocaleLowerCase('tr-TR').includes(q) ||
-      link.keywords.some(keyword => q.includes(keyword) || keyword.includes(q))
+      link.keywords.some(keyword => {
+        const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const end = keyword.length <= 3 ? '(?=$|[^\\p{L}\\p{N}])' : '';
+        return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}${end}`, 'u').test(q)
+          || (q.length >= 4 && keyword.includes(q));
+      })
     );
 
     if (matches.length > 0) {
