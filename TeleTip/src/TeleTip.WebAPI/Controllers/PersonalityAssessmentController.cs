@@ -61,46 +61,57 @@ public sealed class PersonalityAssessmentController(AppDbContext db) : Controlle
     [ProducesResponseType(typeof(PersonalityQuestionnaireResult), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> Submit([FromBody] SubmitPersonalityAssessmentRequest request, CancellationToken ct)
+    public async Task<IActionResult> Submit([FromBody] SubmitPersonalityAssessmentRequest? request, CancellationToken ct)
     {
         if (!TryGetPatient(out var userId))
             return Forbid();
 
-        if (request.Answers is null || request.Answers.Count != PersonalityQuestionnaire.QuestionCount)
+        if (request?.Answers is null || request.Answers.Count != PersonalityQuestionnaire.QuestionCount)
             return BadRequest(new ProblemDetails
             {
                 Title = "Yanıtlar tamamlanmadı.",
                 Detail = $"Devam etmek için {PersonalityQuestionnaire.QuestionCount} sorunun tamamını yanıtlayın."
             });
 
-        if (request.Answers.Select(answer => answer.QuestionId).Distinct().Count() != PersonalityQuestionnaire.QuestionCount)
+        if (request.Answers.Any(answer => answer is null))
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Yanıtlar geçersiz.",
+                Detail = "Her soru için bir yanıt seçin."
+            });
+
+        var submittedAnswers = request.Answers.Select(answer => answer!).ToArray();
+        if (submittedAnswers.Select(answer => answer.QuestionId).Distinct().Count() != PersonalityQuestionnaire.QuestionCount)
             return BadRequest(new ProblemDetails
             {
                 Title = "Yanıtlarda tekrar var.",
                 Detail = "Her soru için yalnızca bir yanıt gönderilmelidir."
             });
 
-        var answers = request.Answers.ToDictionary(answer => answer.QuestionId, answer => answer.Value);
-        PersonalityQuestionnaireResult result;
-        try
-        {
-            result = PersonalityQuestionnaire.Calculate(answers, DateTime.UtcNow);
-        }
-        catch (ArgumentException)
-        {
+        var knownQuestionIds = PersonalityQuestionnaire.GetQuestions().Select(question => question.Id).ToHashSet();
+        if (submittedAnswers.Any(answer => !knownQuestionIds.Contains(answer.QuestionId)))
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Yanıtlar geçersiz.",
+                Detail = "Gönderilen sorular bu değerlendirmeye ait değil."
+            });
+        if (submittedAnswers.Any(answer => answer.Value is < 1 or > 5))
             return BadRequest(new ProblemDetails
             {
                 Title = "Yanıtlar geçersiz.",
                 Detail = "Her soru için 1 ile 5 arasında bir yanıt seçin."
             });
-        }
 
-        if (string.IsNullOrWhiteSpace(db.CurrentTenantId))
+        var answers = submittedAnswers.ToDictionary(answer => answer.QuestionId, answer => answer.Value);
+        var result = PersonalityQuestionnaire.Calculate(answers, DateTime.UtcNow);
+
+        var tenantId = db.CurrentTenantId;
+        if (string.IsNullOrWhiteSpace(tenantId))
             return Forbid();
 
-        var answersJson = JsonSerializer.Serialize(request.Answers);
+        var answersJson = JsonSerializer.Serialize(submittedAnswers);
         var scoresJson = JsonSerializer.Serialize(result);
-        var assessment = PersonalityAssessment.Create(userId, db.CurrentTenantId, answersJson, scoresJson);
+        var assessment = PersonalityAssessment.Create(userId, tenantId, answersJson, scoresJson);
         db.PersonalityAssessments.Add(assessment);
         await db.SaveChangesAsync(ct);
 
@@ -112,7 +123,7 @@ public sealed class PersonalityAssessmentController(AppDbContext db) : Controlle
         userId = Guid.Empty;
         if (!ConsultationAccess.TryGetIdentity(User, out var identity))
             return false;
-        if (identity.Role != MyProject.WebAPI.Contracts.ConsultationParticipantRole.Patient && !identity.IsAdmin)
+        if (identity.Role != MyProject.WebAPI.Contracts.ConsultationParticipantRole.Patient)
             return false;
 
         userId = identity.UserId;
@@ -120,5 +131,5 @@ public sealed class PersonalityAssessmentController(AppDbContext db) : Controlle
     }
 }
 
-public sealed record SubmitPersonalityAssessmentRequest(IReadOnlyList<PersonalityAnswer>? Answers);
+public sealed record SubmitPersonalityAssessmentRequest(IReadOnlyList<PersonalityAnswer?>? Answers);
 public sealed record PersonalityAnswer(int QuestionId, int Value);

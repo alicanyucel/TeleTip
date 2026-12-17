@@ -1,4 +1,5 @@
 using MyProject.Application.Features.PersonalityAssessment;
+using FluentAssertions;
 
 namespace TeleTip.Tests.Application;
 

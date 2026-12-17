@@ -71,7 +71,7 @@ import {
         }
       </header>
 
-      <p class="notice"><strong>Bilgilendirme:</strong> Bu özgün öz değerlendirme bir tanı veya klinik test değildir; NEO-PI-R değildir. Yanıtların yalnızca kişisel farkındalık amacıyla kullanılır. Sonuçlarını yalnızca sen görebilirsin.</p>
+      <p class="notice"><strong>Bilgilendirme:</strong> Bu özgün öz değerlendirme bir tanı veya klinik test değildir; NEO-PI-R değildir. Yanıtların hesabında saklanır; bu özellik sonuçlarını doktorlarla paylaşmaz.</p>
 
       @if (auth.session()?.role !== 'Patient') {
         <section class="panel">
@@ -133,6 +133,7 @@ import {
             </div>
           </nav>
           <p class="muted">Doğru ya da yanlış yanıt yok. Kendini genel olarak düşündüğünde sana en uygun seçeneği işaretle.</p>
+          @if (historyError) { <p class="error" role="status">{{ historyError }}</p> }
 
           <div class="question-list">
             @for (question of visibleQuestions; track question.id; let index = $index) {
@@ -176,6 +177,7 @@ export class PersonalityAssessmentComponent implements OnInit {
   loading = false;
   submitting = false;
   error = '';
+  historyError = '';
   pageError = '';
   submitError = '';
 
@@ -204,13 +206,14 @@ export class PersonalityAssessmentComponent implements OnInit {
     if (this.auth.session()?.role !== 'Patient' || this.loading) return;
     this.loading = true;
     this.error = '';
+    this.historyError = '';
     this.api.questions().subscribe({
       next: definition => {
         this.definition = definition;
         this.loading = false;
         this.api.latest().subscribe({
           next: latest => { this.result = latest; this.changed(); },
-          error: () => { this.error = 'Önceki sonucun yüklenemedi. Bağlantını kontrol edip yeniden dene.'; this.changed(); }
+          error: () => { this.historyError = 'Önceki sonuç görüntülenemedi; yeni bir değerlendirme başlatabilirsin.'; this.changed(); }
         });
         this.changed();
       },
