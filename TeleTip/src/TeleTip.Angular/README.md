@@ -162,6 +162,24 @@ Oturum belirteci sekme boyunca `sessionStorage` içinde tutulur; bu yaklaşım X
 
 Bu proje [Angular CLI](https://github.com/angular/angular-cli) 22.3.0 sürümü kullanılarak oluşturulmuştur.
 
+## Kubernetes
+
+Angular arayüzü ve API için [Kubernetes manifestleri](../../deploy/kubernetes/) hazırlanmıştır. SQL Server, Redis, RabbitMQ, TLS kullanan MQTT ve TURN servisleri harici olarak sağlanmalıdır.
+
+Arayüz imajını oluşturmadan önce `src/app/environments/environment.ts` içindeki `apiUrl` değerini `/api` olarak ayarlayın. Böylece API istekleri aynı kaynak üzerinden Nginx'e gider; varsayılan `https://localhost:7139/api` tarayıcının çalıştığı makineyi gösterir. `API_UPSTREAM` tek başına bu adresi değiştirmez.
+
+İmajlar, bağlantılar ve Kubernetes Secret'ları hazırlandıktan sonra proje klasöründen:
+
+```powershell
+Set-Location ..\..
+kubectl apply -f deploy\kubernetes\namespace.yaml
+kubectl apply -f deploy\kubernetes\
+kubectl get pods,services,pvc -n teletip
+kubectl port-forward -n teletip service/teletip-web 8080:80
+```
+
+Port yönlendirmesiyle arayüz `http://localhost:8080` adresinden açılabilir. Dış erişim için ayrıca TLS'li Ingress veya yük dengeleyici gerekir. İmaj oluşturma, Secret ve DICOM depolaması ayarları için [Kubernetes kurulum rehberine](../../deploy/kubernetes/README.md) bakın. Dağıtım çalışan bir kümede henüz doğrulanmamıştır.
+
 ## Geliştirme sunucusu
 
 Yerel geliştirme sunucusunda giriş ekranında ayrı bir **Yerel Geliştirme** paneli olarak sunulan **Doktor arayüzünü demo olarak aç** seçeneğiyle hesap oluşturmadan arayüz gezilebilir. Demo yalnızca `localhost` / `127.0.0.1` üzerinde ve geliştirme derlemesinde açılır; gerçek oturum oluşturmaz, veriler yüklenmez, API ve SignalR işlemleri engellenir. Üretim derlemesinde demo kapalıdır. Demo gerçek sağlık hizmeti veya yetkilendirme testi değildir.
