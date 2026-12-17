@@ -12,6 +12,7 @@ Projenin amacı; hastaların sağlık verilerini güvenli şekilde toplamak, dok
 - [Teknolojiler](#teknolojiler)
 - [Mimari](#mimari)
 - [Gereksinimler](#gereksinimler)
+- [Docker](#docker)
 - [Linux ve Gömülü Linux Dağıtımı](#linux-ve-gömülü-linux-dağıtımı)
 - [Kubernetes](#kubernetes)
 - [Kurulum](#kurulum)
@@ -99,6 +100,10 @@ APK `TeleTip/src/TeleTip.Angular/android/app/build/outputs/apk/debug/app-debug.a
 - Wear OS uygulaması için Android Studio, Android SDK ve JDK 17
 - Blockchain için Node.js ve npm
 - Kamera ve mikrofon erişimi için HTTPS veya localhost
+
+## Docker
+
+API ve servisler için Docker Compose dosyaları proje klasöründedir. Linux ve gömülü cihaz dağıtım adımları için [Linux ve Gömülü Linux Dağıtımı](#linux-ve-gömülü-linux-dağıtımı), Angular arayüzünün Docker ile çalıştırılması için [Angular README](src/TeleTip.Angular/README.md#docker) bölümüne bakın.
 
 ## Linux ve Gömülü Linux Dağıtımı
 
