@@ -43,8 +43,8 @@ import { EmergencyCapsuleIssued, EmergencyCapsuleService } from '../../services/
           </div>
           <a routerLink="/emergency/handoff">{{ "Alıcı bu sayfada belirteci kullanabilir" | t }}</a>
         }
-        @if (error) { <p class="error" role="alert">{{ error | t }}</p> }
-        @if (message) { <p role="status">{{ message | t }}</p> }
+        @if (error) { <p class="error" role="alert">{{ error }}</p> }
+        @if (message) { <p role="status">{{ message }}</p> }
       </section>
     }
   `
@@ -57,8 +57,12 @@ export class EmergencyCapsuleIssueComponent implements OnChanges {
   confirmed = false;
   loading = false;
   issued: EmergencyCapsuleIssued | null = null;
-  error = '';
-  message = '';
+  private errorKey = '';
+  private messageKey = '';
+  get error(): string { return this.language.translate(this.errorKey); }
+  set error(value: string) { this.errorKey = value; }
+  get message(): string { return this.language.translate(this.messageKey); }
+  set message(value: string) { this.messageKey = value; }
 
   constructor(private readonly api: EmergencyCapsuleService, private readonly changeDetector: ChangeDetectorRef) {}
 
@@ -79,10 +83,10 @@ export class EmergencyCapsuleIssueComponent implements OnChanges {
       error: (error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
         this.error = status === 403
-          ? this.language.translate('Paylaşım ayarı kapalı veya bu işlem için yetkiniz yok. Acil profil paylaşım ayarlarını kontrol edin.')
+          ? 'Paylaşım ayarı kapalı veya bu işlem için yetkiniz yok. Acil profil paylaşım ayarlarını kontrol edin.'
           : status === 409
-            ? this.language.translate('Bu acil durum kaydı kapalı olduğu için yeni belirteç oluşturulamaz.')
-            : this.language.translate('Belirteç oluşturulamadı. Bağlantıyı ve acil profil paylaşım ayarlarını kontrol edin.');
+            ? 'Bu acil durum kaydı kapalı olduğu için yeni belirteç oluşturulamaz.'
+            : 'Belirteç oluşturulamadı. Bağlantıyı ve acil profil paylaşım ayarlarını kontrol edin.';
         this.loading = false; this.changeDetector.markForCheck();
       }
     });
@@ -92,9 +96,9 @@ export class EmergencyCapsuleIssueComponent implements OnChanges {
     if (!this.issued?.token) return;
     try {
       await navigator.clipboard.writeText(this.issued.token);
-      this.message = this.language.translate('Belirteç panoya kopyalandı; yalnızca güvenilir alıcıyla paylaşın.');
+      this.message = 'Belirteç panoya kopyalandı; yalnızca güvenilir alıcıyla paylaşın.';
     } catch {
-      this.message = this.language.translate('Otomatik kopyalama kullanılamıyor. Belirteci seçip güvenli şekilde kopyalayabilirsiniz.');
+      this.message = 'Otomatik kopyalama kullanılamıyor. Belirteci seçip güvenli şekilde kopyalayabilirsiniz.';
     }
     this.changeDetector.markForCheck();
   }

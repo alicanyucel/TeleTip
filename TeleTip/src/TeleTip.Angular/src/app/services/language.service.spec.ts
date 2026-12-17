@@ -30,9 +30,9 @@ describe('LanguageService', () => {
     expect(language.translate('Genel bakış')).toBe('Genel bakış');
   });
 
-  it('persists English and translates known phrases', () => {
+  it('persists English and translates known phrases', async () => {
     const language = TestBed.inject(LanguageService);
-    language.setLanguage('en');
+    await language.setLanguage('en');
     expect(language.language()).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     expect(localStorage.getItem('teletip.language')).toBe('en');

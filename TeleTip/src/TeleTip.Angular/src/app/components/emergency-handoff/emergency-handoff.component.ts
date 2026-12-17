@@ -1,7 +1,7 @@
 import { TranslatePipe } from '../../pipe/translate.pipe';
 import { LanguageService } from '../../services/language.service';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,7 +33,7 @@ import { EmergencyCapsule, EmergencyCapsuleService } from '../../services/emerge
             <button type="submit" [disabled]="form.invalid || loading">{{ loading ? ("Belirteç doğrulanıyor…" | t) : ("Belirteci bir kez kullan" | t) }}</button>
           </form>
         }
-        @if (error) { <p class="error" role="alert">{{ error | t }}</p> }
+        @if (error) { <p class="error" role="alert">{{ error }}</p> }
         @if (result; as item) {
           <p><strong>{{ item.notice }}</strong></p>
           <div class="result-grid">
@@ -64,14 +64,16 @@ export class EmergencyHandoffComponent {
   token = '';
   result: EmergencyCapsule | null = null;
   loading = false;
-  error = '';
+  private errorKey = '';
+  get error(): string { return this.language.translate(this.errorKey); }
+  set error(value: string) { this.errorKey = value; }
 
   constructor(private readonly api: EmergencyCapsuleService, private readonly changeDetector: ChangeDetectorRef) {}
 
   redeem(): void {
     const token = this.token.trim();
     if (!/^[A-Za-z0-9_-]{43}$/.test(token) || this.loading) {
-      this.error = this.language.translate('Belirteç 43 karakterli geçerli bir kod olmalıdır.');
+      this.error = 'Belirteç 43 karakterli geçerli bir kod olmalıdır.';
       return;
     }
     this.token = '';
@@ -82,12 +84,12 @@ export class EmergencyHandoffComponent {
       error: (error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
         this.error = status === 410
-          ? this.language.translate('Belirtecin süresi dolmuş.')
+          ? 'Belirtecin süresi dolmuş.'
           : status === 404
-            ? this.language.translate('Belirteç geçersiz, süresi dolmuş veya daha önce kullanılmış.')
+            ? 'Belirteç geçersiz, süresi dolmuş veya daha önce kullanılmış.'
             : status === 503
-              ? this.language.translate('Acil paylaşım servisine şu anda ulaşılamıyor. Tekrar deneyin; belirteç tüketilmiş olabilir.')
-              : this.language.translate('Belirteç kullanılamadı. Kodu kontrol edin veya yeni belirteç isteyin.');
+              ? 'Acil paylaşım servisine şu anda ulaşılamıyor. Tekrar deneyin; belirteç tüketilmiş olabilir.'
+              : 'Belirteç kullanılamadı. Kodu kontrol edin veya yeni belirteç isteyin.';
         this.loading = false; this.changeDetector.markForCheck();
       }
     });

@@ -8,11 +8,13 @@ import { PrivacyRequest, PrivacyRequestType, PrivacyService } from '../../servic
 import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
 
 @Component({
   selector: 'app-privacy',
   standalone: true,
-  imports: [FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, TranslatePipe],
   styles: [`
     .privacy-page { display:grid; gap:1.25rem; max-width:900px; margin:0 auto; }
     .privacy-page .back-link { width:fit-content; text-decoration:none; font-weight:650; }
@@ -31,66 +33,66 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
   `],
   template: `
     <main class="privacy-page">
-    <a class="back-link" routerLink="/dashboard">← Genel bakış</a>
+    <a class="back-link" routerLink="/dashboard">← {{ 'Genel bakış' | t }}</a>
     <header class="page-header">
-      <span class="eyebrow">GİZLİLİK VE VERİLER</span>
-      <h1>Kişisel verilerim</h1>
-      <p>Veri kopyanızı indirin veya kişisel verilerinizle ilgili başvurularınızı yönetin.</p>
+      <span class="eyebrow">{{ 'GİZLİLİK VE VERİLER' | t }}</span>
+      <h1>{{ 'Kişisel verilerim' | t }}</h1>
+      <p>{{ 'Veri kopyanızı indirin veya kişisel verilerinizle ilgili başvurularınızı yönetin.' | t }}</p>
     </header>
     <section class="panel">
-      <h2>Veri kopyamı indir</h2>
-      <p>İhtiyacınıza uygun biçimi seçin. PDF ve Word dosyaları okunabilir rapor olarak hazırlanır; JSON ham veri içindir.</p>
-      <p class="notice">İndirme kişisel ve sağlık bilgileri içerir. Dosyayı güvenli bir cihazda saklayın ve başkalarıyla paylaşırken dikkatli olun.</p>
-      <div class="format-grid" aria-label="İndirme biçimi seçin">
+      <h2>{{ 'Veri kopyamı indir' | t }}</h2>
+      <p>{{ 'İhtiyacınıza uygun biçimi seçin. PDF ve Word dosyaları okunabilir rapor olarak hazırlanır; JSON ham veri içindir.' | t }}</p>
+      <p class="notice">{{ 'İndirme kişisel ve sağlık bilgileri içerir. Dosyayı güvenli bir cihazda saklayın ve başkalarıyla paylaşırken dikkatli olun.' | t }}</p>
+      <div class="format-grid" [attr.aria-label]="'İndirme biçimi seçin' | t">
         <button type="button" class="format-button" (click)="download('json')" [disabled]="downloading">
-          JSON <span>Ham veriler · sistemler arası kullanım</span>
+          JSON <span>{{ 'Ham veriler · sistemler arası kullanım' | t }}</span>
         </button>
         <button type="button" class="format-button" (click)="download('pdf')" [disabled]="downloading">
-          PDF <span>Kolay okunur ve yazdırılabilir rapor</span>
+          PDF <span>{{ 'Kolay okunur ve yazdırılabilir rapor' | t }}</span>
         </button>
         <button type="button" class="format-button" (click)="download('word')" [disabled]="downloading">
-          Word (.docx) <span>Düzenlenebilir rapor</span>
+          Word (.docx) <span>{{ 'Düzenlenebilir rapor' | t }}</span>
         </button>
       </div>
-      @if (downloading) { <p role="status">Veri kopyanız hazırlanıyor…</p> }
+      @if (downloading) { <p role="status">{{ 'Veri kopyanız hazırlanıyor…' | t }}</p> }
       @if (downloadError) { <p role="alert">{{ downloadError }}</p> }
       @if (downloadMessage) { <p role="status">{{ downloadMessage }}</p> }
     </section>
     <section class="panel">
-      <h2>Yeni başvuru</h2>
-      <p>Silme seçeneği verileri hemen silmez; değerlendirilmek üzere bir başvuru oluşturur.</p>
+      <h2>{{ 'Yeni başvuru' | t }}</h2>
+      <p>{{ 'Silme seçeneği verileri hemen silmez; değerlendirilmek üzere bir başvuru oluşturur.' | t }}</p>
       <form #form="ngForm" (ngSubmit)="form.valid && submit()">
-        <label>Başvuru türü
+        <label>{{ 'Başvuru türü' | t }}
           <select name="type" [(ngModel)]="type" required>
-            <option value="Access">Verilere erişim</option>
-            <option value="Correction">Düzeltme</option>
-            <option value="Deletion">Silme başvurusu</option>
+            <option value="Access">{{ 'Verilere erişim' | t }}</option>
+            <option value="Correction">{{ 'Düzeltme' | t }}</option>
+            <option value="Deletion">{{ 'Silme başvurusu' | t }}</option>
           </select>
         </label>
-        <label>Açıklama
+        <label>{{ 'Açıklama' | t }}
           <textarea name="details" [(ngModel)]="details" required maxlength="2000" rows="4"></textarea>
         </label>
-        <button class="primary" type="submit" [disabled]="form.invalid || !details.trim() || saving">Başvuru gönder</button>
+        <button class="primary" type="submit" [disabled]="form.invalid || !details.trim() || saving">{{ 'Başvuru gönder' | t }}</button>
       </form>
       @if (submitError) { <p role="alert">{{ submitError }}</p> }
     </section>
     <section class="panel">
-    <h2>Başvurularım</h2>
+    <h2>{{ 'Başvurularım' | t }}</h2>
     <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(items | search:query:['details', 'status']).length" />
     @if (loading) {
-      <p>Başvurular yükleniyor…</p>
+      <p>{{ 'Başvurular yükleniyor…' | t }}</p>
     }
     @if (failed) {
-    <p role="alert">{{ loadError }} <button type="button" (click)="load()">Tekrar dene</button></p>
+    <p role="alert">{{ loadError }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p>
     }
     @if (!loading && !failed && items.length === 0) {
-      <p>Henüz başvurunuz yok.</p>
+      <p>{{ 'Henüz başvurunuz yok.' | t }}</p>
     }
     @for (item of (items | search:query:['details', 'status'] | paginate:searchPage); track item.id) {
       <article class="card list-item">
         <strong>{{ typeLabel(item.type) }}</strong>
         <span>{{ item.details }}</span>
-        <span class="status-chip">Durum: {{ item.status }}</span>
+        <span class="status-chip">{{ 'Durum' | t }}: {{ item.status }}</span>
         <time>{{ formatCreatedAt(item.createdAtUtc) }}</time>
       </article>
     }
@@ -116,7 +118,8 @@ export class PrivacyComponent implements OnInit {
   constructor(
     private readonly api: PrivacyService,
     private readonly toastr: ToastrService,
-    private readonly changeDetector: ChangeDetectorRef
+    private readonly changeDetector: ChangeDetectorRef,
+    private readonly language: LanguageService
   ) {}
 
   ngOnInit(): void { this.load(); }
@@ -145,12 +148,12 @@ export class PrivacyComponent implements OnInit {
     this.submitError = '';
     if (type === 'Deletion') {
       const result = await Swal.fire({
-        title: 'Silme başvurusu gönderilsin mi?',
-        text: 'Bu işlem verilerinizi hemen silmez; başvurunuz değerlendirilir.',
+        title: this.language.translate('Silme başvurusu gönderilsin mi?'),
+        text: this.language.translate('Bu işlem verilerinizi hemen silmez; başvurunuz değerlendirilir.'),
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonText: 'Başvuruyu gönder',
-        cancelButtonText: 'Vazgeç'
+        confirmButtonText: this.language.translate('Başvuruyu gönder'),
+        cancelButtonText: this.language.translate('Vazgeç')
       });
       if (!result.isConfirmed) { this.saving = false; this.changeDetector.markForCheck(); return; }
     }
@@ -159,12 +162,12 @@ export class PrivacyComponent implements OnInit {
         this.saving = false;
         this.details = '';
         this.type = 'Access';
-        this.toastr.success('Başvurunuz oluşturuldu.');
+        this.toastr.success(this.language.translate('Başvurunuz oluşturuldu.'));
         this.load();
       },
       error: () => {
         this.saving = false;
-        this.submitError = 'Başvurunuz gönderilemedi. Oturumunuzu ve sunucu bağlantınızı kontrol edip tekrar deneyin.';
+        this.submitError = this.language.translate('Başvurunuz gönderilemedi. Oturumunuzu ve sunucu bağlantınızı kontrol edip tekrar deneyin.');
         this.toastr.error(this.submitError);
         this.changeDetector.markForCheck();
       }
@@ -205,9 +208,9 @@ export class PrivacyComponent implements OnInit {
               : { text: line.text, margin: [line.level * 10, 2, 0, 2] });
           const pdfDocument = pdfMake.createPdf({
             content: [
-              { text: 'TeleTip · Kişisel Veri Kopyası', style: 'title' },
-              { text: `Oluşturulma: ${new Date().toLocaleString('tr-TR')}`, style: 'meta', margin: [0, 0, 0, 12] },
-              { text: 'Bu dosya kişisel ve sağlık bilgileri içerir. Güvenli saklayın.', style: 'notice', margin: [0, 0, 0, 12] },
+              { text: this.language.translate('TeleTip · Kişisel Veri Kopyası'), style: 'title' },
+              { text: `${this.language.translate('Oluşturulma')}: ${new Date().toLocaleString('tr-TR')}`, style: 'meta', margin: [0, 0, 0, 12] },
+              { text: this.language.translate('Bu dosya kişisel ve sağlık bilgileri içerir. Güvenli saklayın.'), style: 'notice', margin: [0, 0, 0, 12] },
               ...content
             ],
             defaultStyle: { font: 'Roboto', fontSize: 9, lineHeight: 1.2 },
@@ -225,9 +228,9 @@ export class PrivacyComponent implements OnInit {
         } else {
           const { Document, HeadingLevel, Packer, Paragraph, TextRun } = await import('docx');
           const children = [
-            new Paragraph({ text: 'TeleTip · Kişisel Veri Kopyası', heading: HeadingLevel.TITLE }),
-            new Paragraph({ text: `Oluşturulma: ${new Date().toLocaleString('tr-TR')}` }),
-            new Paragraph({ text: 'Bu dosya kişisel ve sağlık bilgileri içerir. Güvenli saklayın.' }),
+            new Paragraph({ text: this.language.translate('TeleTip · Kişisel Veri Kopyası'), heading: HeadingLevel.TITLE }),
+            new Paragraph({ text: `${this.language.translate('Oluşturulma')}: ${new Date().toLocaleString('tr-TR')}` }),
+            new Paragraph({ text: this.language.translate('Bu dosya kişisel ve sağlık bilgileri içerir. Güvenli saklayın.') }),
             ...lines.map(line => line.kind === 'section'
               ? new Paragraph({ text: line.text, heading: line.level < 2 ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2 })
               : line.kind === 'record'
@@ -244,11 +247,11 @@ export class PrivacyComponent implements OnInit {
           this.saveBlob(word, 'teletip-kisisel-veriler.docx');
         }
       }
-      this.downloadMessage = 'Dosyanız indirilmeye hazır.';
+      this.downloadMessage = this.language.translate('Dosyanız indirilmeye hazır.');
     } catch (error: unknown) {
       this.downloadError = error instanceof Error
-        ? `Dosya oluşturulamadı: ${error.message}`
-        : `Dosya oluşturulamadı: ${String(error)}. JSON dışa aktarımını deneyebilir veya daha sonra yeniden deneyebilirsiniz.`;
+        ? `${this.language.translate('Dosya oluşturulamadı')}: ${error.message}`
+        : `${this.language.translate('Dosya oluşturulamadı')}: ${String(error)}. ${this.language.translate('JSON dışa aktarımını deneyebilir veya daha sonra yeniden deneyebilirsiniz.')}`;
     } finally {
       this.downloading = false;
       this.changeDetector.markForCheck();
@@ -262,11 +265,11 @@ export class PrivacyComponent implements OnInit {
         lines.push({ kind: 'section', text: `${this.labelFor(key)} (${value.length})`, label: '', value: '', level });
         value.forEach((item, index) => {
           if (item !== null && typeof item === 'object' && !Array.isArray(item)) {
-            lines.push({ kind: 'record', text: `Kayıt ${index + 1}`, label: '', value: '', level: level + 1 });
+            lines.push({ kind: 'record', text: `${this.language.translate('Kayıt')} ${index + 1}`, label: '', value: '', level: level + 1 });
             for (const [childKey, childValue] of Object.entries(item)) visit(childValue, childKey, level + 2);
           } else {
             const text = this.formatExportValue(item);
-            lines.push({ kind: 'value', text: `Kayıt ${index + 1}: ${text}`, label: `Kayıt ${index + 1}`, value: text, level: level + 1 });
+            lines.push({ kind: 'value', text: `${this.language.translate('Kayıt')} ${index + 1}: ${text}`, label: `${this.language.translate('Kayıt')} ${index + 1}`, value: text, level: level + 1 });
           }
         });
         return;
@@ -304,12 +307,12 @@ export class PrivacyComponent implements OnInit {
       value: 'Değer', unit: 'Birim', measuredAt: 'Ölçüm zamanı', reportedAtUtc: 'Bildirim zamanı',
       medicationName: 'İlaç adı', dosage: 'Doz', instructions: 'Kullanım talimatı'
     };
-    return labels[key] ?? key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, char => char.toLocaleUpperCase('tr-TR'));
+    return labels[key] ? this.language.translate(labels[key]) : key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, char => char.toLocaleUpperCase('tr-TR'));
   }
 
   private formatExportValue(value: unknown): string {
-    if (value === null || value === undefined || value === '') return 'Belirtilmemiş';
-    if (typeof value === 'boolean') return value ? 'Evet' : 'Hayır';
+    if (value === null || value === undefined || value === '') return this.language.translate('Belirtilmemiş');
+    if (typeof value === 'boolean') return this.language.translate(value ? 'Evet' : 'Hayır');
     if (typeof value === 'object') return JSON.stringify(value);
     return String(value);
   }
@@ -327,29 +330,29 @@ export class PrivacyComponent implements OnInit {
 
   private describeDownloadError(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 0) return 'API sunucusuna bağlanılamadı. Backend’in çalıştığını kontrol edin.';
-      if (error.status === 401) return 'Oturumunuz sona ermiş. Yeniden giriş yapın.';
-      if (error.status === 403) return 'Veri kopyasını indirme yetkiniz bulunmuyor.';
-      return `Veri kopyası alınamadı (HTTP ${error.status}).`;
+      if (error.status === 0) return this.language.translate('API sunucusuna bağlanılamadı. Backend’in çalıştığını kontrol edin.');
+      if (error.status === 401) return this.language.translate('Oturumunuz sona ermiş. Yeniden giriş yapın.');
+      if (error.status === 403) return this.language.translate('Veri kopyasını indirme yetkiniz bulunmuyor.');
+      return `${this.language.translate('Veri kopyası alınamadı')} (HTTP ${error.status}).`;
     }
     return error instanceof Error && error.message
-      ? `Veri kopyası alınamadı: ${error.message}`
-      : 'Veri kopyası alınamadı. Tekrar deneyin.';
+      ? `${this.language.translate('Veri kopyası alınamadı')}: ${error.message}`
+      : this.language.translate('Veri kopyası alınamadı. Tekrar deneyin.');
   }
 
   private describeRequestError(error: unknown): string {
-    if (!(error instanceof HttpErrorResponse)) return 'Başvurular yüklenemedi. Beklenmeyen bir hata oluştu.';
-    if (error.status === 0) return 'Başvurular yüklenemedi: API sunucusuna bağlanılamıyor. Backend’in çalıştığını kontrol edin.';
-    if (error.status === 401) return 'Başvurular yüklenemedi: oturumunuz sona ermiş. Yeniden giriş yapın.';
-    if (error.status === 403) return 'Başvurular yüklenemedi: bu alan için hesabınızın yetkisi bulunmuyor.';
-    return `Başvurular yüklenemedi (HTTP ${error.status}). Tekrar deneyin.`;
+    if (!(error instanceof HttpErrorResponse)) return this.language.translate('Başvurular yüklenemedi. Beklenmeyen bir hata oluştu.');
+    if (error.status === 0) return this.language.translate('Başvurular yüklenemedi: API sunucusuna bağlanılamıyor. Backend’in çalıştığını kontrol edin.');
+    if (error.status === 401) return this.language.translate('Başvurular yüklenemedi: oturumunuz sona ermiş. Yeniden giriş yapın.');
+    if (error.status === 403) return this.language.translate('Başvurular yüklenemedi: bu alan için hesabınızın yetkisi bulunmuyor.');
+    return `${this.language.translate('Başvurular yüklenemedi')} (HTTP ${error.status}). ${this.language.translate('Tekrar deneyin.')}`;
   }
 
   typeLabel(type: PrivacyRequestType): string {
     switch (type) {
-      case 'Access': return 'Verilere erişim';
-      case 'Correction': return 'Düzeltme';
-      case 'Deletion': return 'Silme';
+      case 'Access': return this.language.translate('Verilere erişim');
+      case 'Correction': return this.language.translate('Düzeltme');
+      case 'Deletion': return this.language.translate('Silme');
       default: return type;
     }
   }

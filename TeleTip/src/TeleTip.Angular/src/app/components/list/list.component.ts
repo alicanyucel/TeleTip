@@ -115,11 +115,12 @@ export class ListComponent implements OnInit {
     this.loading = true;
     this.failed = false;
     this.rows = [];
+    const language = this.language;
     let request: Observable<ListRow[]>;
     switch (this.route.snapshot.data['resource']) {
       case 'patients':
         request = this.telecare.patients().pipe(map(items => items.map(item => ({
-          id: item.id, title: `${item.firstName} ${item.lastName}`, detail: item.phoneNumber || this.language.translate('Telefon belirtilmemiş')
+          id: item.id, title: `${item.firstName} ${item.lastName}`, get detail() { return item.phoneNumber || language.translate('Telefon belirtilmemiş'); }
         }))));
         break;
       case 'doctors':
@@ -129,17 +130,17 @@ export class ListComponent implements OnInit {
         break;
       case 'consultations':
         request = this.telecare.consultations().pipe(map(items => items.map(item => ({
-          id: item.id, title: `${this.language.translate('Görüşme')} ${item.id}`, detail: `${this.language.translate('Durum:')} ${[this.language.translate('Planlandı'), this.language.translate('Devam ediyor'), this.language.translate('Tamamlandı'), this.language.translate('İptal edildi')][item.status] ?? item.status}`, date: item.scheduledAt
+          id: item.id, get title() { return `${language.translate('Görüşme')} ${item.id}`; }, get detail() { return `${language.translate('Durum:')} ${[language.translate('Planlandı'), language.translate('Devam ediyor'), language.translate('Tamamlandı'), language.translate('İptal edildi')][item.status] ?? item.status}`; }, date: item.scheduledAt
         }))));
         break;
       case 'devices':
         request = this.telecare.devices().pipe(map(items => items.map(item => ({
-          id: item.id, title: item.name, detail: `${item.serialNumber} · ${item.isActive ? this.language.translate('Aktif') : this.language.translate('Pasif')}`, clinical: { kind: 'devices', value: item }
+          id: item.id, title: item.name, get detail() { return `${item.serialNumber} · ${item.isActive ? language.translate('Aktif') : language.translate('Pasif')}`; }, clinical: { kind: 'devices', value: item }
         }))));
         break;
       case 'measurements':
         request = this.telecare.measurements().pipe(map(items => items.map(item => ({
-          id: item.id, title: `${item.value} ${item.unit}`, detail: [this.language.translate('Nabız'), this.language.translate('Tansiyon'), this.language.translate('Kan şekeri'), this.language.translate('Oksijen satürasyonu'), this.language.translate('Vücut sıcaklığı'), this.language.translate('Adım')][item.type] ?? `${this.language.translate('Ölçüm türü:')} ${item.type}`, date: item.measuredAt, clinical: { kind: 'measurements', value: item }
+          id: item.id, title: `${item.value} ${item.unit}`, get detail() { return [language.translate('Nabız'), language.translate('Tansiyon'), language.translate('Kan şekeri'), language.translate('Oksijen satürasyonu'), language.translate('Vücut sıcaklığı'), language.translate('Adım')][item.type] ?? `${language.translate('Ölçüm türü:')} ${item.type}`; }, date: item.measuredAt, clinical: { kind: 'measurements', value: item }
         }))));
         break;
       case 'prescriptions':
@@ -154,7 +155,7 @@ export class ListComponent implements OnInit {
         break;
       case 'analyses':
         request = this.telecare.analyses().pipe(map(items => items.map(item => ({
-          id: item.id, title: this.language.translate('Yapay zekâ analizi'), detail: item.analysisResult, date: item.analyzedAt, clinical: { kind: 'analyses', value: item }
+          id: item.id, get title() { return language.translate('Yapay zekâ analizi'); }, detail: item.analysisResult, date: item.analyzedAt, clinical: { kind: 'analyses', value: item }
         }))));
         break;
       default:

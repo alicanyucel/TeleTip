@@ -227,6 +227,7 @@ export const authEnglish: Record<string, string> = {
   'Ölçüm ve cihazlarım nerede?': 'Where can I find my measurements and devices?',
   'Acil durum bildirmek istiyorum': 'I want to report an emergency',
   'Tüm sayfaları göster': 'Show all pages',
+  'Merhaba': 'Hello',
   "! Teletıp Canlı Yardım'a hoş geldiniz (": "! Welcome to TeleTip Live Support (",
   ' oturumu). Gitmek istediğiniz sayfayı yazabilir veya aşağıdaki kategorilerden seçebilirsiniz.': ' session). Type the page you want to visit or choose from the categories below.',
   "! Teletıp Canlı Yardım'a hoş geldiniz. Size uygun sayfaya anında geçmek için sorunuzu yazın veya bir kategori seçin.": "! Welcome to TeleTip Live Support. Type your question or choose a category to go straight to the right page.",

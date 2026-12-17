@@ -33,6 +33,7 @@ import type { LiveSupportChatComponent } from './components/live-support-chat/li
     '@if (!auth.session()) { <p class="theme-warning" role="status">{{ language.translate("Oturum açılmadı. Yetki gerektiren veriler ve işlemler için giriş yapmanız gerekir.") }}</p> }' +
     '@if (theme.persistenceUnavailable()) { <p class="theme-warning" role="status">{{ language.translate("Tema tercihi bu tarayıcıda kaydedilemiyor; sayfa yenilenince sıfırlanabilir.") }}</p> }' +
     '@if (language.persistenceUnavailable()) { <p class="theme-warning" role="status">{{ language.translate("Dil tercihi bu tarayıcıda kaydedilemiyor; sayfa yenilenince sıfırlanabilir.") }}</p> }' +
+    '@if (language.translationLoadError()) { <p class="theme-warning" role="alert">İngilizce dil paketi yüklenemedi. Bağlantınızı kontrol edip EN seçimini yeniden deneyin.</p> }' +
     '<main class="container"><router-outlet /></main>' +
     '<app-footer />' +
     '<app-calendar-overlay />' +

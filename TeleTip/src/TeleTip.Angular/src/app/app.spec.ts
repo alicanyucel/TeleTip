@@ -35,7 +35,7 @@ describe('App global preferences', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('switches the application language and persists the selection', () => {
+  it('switches the application language and persists the selection', async () => {
     localStorage.removeItem('teletip.language');
     TestBed.configureTestingModule({
       declarations: [App],
@@ -46,6 +46,7 @@ describe('App global preferences', () => {
     fixture.detectChanges();
     const englishButton: HTMLButtonElement = fixture.nativeElement.querySelector('[data-language="en"]');
     englishButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(document.documentElement.getAttribute('lang')).toBe('en');
     expect(localStorage.getItem('teletip.language')).toBe('en');

@@ -1,7 +1,7 @@
 import { TranslatePipe } from '../../pipe/translate.pipe';
 import { LanguageService } from '../../services/language.service';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, inject, Input, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, Input, OnDestroy, OnInit } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { Subscription } from 'rxjs';
 import Swal from 'sweetalert2';
@@ -39,7 +39,10 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
   starting = false;
   active = false;
   nativeBusyOther = false;
-  message = '';
+  private messageKey = '';
+  private messageIsExternal = false;
+  get message(): string { return this.messageIsExternal ? this.messageKey : this.language.translate(this.messageKey); }
+  set message(value: string) { this.messageIsExternal = false; this.messageKey = value; }
   lastSentAt: Date | null = null;
   readonly isAndroid = Capacitor.getPlatform() === 'android';
   nativeStatusReady = !this.isAndroid;
@@ -63,11 +66,11 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
   async start(): Promise<void> {
     if (this.starting || this.active || this.nativeBusyOther || !this.nativeStatusReady) return;
     if (!this.isAndroid && (!window.isSecureContext || !navigator.geolocation)) {
-      this.message = this.language.translate('GPS için güvenli HTTPS bağlantısı ve konum destekli bir cihaz gereklidir.');
+      this.message = 'GPS için güvenli HTTPS bağlantısı ve konum destekli bir cihaz gereklidir.';
       return;
     }
     this.starting = true;
-    this.message = this.language.translate('Konum izni ve GPS sinyali bekleniyor.');
+    this.message = 'Konum izni ve GPS sinyali bekleniyor.';
     const generation = ++this.generation;
     if (this.isAndroid) {
       let url: URL;
@@ -75,12 +78,12 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
         url = new URL(environment.apiUrl);
       } catch {
         this.starting = false;
-        this.message = this.language.translate('Android için telefondan erişilebilen HTTPS API adresi yapılandırılmalıdır.');
+        this.message = 'Android için telefondan erişilebilen HTTPS API adresi yapılandırılmalıdır.';
         return;
       }
       if (url.protocol !== 'https:' || ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'].includes(url.hostname)) {
         this.starting = false;
-        this.message = this.language.translate('Android için localhost yerine telefondan erişilebilen HTTPS API adresi yapılandırılmalıdır.');
+        this.message = 'Android için localhost yerine telefondan erişilebilen HTTPS API adresi yapılandırılmalıdır.';
         return;
       }
       try {
@@ -88,14 +91,14 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
         if (generation !== this.generation) return;
         if (!permission.granted) {
           this.starting = false;
-          this.message = this.language.translate('Kesin konum ve bildirim izinleri gereklidir.');
+          this.message = 'Kesin konum ve bildirim izinleri gereklidir.';
           return;
         }
         await this.authorize(generation);
       } catch {
         if (generation !== this.generation) return;
         this.starting = false;
-        this.message = this.language.translate('Android GPS izinleri alınamadı.');
+        this.message = 'Android GPS izinleri alınamadı.';
       }
       this.changeDetector.markForCheck();
       return;
@@ -105,7 +108,7 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
     }, () => {
       if (generation !== this.generation) return;
       this.starting = false;
-      this.message = this.language.translate('GPS konumu alınamadı. Konum iznini ve cihazın GPS ayarını kontrol edin.');
+      this.message = 'GPS konumu alınamadı. Konum iznini ve cihazın GPS ayarını kontrol edin.';
       this.changeDetector.markForCheck();
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
   }
@@ -120,7 +123,7 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
       if (generation !== this.generation) return;
       if (!confirmation.isConfirmed) {
         this.starting = false;
-        this.message = this.language.translate('GPS paylaşımı başlatılmadı.');
+        this.message = 'GPS paylaşımı başlatılmadı.';
         this.changeDetector.markForCheck();
         return;
       }
@@ -130,14 +133,14 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
           if (generation !== this.generation) return;
           if (status.active) {
             this.starting = false;
-            this.message = this.language.translate('Bu telefonda GPS paylaşımı zaten çalışıyor; önce mevcut paylaşımı durdurun.');
+            this.message = 'Bu telefonda GPS paylaşımı zaten çalışıyor; önce mevcut paylaşımı durdurun.';
             this.changeDetector.markForCheck();
             return;
           }
         } catch {
           if (generation !== this.generation) return;
           this.starting = false;
-          this.message = this.language.translate('Android GPS servisinin durumu okunamadı; yeni cihaz anahtarı oluşturulmadı.');
+          this.message = 'Android GPS servisinin durumu okunamadı; yeni cihaz anahtarı oluşturulmadı.';
           this.changeDetector.markForCheck();
           return;
         }
@@ -151,11 +154,11 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
               if (generation !== this.generation) return;
               this.starting = false;
               this.active = true;
-              this.message = this.language.translate('Android GPS servisi başlatılıyor; bildirimi kontrol edin.');
+              this.message = 'Android GPS servisi başlatılıyor; bildirimi kontrol edin.';
             } catch {
               if (generation !== this.generation) return;
               this.starting = false;
-              this.message = this.language.translate('Android GPS servisi başlatılamadı; izinleri ve API adresini kontrol edin.');
+              this.message = 'Android GPS servisi başlatılamadı; izinleri ve API adresini kontrol edin.';
             }
             this.changeDetector.markForCheck();
             return;
@@ -163,7 +166,7 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
           this.token = result.deviceToken;
           this.starting = false;
           this.active = true;
-          this.message = this.language.translate('GPS paylaşımı başlatıldı; ilk konum bekleniyor.');
+          this.message = 'GPS paylaşımı başlatıldı; ilk konum bekleniyor.';
           this.sendPosition(generation);
           this.timer = setInterval(() => this.sendPosition(generation), 5000);
           this.changeDetector.markForCheck();
@@ -171,7 +174,7 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
         error: () => {
           if (generation !== this.generation) return;
           this.starting = false;
-          this.message = this.language.translate('GPS cihazı yetkilendirilemedi; bağlantıyı ve yetkinizi kontrol edin.');
+          this.message = 'GPS cihazı yetkilendirilemedi; bağlantıyı ve yetkinizi kontrol edin.';
           this.changeDetector.markForCheck();
         }
       });
@@ -182,13 +185,13 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
       try {
         await this.nativeGps.stop({ ambulanceId: this.ambulance.id });
       } catch {
-        this.message = this.language.translate('Android GPS servisi durdurulamadı. Bildirimi ve cihazı kontrol edin.');
+        this.message = 'Android GPS servisi durdurulamadı. Bildirimi ve cihazı kontrol edin.';
         this.changeDetector.markForCheck();
         return;
       }
     }
     this.clearLocalState();
-    this.message = this.language.translate('GPS paylaşımı durduruldu.');
+    this.message = 'GPS paylaşımı durduruldu.';
     this.changeDetector.markForCheck();
   }
 
@@ -220,17 +223,20 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
       this.nativeStatusReady = true;
       this.nativeBusyOther = status.active && status.ambulanceId !== this.ambulance.id;
       if (status.active && status.ambulanceId !== this.ambulance.id) {
-        this.message = this.language.translate('Bu telefonda başka bir ambulansın GPS paylaşımı çalışıyor.');
+        this.message = 'Bu telefonda başka bir ambulansın GPS paylaşımı çalışıyor.';
         this.active = false;
       } else {
         this.active = status.active;
-        if (status.active || status.message !== 'GPS paylaşımı durduruldu.') this.message = status.message;
+        if (status.active || status.message !== 'GPS paylaşımı durduruldu.') {
+          this.message = status.message;
+          this.messageIsExternal = true;
+        }
         this.lastSentAt = status.lastSentAt ? new Date(status.lastSentAt) : null;
       }
     } catch {
       if (this.destroyed) return;
       this.nativeStatusReady = false;
-      this.message = this.language.translate('Android GPS servisinin durumu okunamadı.');
+      this.message = 'Android GPS servisinin durumu okunamadı.';
     }
     this.changeDetector.markForCheck();
   }
@@ -242,7 +248,7 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
       if (generation !== this.generation || !this.token) return;
       this.positionPending = false;
       if (Date.now() - position.timestamp > 10000) {
-        this.message = this.language.translate('GPS sinyali eski; konum gönderilmedi.');
+        this.message = 'GPS sinyali eski; konum gönderilmedi.';
         this.changeDetector.markForCheck();
         return;
       }
@@ -251,19 +257,19 @@ export class EmergencyLocationShareComponent implements OnInit, OnDestroy {
         next: response => {
           if (generation !== this.generation) return;
           this.lastSentAt = new Date(response.updatedAt);
-          this.message = this.language.translate('GPS konumu gönderiliyor. Sayfayı açık tutun.');
+          this.message = 'GPS konumu gönderiliyor. Sayfayı açık tutun.';
           this.changeDetector.markForCheck();
         },
         error: () => {
           if (generation !== this.generation) return;
-          this.message = this.language.translate('Konum gönderilemedi; internet bağlantısını ve cihaz yetkisini kontrol edin.');
+          this.message = 'Konum gönderilemedi; internet bağlantısını ve cihaz yetkisini kontrol edin.';
           this.changeDetector.markForCheck();
         }
       });
     }, () => {
       if (generation !== this.generation) return;
       this.positionPending = false;
-      this.message = this.language.translate('GPS sinyali alınamadı; konum iznini ve cihazı kontrol edin.');
+      this.message = 'GPS sinyali alınamadı; konum iznini ve cihazı kontrol edin.';
       this.changeDetector.markForCheck();
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
   }

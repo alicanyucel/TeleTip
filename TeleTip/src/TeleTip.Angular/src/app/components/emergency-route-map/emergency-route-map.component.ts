@@ -138,7 +138,7 @@ interface AmbulanceLocationUpdate { ambulanceId?: string; latitude?: number; lon
             </button>
           }
           @if (routeSourceNote) {
-            <small class="muted">{{ routeSourceNote | t }}</small>
+            <small class="muted">{{ routeSourceNote }}</small>
           }
         </div>
       }
@@ -160,7 +160,15 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
   routePolyline = '';
   patientPoint: SvgPoint | null = null;
   ambulancePoint: SvgPoint | null = null;
-  routeSourceNote = '';
+  private routeSourceKey = '';
+  get routeSourceNote(): string {
+    if (this.routeSourceKey === 'provider' && this.routeData) {
+      const provider = this.demoMode ? this.language.translate('Canlı Demo Simülasyonu') : this.routeData.mapProvider;
+      return `${this.language.translate('Rota kaynağı:')} ${provider}`;
+    }
+    return this.language.translate(this.routeSourceKey);
+  }
+  set routeSourceNote(value: string) { this.routeSourceKey = value; }
   liveEnabled = true;
   refreshing = false;
   trackingFailed = false;
@@ -312,11 +320,11 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     if (this.routeData) {
       this.distanceKm = this.routeData.distanceKilometers;
       this.etaMinutes = Math.max(1, Math.round(this.routeData.estimatedArrivalMinutes));
-      this.routeSourceNote = `${this.language.translate('Rota kaynağı:')} ${this.demoMode ? this.language.translate('Canlı Demo Simülasyonu') : this.routeData.mapProvider}`;
+      this.routeSourceNote = 'provider';
     } else {
       this.distanceKm = null;
       this.etaMinutes = null;
-      this.routeSourceNote = this.incident ? this.language.translate('Rota bilgisi alınamadı; çizim yalnızca şematiktir.') : this.language.translate('Yalnızca son bilinen araç konumu gösteriliyor.');
+      this.routeSourceNote = this.incident ? 'Rota bilgisi alınamadı; çizim yalnızca şematiktir.' : 'Yalnızca son bilinen araç konumu gösteriliyor.';
     }
 
     const allLons = coords.map(c => c[0]).concat(pLon, ...(aLon !== null ? [aLon] : []));
@@ -479,14 +487,14 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
       durationSeconds: minutes * 60,
       estimatedArrivalMinutes: minutes,
       geometry: { type: 'LineString', coordinates: remainingCoords },
-      mapProvider: this.language.translate('Canlı Demo Simülasyonu'),
+      mapProvider: 'Canlı Demo Simülasyonu',
       disclaimer: ''
     };
     this.lastUpdatedAt = new Date();
     this.recalculateMap();
     if (minutes === 0) {
       this.etaMinutes = 0;
-      this.routeSourceNote = this.language.translate('Ambulans hasta konumuna ulaştı! (Simülasyon başa saracak)');
+      this.routeSourceNote = 'Ambulans hasta konumuna ulaştı! (Simülasyon başa saracak)';
     }
     this.changeDetector.markForCheck();
   }
