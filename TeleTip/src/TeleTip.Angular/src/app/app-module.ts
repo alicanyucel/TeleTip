@@ -9,13 +9,15 @@ import { App } from './app';
 import { LoginComponent } from './components/login/login.component';
 import { FooterComponent } from './components/footer/footer.component';
 import { CalendarOverlayComponent } from './components/calendar-overlay/calendar-overlay.component';
+import { GestureLogoutComponent } from './components/gesture-logout/gesture-logout.component';
 import { authInterceptor } from './interceptors/auth.interceptor';
 import { TranslatePipe } from './pipe/translate.pipe';
 
 @NgModule({
   declarations: [
     App,
-    LoginComponent
+    LoginComponent,
+    GestureLogoutComponent
   ],
   imports: [
     BrowserModule,

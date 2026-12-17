@@ -29,6 +29,7 @@ import type { LiveSupportChatComponent } from './components/live-support-chat/li
     '{{ language.translate("Koyu tema") }} <span aria-hidden="true">{{ language.translate(theme.theme() === "dark" ? "açık" : "kapalı") }}</span></button>' +
     '</nav>' +
     '</header>' +
+    '@if (auth.session() && !auth.isDemo()) { <app-gesture-logout /> }' +
     '@if (auth.isDemo()) { <p class="theme-warning" role="status">{{ language.translate("Yerel demo: Gerçek oturum yoktur; veriler ve API işlemleri kullanılamaz.") }}</p> }' +
     '@if (!auth.session()) { <p class="theme-warning" role="status">{{ language.translate("Oturum açılmadı. Yetki gerektiren veriler ve işlemler için giriş yapmanız gerekir.") }}</p> }' +
     '@if (theme.persistenceUnavailable()) { <p class="theme-warning" role="status">{{ language.translate("Tema tercihi bu tarayıcıda kaydedilemiyor; sayfa yenilenince sıfırlanabilir.") }}</p> }' +

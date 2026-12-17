@@ -25,6 +25,7 @@
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@fortawesome/fontawesome-free": "^7.3.1",
+    "@mediapipe/tasks-vision": "^1.4.0",
     "@microsoft/signalr": "^10.0.0",
     "docx": "^9.17.0",
     "jest-editor-support": "*",

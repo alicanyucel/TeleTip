@@ -1,0 +1,44 @@
+:host {
+  display: block;
+}
+
+.gesture-logout {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  max-width: 72rem;
+  margin: .75rem auto;
+  padding: .625rem .875rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  color: var(--text-color, #222);
+}
+
+.gesture-logout__message {
+  flex: 1;
+}
+
+.gesture-logout__action {
+  border: 0;
+  border-radius: .375rem;
+  padding: .375rem .625rem;
+  background: var(--primary-bg);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+video {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .gesture-logout {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-inline: .5rem;
+  }
+}
