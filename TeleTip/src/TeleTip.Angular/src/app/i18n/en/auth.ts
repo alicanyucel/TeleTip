@@ -208,6 +208,7 @@ export const authEnglish: Record<string, string> = {
   'Bu tarayıcı cihaz üzerinde sesli komutu desteklemiyor.': 'This browser does not support on-device voice commands.',
   'Sesli komut hazırlanıyor…': 'Preparing voice commands…',
   'Mikrofon iznini kontrol edin.': 'Check the microphone permission.',
+  'Mikrofon izni engellendi. Tarayıcıda site ayarlarından mikrofona izin verin.': 'Microphone access is blocked. Allow the microphone in your browser’s site settings.',
   'Sesli komut başlatılamadı. Mikrofonu ve dil paketini kontrol edin.': 'Could not start voice recognition. Check the microphone and language pack.',
   'Mesaj en fazla 1000 karakter olabilir.': 'Messages can contain at most 1,000 characters.',
   'Yerel sohbet şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.': 'Local chat is unavailable right now. Please try again later.',

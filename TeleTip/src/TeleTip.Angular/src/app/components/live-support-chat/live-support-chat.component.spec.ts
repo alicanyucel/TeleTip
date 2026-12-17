@@ -130,6 +130,65 @@ describe('LiveSupportChatComponent', () => {
     expect(localSpeech.cancel).toHaveBeenCalled();
   });
 
+  it('uses the English model for a spoken page command', async () => {
+    let onText: (text: string) => void = () => {};
+    const localSpeech = {
+      start: vi.fn(async (_language: string, callback: (text: string) => void) => { onText = callback; return true; }),
+      cancel: vi.fn()
+    };
+    const router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
+    TestBed.configureTestingModule({
+      imports: [LiveSupportChatComponent],
+      providers: [
+        { provide: AuthService, useValue: { session: (): null => null } },
+        { provide: Router, useValue: router },
+        { provide: LocalSpeechService, useValue: localSpeech },
+        { provide: LanguageService, useValue: { language: () => 'en', translate: (value: string) => value } }
+      ]
+    });
+    const fixture = TestBed.createComponent(LiveSupportChatComponent);
+    await fixture.componentInstance.toggleListening();
+    expect(localSpeech.start).toHaveBeenCalledWith('en', expect.any(Function), expect.any(Function));
+    onText('open personality test');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/personality-assessment');
+    fixture.destroy();
+  });
+
+  it('waits for a local voice when voices load after speech is enabled', () => {
+    let onVoices = (): void => {};
+    let voices: { lang: string; localService: boolean }[] = [];
+    class Utterance {
+      lang = '';
+      voice: unknown;
+      onerror: (() => void) | null = null;
+      constructor(public text: string) {}
+    }
+    const speech = {
+      getVoices: () => voices,
+      addEventListener: vi.fn((_event: string, callback: () => void) => { onVoices = callback; }),
+      removeEventListener: vi.fn(),
+      cancel: vi.fn(),
+      speak: vi.fn()
+    };
+    vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
+    vi.stubGlobal('speechSynthesis', speech);
+    TestBed.configureTestingModule({
+      imports: [LiveSupportChatComponent],
+      providers: [
+        { provide: AuthService, useValue: { session: (): null => null } },
+        { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+        { provide: LanguageService, useValue: { language: () => 'en', translate: (value: string) => value } }
+      ]
+    });
+    const fixture = TestBed.createComponent(LiveSupportChatComponent);
+    fixture.componentInstance.toggleSpokenReplies();
+    expect(speech.speak).not.toHaveBeenCalled();
+    voices = [{ lang: 'en-US', localService: true }];
+    onVoices();
+    expect(speech.speak).toHaveBeenCalledOnce();
+    fixture.destroy();
+  });
+
   it('sends general conversation to the local chat API with session-only history', () => {
     TestBed.configureTestingModule({
       imports: [LiveSupportChatComponent],

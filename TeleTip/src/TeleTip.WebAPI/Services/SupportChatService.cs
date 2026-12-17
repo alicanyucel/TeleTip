@@ -16,6 +16,8 @@ public sealed class SupportChatService(HttpClient client, IOptions<OllamaOptions
 
     public async Task<string> ReplyAsync(IReadOnlyList<SupportChatMessage> messages, string language, CancellationToken cancellationToken)
     {
+        if (client.BaseAddress is null)
+            throw new SupportChatUnavailableException();
         if (!await Slots.WaitAsync(0, cancellationToken))
             throw new SupportChatUnavailableException();
 

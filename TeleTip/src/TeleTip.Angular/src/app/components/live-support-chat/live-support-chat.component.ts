@@ -225,6 +225,7 @@ export class LiveSupportChatComponent implements OnDestroy {
   private voicePreferenceSet = false;
   private voiceOperation = 0;
   private speechOperation = 0;
+  private chatGeneration = 0;
   private chatRequest?: Subscription;
   private conversation: { role: 'user' | 'assistant'; content: string }[] = [];
   private destroyed = false;
@@ -305,6 +306,7 @@ export class LiveSupportChatComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.stopVoice();
+    this.chatGeneration++;
     this.chatRequest?.unsubscribe();
     this.onPointerUp();
   }
@@ -491,6 +493,7 @@ export class LiveSupportChatComponent implements OnDestroy {
   }
 
   resetChat(): void {
+    this.chatGeneration++;
     this.chatRequest?.unsubscribe();
     this.conversation = [];
     this.typing = false;
@@ -539,7 +542,9 @@ export class LiveSupportChatComponent implements OnDestroy {
 
     const localReply = this.buildReply(query);
     if (localReply) {
+      const generation = this.chatGeneration;
       setTimeout(() => {
+        if (generation !== this.chatGeneration) return;
         this.typing = false;
         this.entries.push(localReply);
         this.speak(localReply.text);

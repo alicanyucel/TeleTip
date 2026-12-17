@@ -7,7 +7,7 @@ Sorular 10'ar adetlik sayfalarda gösterilir. Değerlendirme, resmî NEO-PI-R en
 ## Son eklenen özellikler
 
 - Canlı Yardım'a kişilik değerlendirmesi için hızlı erişim ve arama eklendi.
-- Desteklenen cihazlarda sesli komutla sayfa açma ve sesli yanıt kullanılabilir. Cihaz üzerinde konuşma tanıma, uygun dil paketi ve yerel ses gereksinimleri için [Angular rehberine](TeleTip/src/TeleTip.Angular/README.md#son-eklenen-özellikler) bakın.
+- Türkçe/İngilizce yerel Vosk modelleriyle sesli komut ve uygun yerel sesle yanıt; Ollama ile genel sohbet sunulur. Mikrofon izni ve Docker kurulumu için [Angular rehberine](TeleTip/src/TeleTip.Angular/README.md#son-eklenen-özellikler) bakın.
 
 ## Kubernetes ile dağıtım
 

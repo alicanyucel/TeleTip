@@ -44,7 +44,7 @@ Sayfaların rotaları, erişim rolleri, çalışma adımları ve sınırlamalar�
 ## Son eklenen özellikler
 
 - **Kişilik eğilimleri öz değerlendirmesi:** 250 soruluk forma genel bakıştan veya Canlı Yardım'dan ulaşılabilir. Sonuçlar kişisel hesapta saklanır.
-- **Sesli Canlı Yardım:** **Konuş** düğmesiyle “kişilik testini aç” gibi bir komut verilebilir; tek eşleşen sayfa açılır. Sesli yanıtlar açılıp kapatılabilir. Ses tanıma için cihaz üzerinde işlemeyi destekleyen tarayıcı ve uygun dil paketi, sesli yanıt için uygun yerel ses gerekir. Ayrıntılar [Angular rehberindedir](src/TeleTip.Angular/README.md#son-eklenen-özellikler).
+- **Sesli ve yazılı Canlı Yardım:** Türkçe/İngilizce Vosk modelleriyle sesli sayfa açma, yerel sesle yanıt ve Ollama üzerinden genel sohbet sunulur. Mikrofon izni, tarayıcı depolaması, yerel konuşma sesi ve çalışan Ollama gerekir. Docker kurulumu ve ayrıntılar [Angular rehberindedir](src/TeleTip.Angular/README.md#son-eklenen-özellikler).
 
 ## Kişilik eğilimleri öz değerlendirmesi
 

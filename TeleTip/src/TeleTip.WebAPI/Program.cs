@@ -44,10 +44,9 @@ builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.Is
 builder.Services.AddHttpClient<ISupportChatService, SupportChatService>((services, client) =>
 {
     var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<OllamaOptions>>().Value;
-    var address = new Uri(options.BaseUrl);
-    if (!address.IsLoopback || address.Scheme is not ("http" or "https"))
-        throw new InvalidOperationException("Support chat requires a local Ollama address.");
-    client.BaseAddress = new Uri(address.AbsoluteUri.TrimEnd('/') + "/");
+    if (Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var address) &&
+        address.IsLoopback && address.Scheme is "http" or "https")
+        client.BaseAddress = new Uri(address.AbsoluteUri.TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
 builder.Services.AddOptions<MapRoutingOptions>()

@@ -9,7 +9,7 @@ namespace MyProject.WebAPI.Controllers;
 [Route("api/support-chat")]
 [EnableRateLimiting("support-chat")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class SupportChatController(ISupportChatService chat) : ControllerBase
+public sealed class SupportChatController(ISupportChatService chat, ILogger<SupportChatController> logger) : ControllerBase
 {
     /// <summary>Returns a reply to the current conversation.</summary>
     [HttpPost("reply")]
@@ -31,8 +31,9 @@ public sealed class SupportChatController(ISupportChatService chat) : Controller
             var text = await chat.ReplyAsync(request.Messages, request.Language, cancellationToken);
             return Ok(new SupportChatResponse(text));
         }
-        catch (SupportChatUnavailableException)
+        catch (SupportChatUnavailableException exception)
         {
+            logger.LogWarning(exception, "Local support chat is unavailable.");
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 new ProblemDetails { Title = "Yerel sohbet servisi kullanılamıyor.", Status = 503 });
         }

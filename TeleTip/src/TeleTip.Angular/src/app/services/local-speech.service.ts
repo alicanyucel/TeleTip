@@ -25,9 +25,14 @@ export class LocalSpeechService {
         return false;
       }
       this.stream = stream;
-      const { Model } = await import('vosk-browser');
+      const imported = await import('vosk-browser') as {
+        Model?: typeof import('vosk-browser').Model;
+        default?: { Model?: typeof import('vosk-browser').Model };
+      };
+      const Model = imported.Model ?? imported.default?.Model;
+      if (typeof Model !== 'function') throw new Error('model-module');
       if (generation !== this.generation) return false;
-      const url = new URL(`assets/speech/${language}.tar.gz`, document.baseURI).toString();
+      const url = new URL(`assets/speech/${language}.tar.gz?v=2`, document.baseURI).toString();
       const model = new Model(url, -1);
       this.model = model;
       await new Promise<void>((resolve, reject) => {
@@ -89,7 +94,7 @@ export class LocalSpeechService {
       if (generation !== this.generation) return false;
       this.cancel();
       onError(error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
-        ? 'Mikrofon iznini kontrol edin.'
+        ? 'Mikrofon izni engellendi. Tarayıcıda site ayarlarından mikrofona izin verin.'
         : 'Sesli komut başlatılamadı. Mikrofonu ve dil paketini kontrol edin.');
       return false;
     }
