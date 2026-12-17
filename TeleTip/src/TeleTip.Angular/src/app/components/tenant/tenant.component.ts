@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
@@ -10,72 +11,149 @@ import { TenantInfo, TenantPlan, TenantService } from '../../services/tenant.ser
   selector: 'app-tenant',
   standalone: true,
   imports: [FormsModule, TranslatePipe],
-  styles: [`
-    .tenant-page { display: grid; gap: 1.25rem; max-width: 960px; margin: 0 auto; padding: 1rem; }
-    .card { background: #fff; border: 1px solid #d9e2ec; border-radius: 12px; padding: 1.25rem; display: grid; gap: .75rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
-    .plan.current { border-color: #0f766e; box-shadow: 0 0 0 2px #0f766e33; }
-    progress { width: 100%; height: .6rem; }
-    code { background: #eef2f6; padding: .2rem .5rem; border-radius: 6px; user-select: all; }
-    label { display: grid; gap: .25rem; }
-  `],
+  styleUrl: './tenant.component.css',
   template: `
-    <section class="tenant-page">
-      <h1>{{ 'Kurum ve plan' | t }}</h1>
-      @if (info) {
-        <div class="card">
-          <h2>{{ info.name }} <small>({{ info.slug }})</small></h2>
-          <p>{{ 'Geçerli plan' | t }}: <strong>{{ info.planName }}</strong></p>
-          @for (row of usageRows(); track row.label) {
-            <div>
-              <span>{{ row.label | t }}: {{ row.used }} / {{ row.limit ?? '∞' }}</span>
-              <progress [value]="row.limit ? row.used : 0" [max]="row.limit ?? 1"></progress>
-            </div>
-          }
-        </div>
+    <main class="tenant-page">
+      <header class="page-heading">
+        <p class="eyebrow">{{ 'KURUM YÖNETİMİ' | t }}</p>
+        <h1>{{ 'Kurum ve plan' | t }}</h1>
+        <p>{{ 'Kurum bilgilerinizi, kullanımınızı ve planınızı tek yerden yönetin.' | t }}</p>
+      </header>
 
-        <div class="card">
-          <h2>{{ 'Planlar' | t }}</h2>
-          <div class="grid">
-            @for (plan of plans; track plan.code) {
-              <div class="card plan" [class.current]="plan.code === info.planCode">
-                <h3>{{ plan.name }}</h3>
-                <p>{{ 'Doktor' | t }}: {{ plan.maxDoctors ?? '∞' }}</p>
-                <p>{{ 'Hasta' | t }}: {{ plan.maxPatients ?? '∞' }}</p>
-                <p>{{ 'Cihaz' | t }}: {{ plan.maxDevices ?? '∞' }}</p>
-                @if (isAdmin && plan.code !== info.planCode) {
-                  <button type="button" class="primary" (click)="choosePlan(plan)">{{ 'Bu plana geç' | t }}</button>
+      @if (loading) {
+        <div class="state-card" role="status">{{ 'Kurum bilgileri yükleniyor…' | t }}</div>
+      }
+      @if (loadFailed) {
+        <div class="state-card" role="alert">
+          <span>{{ 'Kurum bilgileri yüklenemedi.' | t }}</span>
+          <button type="button" (click)="reload()">{{ 'Tekrar dene' | t }}</button>
+        </div>
+      }
+
+      @if (info; as tenant) {
+        <section class="overview" aria-labelledby="organization-name">
+          <div class="overview-content">
+            <div class="overview-icon" aria-hidden="true"><i class="fa-solid fa-building"></i></div>
+            <div>
+              <p class="overview-label">{{ 'ÇALIŞMA ALANINIZ' | t }}</p>
+              <h2 id="organization-name">{{ tenant.name }}</h2>
+              <p class="organization-code">{{ 'Kurum kodu' | t }} <strong>{{ tenant.slug }}</strong></p>
+            </div>
+          </div>
+          <div class="current-plan">
+            <span>{{ 'Geçerli plan' | t }}</span>
+            <strong>{{ tenant.planName | t }}</strong>
+          </div>
+        </section>
+
+        <section class="section-block" aria-labelledby="usage-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">{{ 'GENEL BAKIŞ' | t }}</p>
+              <h2 id="usage-title">{{ 'Kullanım özeti' | t }}</h2>
+              <p>{{ 'Mevcut planınızdaki kapasiteyi takip edin.' | t }}</p>
+            </div>
+          </div>
+          <div class="usage-grid">
+            @for (row of usageRows(); track row.label) {
+              <article class="usage-card">
+                <div class="usage-heading">
+                  <span class="usage-icon" aria-hidden="true"><i [class]="row.icon"></i></span>
+                  <span>{{ row.label | t }}</span>
+                </div>
+                <p class="usage-value">{{ row.used }} <span>/ {{ row.limit === null ? ('Sınırsız' | t) : row.limit }}</span></p>
+                @if (row.limit !== null) {
+                  <progress [value]="row.used" [max]="row.limit" [attr.aria-label]="(row.label | t) + ': ' + row.used + ' / ' + row.limit"></progress>
+                } @else {
+                  <span class="unlimited-label">{{ 'Kota sınırı yok' | t }}</span>
                 }
-              </div>
+              </article>
             }
           </div>
-          <small>{{ 'Plan değişikliği ödeme sağlayıcısı bağlanana kadar yönetici onayıyla uygulanır.' | t }}</small>
-        </div>
+        </section>
+
+        <section class="section-block" aria-labelledby="plans-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">{{ 'İHTİYACINIZA UYGUN' | t }}</p>
+              <h2 id="plans-title">{{ 'Planlar' | t }}</h2>
+              <p>{{ 'Planların kurum kapasitesini karşılaştırın.' | t }}</p>
+            </div>
+          </div>
+          @if (plansLoading) { <p role="status">{{ 'Planlar yükleniyor…' | t }}</p> }
+          @if (plansFailed) {
+            <div class="state-card" role="alert">
+              <span>{{ 'Planlar yüklenemedi.' | t }}</span>
+              <button type="button" (click)="loadPlans()">{{ 'Tekrar dene' | t }}</button>
+            </div>
+          }
+          @if (!plansLoading && !plansFailed && plans.length === 0) {
+            <p class="muted">{{ 'Gösterilecek plan bulunamadı.' | t }}</p>
+          }
+          <div class="plans-grid">
+            @for (plan of plans; track plan.code) {
+              <article class="plan-card" [class.current]="plan.code === tenant.planCode">
+                <div class="plan-top">
+                  <span class="plan-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span>
+                  @if (plan.code === tenant.planCode) { <span class="plan-badge">{{ 'Mevcut planınız' | t }}</span> }
+                </div>
+                <h3>{{ plan.name | t }}</h3>
+                <p class="plan-description">{{ 'Kurum kapasitesi' | t }}</p>
+                <ul class="plan-features">
+                  <li><span>{{ 'Doktor' | t }}</span><strong>{{ plan.maxDoctors === null ? ('Sınırsız' | t) : plan.maxDoctors }}</strong></li>
+                  <li><span>{{ 'Hasta' | t }}</span><strong>{{ plan.maxPatients === null ? ('Sınırsız' | t) : plan.maxPatients }}</strong></li>
+                  <li><span>{{ 'Cihaz' | t }}</span><strong>{{ plan.maxDevices === null ? ('Sınırsız' | t) : plan.maxDevices }}</strong></li>
+                </ul>
+                @if (isAdmin && plan.code !== tenant.planCode) {
+                  <button type="button" class="plan-button" [disabled]="busy || loading" (click)="choosePlan(plan)">
+                    {{ 'Bu plana geç' | t }} <span aria-hidden="true">→</span>
+                  </button>
+                }
+              </article>
+            }
+          </div>
+          @if (isAdmin) {
+            <p class="plan-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ 'Plan değişikliği yönetici tarafından uygulanır. Seçilen plan mevcut kullanımı karşılamalıdır.' | t }}</p>
+          }
+        </section>
 
         @if (isAdmin) {
-          <form class="card" #form="ngForm" (ngSubmit)="save()">
-            <h2>{{ 'Marka ayarları' | t }}</h2>
-            <label>{{ 'Kurum adı' | t }}
-              <input name="name" [(ngModel)]="name" required minlength="2" maxlength="200">
-            </label>
-            <label>{{ 'Ana renk' | t }}
-              <input type="color" name="color" [(ngModel)]="color">
-            </label>
-            <label>{{ 'Logo adresi (https)' | t }}
-              <input name="logo" [(ngModel)]="logo" maxlength="500" placeholder="https://">
-            </label>
-            <button class="primary" type="submit" [disabled]="form.invalid">{{ 'Kaydet' | t }}</button>
-          </form>
+          <div class="settings-grid">
+            <section class="settings-card" aria-labelledby="branding-title">
+              <div class="settings-heading">
+                <span class="settings-icon" aria-hidden="true"><i class="fa-solid fa-palette"></i></span>
+                <div><h2 id="branding-title">{{ 'Marka ayarları' | t }}</h2><p>{{ 'Kurumunuzun görünümünü kişiselleştirin.' | t }}</p></div>
+              </div>
+              <form #form="ngForm" (ngSubmit)="form.valid && save()">
+                <label>{{ 'Kurum adı' | t }}
+                  <input name="name" [(ngModel)]="name" required minlength="2" maxlength="200">
+                </label>
+                <label>{{ 'Ana renk' | t }}
+                  <span class="color-field"><input type="color" name="color" [(ngModel)]="color"><span>{{ color }}</span></span>
+                </label>
+                <label>{{ 'Logo adresi (https)' | t }}
+                  <input name="logo" [(ngModel)]="logo" maxlength="500" placeholder="https://">
+                </label>
+                <button class="primary" type="submit" [disabled]="form.invalid || busy || loading">{{ 'Kaydet' | t }}</button>
+              </form>
+            </section>
 
-          <div class="card">
-            <h2>{{ 'Doktor / operatör kayıt anahtarı' | t }}</h2>
-            <p>{{ 'Ekibinizi kayıt sırasında bu anahtarla davet edin.' | t }}</p>
-            <p><code>{{ info.registrationKey }}</code></p>
-            <button type="button" (click)="rotate()">{{ 'Anahtarı yenile' | t }}</button>
+            <section class="settings-card key-card" aria-labelledby="key-title">
+              <div class="settings-heading">
+                <span class="settings-icon" aria-hidden="true"><i class="fa-solid fa-key"></i></span>
+                <div><h2 id="key-title">{{ 'Doktor / operatör kayıt anahtarı' | t }}</h2><p>{{ 'Ekibinizi kayıt sırasında bu anahtarla davet edin.' | t }}</p></div>
+              </div>
+              <p class="key-label">{{ 'Kayıt anahtarı' | t }}</p>
+              <code>{{ tenant.registrationKey || ('Belirtilmemiş' | t) }}</code>
+              <p class="key-hint">{{ 'Anahtarı yalnızca güvendiğiniz kişilerle paylaşın.' | t }}</p>
+              <button type="button" class="secondary-button" [disabled]="busy || loading" (click)="rotate()">
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i> {{ 'Anahtarı yenile' | t }}
+              </button>
+            </section>
           </div>
         }
       }
-    </section>
+    </main>
   `
 })
 export class TenantComponent implements OnInit {
@@ -84,6 +162,11 @@ export class TenantComponent implements OnInit {
   name = '';
   color = '#0f766e';
   logo = '';
+  loading = false;
+  loadFailed = false;
+  plansLoading = false;
+  plansFailed = false;
+  busy = false;
 
   constructor(
     private readonly tenants: TenantService,
@@ -98,42 +181,81 @@ export class TenantComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.tenants.plans().subscribe(plans => { this.plans = plans; this.changeDetector.markForCheck(); });
+    this.loadPlans();
     this.reload();
   }
 
-  usageRows(): { label: string; used: number; limit: number | null }[] {
+  loadPlans(): void {
+    if (this.plansLoading) return;
+    this.plansLoading = true;
+    this.plansFailed = false;
+    this.tenants.plans().subscribe({
+      next: plans => { this.plans = plans; this.plansLoading = false; this.changeDetector.markForCheck(); },
+      error: () => { this.plansLoading = false; this.plansFailed = true; this.changeDetector.markForCheck(); }
+    });
+  }
+
+  usageRows(): { label: string; icon: string; used: number; limit: number | null }[] {
     if (!this.info) return [];
     return [
-      { label: 'Doktor', used: this.info.usage.doctors, limit: this.info.limits.maxDoctors },
-      { label: 'Hasta', used: this.info.usage.patients, limit: this.info.limits.maxPatients },
-      { label: 'Cihaz', used: this.info.usage.devices, limit: this.info.limits.maxDevices }
+      { label: 'Doktor', icon: 'fa-solid fa-user-doctor', used: this.info.usage.doctors, limit: this.info.limits.maxDoctors },
+      { label: 'Hasta', icon: 'fa-solid fa-users', used: this.info.usage.patients, limit: this.info.limits.maxPatients },
+      { label: 'Cihaz', icon: 'fa-solid fa-heart-pulse', used: this.info.usage.devices, limit: this.info.limits.maxDevices }
     ];
   }
 
   save(): void {
+    if (this.busy || this.loading) return;
+    this.busy = true;
     this.tenants.update({ name: this.name.trim(), primaryColor: this.color, logoUrl: this.logo.trim() || null })
-      .subscribe(() => { this.toastr.success(this.language.translate('Kaydedildi.')); this.reload(); });
+      .subscribe({
+        next: () => { this.busy = false; this.toastr.success(this.language.translate('Kaydedildi.')); this.reload(); },
+        error: () => this.actionFailed('Kurum bilgileri kaydedilemedi.')
+      });
   }
 
   choosePlan(plan: TenantPlan): void {
-    this.tenants.changePlan(plan.code).subscribe(() => {
-      this.toastr.success(this.language.translate('Plan güncellendi.'));
-      this.reload();
+    if (this.busy || this.loading || plan.code === this.info?.planCode) return;
+    this.busy = true;
+    this.tenants.changePlan(plan.code).subscribe({
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Plan güncellendi.')); this.reload(); },
+      error: (error: unknown) => this.actionFailed(
+        error instanceof HttpErrorResponse && error.status === 409
+          ? 'Mevcut kullanım seçilen planın kotasını aşıyor.'
+          : 'Plan güncellenemedi.'
+      )
     });
   }
 
   rotate(): void {
-    this.tenants.rotateKey().subscribe(() => this.reload());
+    if (this.busy || this.loading) return;
+    this.busy = true;
+    this.tenants.rotateKey().subscribe({
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Kayıt anahtarı yenilendi.')); this.reload(); },
+      error: () => this.actionFailed('Kayıt anahtarı yenilenemedi.')
+    });
   }
 
-  private reload(): void {
-    this.tenants.current().subscribe(info => {
-      this.info = info;
-      this.name = info.name;
-      this.color = info.primaryColor ?? '#0f766e';
-      this.logo = info.logoUrl ?? '';
-      this.changeDetector.markForCheck();
+  reload(): void {
+    if (this.loading) return;
+    this.loading = true;
+    this.loadFailed = false;
+    this.tenants.current().subscribe({
+      next: info => {
+        this.info = info;
+        this.name = info.name;
+        this.color = info.primaryColor ?? '#0f766e';
+        this.logo = info.logoUrl ?? '';
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => { this.loading = false; this.loadFailed = true; this.changeDetector.markForCheck(); }
     });
+  }
+
+  private actionFailed(message: string): void {
+    this.busy = false;
+    this.toastr.error(this.language.translate(message));
+    this.changeDetector.markForCheck();
   }
 }

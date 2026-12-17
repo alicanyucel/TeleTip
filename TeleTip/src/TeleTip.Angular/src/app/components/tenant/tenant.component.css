@@ -1,0 +1,68 @@
+.tenant-page { display: grid; gap: 1.65rem; max-width: 1120px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.page-heading h1, .section-heading h2, .settings-heading h2 { margin: .25rem 0; letter-spacing: -.025em; }
+.page-heading h1 { font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.1; }
+.page-heading > p:last-child, .section-heading p:last-child, .settings-heading p { margin: .45rem 0 0; color: var(--muted); line-height: 1.55; }
+.eyebrow { margin: 0; color: var(--accent); font-size: .73rem; font-weight: 800; letter-spacing: .12em; }
+.overview { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding: clamp(1.3rem, 3vw, 2rem); color: #fff; background: linear-gradient(120deg, #123b51, #126b78 70%, #168878); border-radius: 20px; box-shadow: 0 14px 35px #0f485133; }
+.overview-content { display: flex; align-items: center; gap: 1.1rem; min-width: 0; }
+.overview-icon, .usage-icon, .plan-icon, .settings-icon { display: grid; flex: 0 0 auto; place-items: center; }
+.overview-icon { width: 3.8rem; height: 3.8rem; border: 1px solid #ffffff55; border-radius: 14px; background: #ffffff20; font-size: 1.35rem; }
+.overview h2 { margin: .25rem 0; overflow-wrap: anywhere; font-size: clamp(1.35rem, 3vw, 1.9rem); }
+.overview-label { margin: 0; color: #d7f4ed; font-size: .69rem; font-weight: 800; letter-spacing: .1em; }
+.organization-code { margin: .35rem 0 0; color: #d8edf0; font-size: .9rem; }
+.organization-code strong { margin-left: .3rem; color: #fff; font-weight: 650; overflow-wrap: anywhere; }
+.current-plan { min-width: 165px; padding: .85rem 1rem; border: 1px solid #ffffff55; border-radius: 12px; background: #ffffff1a; }
+.current-plan span, .current-plan strong { display: block; }
+.current-plan span { color: #d8edf0; font-size: .8rem; }
+.current-plan strong { margin-top: .25rem; font-size: 1.08rem; }
+.section-block { display: grid; gap: 1rem; }
+.section-heading h2 { font-size: 1.4rem; }
+.usage-grid, .plans-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.usage-card, .plan-card, .settings-card, .state-card { min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 4px 18px #1231; }
+.usage-card { display: grid; gap: .75rem; padding: 1.2rem; }
+.usage-heading { display: flex; align-items: center; gap: .7rem; color: var(--muted); font-weight: 700; }
+.usage-icon, .plan-icon, .settings-icon { width: 2.5rem; height: 2.5rem; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.usage-value { margin: 0; font-size: 1.75rem; font-weight: 800; line-height: 1; }
+.usage-value span { color: var(--muted); font-size: .9rem; font-weight: 500; }
+progress { width: 100%; height: .45rem; overflow: hidden; border: 0; border-radius: 99px; background: var(--border); accent-color: var(--accent); }
+progress::-webkit-progress-bar { border-radius: 99px; background: var(--border); }
+progress::-webkit-progress-value { border-radius: 99px; background: var(--accent); }
+progress::-moz-progress-bar { border-radius: 99px; background: var(--accent); }
+.unlimited-label { color: var(--muted); font-size: .82rem; }
+.plan-card { display: flex; flex-direction: column; padding: 1.35rem; }
+.plan-card.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 24px #1232; }
+.plan-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.plan-badge { padding: .35rem .65rem; border-radius: 99px; background: color-mix(in srgb, var(--accent) 13%, var(--surface)); color: var(--accent); font-size: .72rem; font-weight: 750; text-align: center; }
+.plan-card h3 { margin: 1.1rem 0 .2rem; font-size: 1.25rem; }
+.plan-description { margin: 0; color: var(--muted); font-size: .88rem; }
+.plan-features { display: grid; gap: .85rem; margin: 1.2rem 0; padding: 1.2rem 0 0; border-top: 1px solid var(--border); list-style: none; }
+.plan-features li { display: flex; justify-content: space-between; gap: .5rem; color: var(--muted); }
+.plan-features strong { color: var(--text); text-align: right; }
+.plan-button, .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 2.75rem; padding: .6rem .9rem; border: 1px solid var(--accent); border-radius: 9px; background: var(--surface); color: var(--accent); font-weight: 700; }
+.plan-button { justify-content: space-between; width: 100%; margin-top: auto; }
+.plan-button:hover:not(:disabled), .secondary-button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.plan-note { display: flex; gap: .5rem; align-items: baseline; margin: 0; color: var(--muted); font-size: .83rem; line-height: 1.5; }
+.plan-note i { color: var(--accent); }
+.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.settings-card { padding: 1.4rem; }
+.settings-heading { display: flex; align-items: flex-start; gap: .8rem; margin-bottom: 1.25rem; }
+.settings-heading h2 { font-size: 1.12rem; }
+.settings-heading p { font-size: .86rem; }
+form { display: grid; gap: .9rem; }
+label { display: grid; gap: .4rem; font-size: .88rem; font-weight: 700; }
+.color-field { display: flex; align-items: center; gap: .7rem; color: var(--muted); font-weight: 500; }
+.color-field input { width: 3rem; height: 2.5rem; padding: .2rem; cursor: pointer; }
+form button { justify-self: start; min-width: 8rem; }
+.key-label { margin: 0 0 .45rem; font-size: .82rem; font-weight: 700; }
+code { display: block; padding: .8rem; border: 1px dashed var(--input-border); border-radius: 9px; background: var(--page-bg); color: var(--text); overflow-wrap: anywhere; user-select: all; }
+.key-hint { color: var(--muted); font-size: .83rem; line-height: 1.5; }
+.state-card { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1rem; }
+.state-card button { padding: .5rem .75rem; border: 1px solid var(--input-border); border-radius: 8px; background: var(--button-bg); }
+button:disabled { cursor: not-allowed; opacity: .6; }
+@media (max-width: 700px) {
+  .tenant-page { gap: 1.3rem; }
+  .overview { align-items: stretch; flex-direction: column; }
+  .current-plan { min-width: 0; }
+  .usage-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+  .plans-grid, .settings-grid { grid-template-columns: 1fr; }
+}
