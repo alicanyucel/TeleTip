@@ -42,7 +42,7 @@ import { TenantInfo, TenantPlan, TenantService } from '../../services/tenant.ser
           </div>
           <div class="current-plan">
             <span>{{ 'Geçerli plan' | t }}</span>
-            <strong>{{ tenant.planName | t }}</strong>
+            <strong>{{ planLabel(tenant.planCode, tenant.planName) }}</strong>
           </div>
         </section>
 
@@ -97,7 +97,7 @@ import { TenantInfo, TenantPlan, TenantService } from '../../services/tenant.ser
                   <span class="plan-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span>
                   @if (plan.code === tenant.planCode) { <span class="plan-badge">{{ 'Mevcut planınız' | t }}</span> }
                 </div>
-                <h3>{{ plan.name | t }}</h3>
+                <h3>{{ planLabel(plan.code, plan.name) }}</h3>
                 <p class="plan-description">{{ 'Kurum kapasitesi' | t }}</p>
                 <ul class="plan-features">
                   <li><span>{{ 'Doktor' | t }}</span><strong>{{ plan.maxDoctors === null ? ('Sınırsız' | t) : plan.maxDoctors }}</strong></li>
@@ -178,6 +178,16 @@ export class TenantComponent implements OnInit {
 
   get isAdmin(): boolean {
     return this.auth.session()?.role === 'Admin';
+  }
+
+  planLabel(code: string, name: string): string {
+    if (this.language.language() !== 'en') return name;
+    switch (code) {
+      case 'FREE': return 'Free';
+      case 'STARTER': return 'Starter';
+      case 'PRO': return 'Professional';
+      default: return name;
+    }
   }
 
   ngOnInit(): void {
