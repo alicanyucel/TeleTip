@@ -219,7 +219,38 @@ Son ölçüm (61 test dosyası, 136 test, hepsi geçti):
 | Dal (Branches) | %40,22 (2212/5499) |
 | Fonksiyon (Functions) | %36 |
 
-Bu oranlar mevcut durumdur; bileşen şablonlarının ve yeni ekranların (ör. bakım toplantısı görüntülü görüşmesi) birçoğu henüz birim testiyle kapsanmaz, bu yüzden kapsam artırılmalıdır. Ayrıntılı HTML rapor `coverage/` klasörüne yazılır (git'e eklenmez).
+Bu oranlar mevcut durumdur; bileşen şablonlarının ve yeni ekranların (ör. bakım toplantısı görüntülü görüşmesi) birçoğu henüz birim testiyle kapsanmaz, bu yüzden kapsam artırılmalıdır. Ayrıntılı HTML rapor `coverage/TeleTip.Angular/index.html` dosyasına yazılır (`coverage/` klasörü git'e eklenmez); tarayıcıda açarak dosya ve satır bazında kapsamı inceleyebilirsiniz.
+
+#### Ayrıntılı rapor özeti (ifade kapsamı, alan bazında)
+
+- **HTML rapor yolu:** Rapor `coverage/TeleTip.Angular/index.html` dosyasına yazılır; `coverage/` klasörü git'e eklenmez.
+- **Alan bazlı özet:** Aşağıdaki tablo, raporun ifade (statement) kapsamından (`coverage-final.json`) hazırlanmıştır. Örneğin `services/` %83,4, `interceptors/` %96,7; `pipe/`, `i18n/en/` ve `environments/` %100.
+- **En düşük kapsamlı ekranlar:** En düşük 10 bileşen öncelikli test adayı olarak listelenmiştir. En düşükler `login` %2,3, `dicom` %4,3 ve `consultation-video` %4,5.
+- Yeni test eklendiğinde bu tabloların yeniden ölçülüp elle güncellenmesi gerekir.
+
+| Alan | Kapsam |
+| --- | --- |
+| `services/` (29 dosya) | %83,4 |
+| `interceptors/` | %96,7 |
+| `pipe/`, `i18n/en/`, `environments/` | %100 |
+| Dashboard, acil durum ekranları (`emergency*`) | %62–85 |
+| Kayıt (`register`), bakım toplantıları (`care-conferences`) | %76 / %45 |
+| Bildirimler, IoT cihazları, bakım planları/görevleri | %41–50 |
+
+En düşük kapsamlı ekranlar (öncelikli test adayları):
+
+| Bileşen | Kapsam |
+| --- | --- |
+| `consultation-video` | %4,5 |
+| `dicom` | %4,3 |
+| `consultation-create` | %5,9 |
+| `login` | %2,3 |
+| `profile` | %3,7 |
+| `blockchain-record` | %7,1 |
+| `symptoms` | %11,3 |
+| `consultation-detail` | %14,0 |
+| `calendar-overlay` | %15,2 |
+| `medication-adherence` | %17,4 |
 
 ## Uçtan uca testleri çalıştırma
 
