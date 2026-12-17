@@ -252,13 +252,15 @@ export class LiveSupportChatComponent implements OnDestroy {
     { label: 'Ürünler', route: '/products', icon: 'fa-box', category: 'Hesap & Plan', description: 'Sağlık ürünleri kataloğu', keywords: ['ürün', 'mağaza', 'paket'] },
     { label: 'Profilim', route: '/profile', icon: 'fa-user', category: 'Hesap & Plan', description: 'Hesap ve profil ayarları', keywords: ['profil', 'hesap', 'bilgilerim'] },
     { label: 'Giriş / QR ile Giriş', route: '/login', icon: 'fa-qrcode', category: 'Hesap & Plan', description: 'E-posta veya QR kod ile oturum açma', keywords: ['giriş', 'login', 'qr', 'oturum'] },
-    { label: 'QR Girişi Onayla', route: '/qr-approve', icon: 'fa-check-double', category: 'Hesap & Plan', description: 'Başka cihazdaki QR oturumunu onayla', keywords: ['qr onayla', 'onay', 'cihaz bağla'] }
+    { label: 'QR Girişi Onayla', route: '/qr-approve', icon: 'fa-check-double', category: 'Hesap & Plan', description: 'Başka cihazdaki QR oturumunu onayla', keywords: ['qr onayla', 'onay', 'cihaz bağla'] },
+    { label: 'Kişilik eğilimleri testi', route: '/personality-assessment', icon: 'fa-compass', category: 'Sağlık & Ölçüm', description: 'Kişilik eğilimlerini keşfetmek için öz değerlendirme', keywords: ['kişilik', 'kisilik', 'envanter', 'neo pr', 'neo-pr', 'neo pi', 'neo-pi', 'personality'] }
   ];
 
   activeQuickReplies = [
     'Yeni görüşme nasıl planlarım?',
     'Abonelik fiyatları nedir?',
     'Ölçüm ve cihazlarım nerede?',
+    'Kişilik testini nasıl açarım?',
     'Acil durum bildirmek istiyorum',
     'Tüm sayfaları göster'
   ];

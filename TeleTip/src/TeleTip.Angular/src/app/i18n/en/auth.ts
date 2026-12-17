@@ -193,6 +193,8 @@ export const authEnglish: Record<string, string> = {
   'Nabız, tansiyon, şeker ölçümleri': 'Pulse, blood pressure, and glucose measurements',
   'Ölçüm Analizi': 'Measurement insights',
   'Günlük/haftalık trend ve kapsam analizi': 'Daily/weekly trends and coverage analysis',
+  'Kişilik eğilimlerini keşfetmek için öz değerlendirme': 'A self-assessment to explore your personality tendencies',
+  'Kişilik testini nasıl açarım?': 'How do I open the personality assessment?',
   'Cihazlar': 'Devices',
   'Kayıtlı sağlık cihazları': 'Registered health devices',
   'IoT Cihaz Yönetimi': 'IoT device management',
