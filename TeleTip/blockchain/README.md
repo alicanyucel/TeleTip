@@ -2,7 +2,7 @@
 
 TeleTip'in 250 soruluk kişilik eğilimleri öz değerlendirmesi hakkında bilgi için [proje rehberine](../README.md#kişilik-eğilimleri-öz-değerlendirmesi) bakın. Bu değerlendirme, resmî NEO-PI-R envanteri değildir.
 
-Canlı Yardım'daki yerel sesli komut, sesli yanıt ve Ollama sohbeti için [Angular rehberine](../src/TeleTip.Angular/README.md#son-eklenen-özellikler) bakın.
+Canlı Yardım'daki yazılı ve sesli mesajlar, sesli yanıt ve yerel Ollama ile yapay zekâ sohbeti için [Angular rehberine](../src/TeleTip.Angular/README.md#son-eklenen-özellikler) bakın.
 
 Uygulama, sağlık kayıtlarının yalnızca SHA-256 özetlerini blockchain üzerine kaydeder. Hassas sağlık verileri blockchain’e hiçbir zaman gönderilmez.
 

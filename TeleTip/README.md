@@ -44,7 +44,7 @@ Sayfaların rotaları, erişim rolleri, çalışma adımları ve sınırlamalar�
 ## Son eklenen özellikler
 
 - **Kişilik eğilimleri öz değerlendirmesi:** 250 soruluk forma genel bakıştan veya Canlı Yardım'dan ulaşılabilir. Sonuçlar kişisel hesapta saklanır.
-- **Sesli ve yazılı Canlı Yardım:** Türkçe/İngilizce Vosk modelleriyle sesli sayfa açma, yerel sesle yanıt ve Ollama üzerinden genel sohbet sunulur. Mikrofon izni, tarayıcı depolaması, yerel konuşma sesi ve çalışan Ollama gerekir. Docker kurulumu ve ayrıntılar [Angular rehberindedir](src/TeleTip.Angular/README.md#son-eklenen-özellikler).
+- **Yapay zekâ destekli sesli ve yazılı Canlı Yardım:** Türkçe ve İngilizce konuşma metne dönüştürülür; kullanıcılar mesajlarını yazarak da gönderebilir. Genel sohbet soruları yerel Ollama'daki `qwen3:8b` modeline iletilir ve yanıtlar uygun yerel sesle okunabilir. Sayfa açma ve yönlendirme uygulamanın kendi eşleştirme kurallarıyla yapılır. Mikrofon izni, tarayıcı depolaması, yerel konuşma sesi ve çalışan Ollama gerekir. Docker kurulumu ve ayrıntılar [Angular rehberindedir](src/TeleTip.Angular/README.md#son-eklenen-özellikler).
 
 ## Kişilik eğilimleri öz değerlendirmesi
 
