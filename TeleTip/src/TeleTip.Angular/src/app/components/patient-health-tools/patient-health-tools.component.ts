@@ -1,10 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { DeviceAgreement, MeasurementContinuity, MeasurementIntegrity, PatientBaseline, PatientHealthToolsService } from '../../services/patient-health-tools.service';
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
 
 @Component({
   selector: 'app-patient-health-tools',
-  imports: [DatePipe],
+  imports: [DatePipe, TranslatePipe],
   styles: [`
     :host { display:block; }
     .tools { display:grid; gap:1rem; }
@@ -20,53 +22,53 @@ import { DeviceAgreement, MeasurementContinuity, MeasurementIntegrity, PatientBa
   template: `
     <section class="tools" aria-labelledby="health-tools-title">
       <header class="toolbar">
-        <div><p class="eyebrow">EK SAĞLIK ARAÇLARI</p><h2 id="health-tools-title">Ölçüm eğilimleri ve veri dışa aktarımı</h2></div>
-        <label>Analiz dönemi
+        <div><p class="eyebrow">{{ 'EK SAĞLIK ARAÇLARI' | t }}</p><h2 id="health-tools-title">{{ 'Ölçüm eğilimleri ve veri dışa aktarımı' | t }}</h2></div>
+        <label>{{ 'Analiz dönemi' | t }}
           <select [value]="windowDays" (change)="changeWindow($event)" [disabled]="loading">
-            <option value="7">Son 7 gün</option><option value="14">Son 14 gün</option>
-            <option value="30">Son 30 gün</option><option value="90">Son 90 gün</option>
+            <option value="7">{{ 'Son 7 gün' | t }}</option><option value="14">{{ 'Son 14 gün' | t }}</option>
+            <option value="30">{{ 'Son 30 gün' | t }}</option><option value="90">{{ 'Son 90 gün' | t }}</option>
           </select>
         </label>
-        <button type="button" (click)="load()" [disabled]="loading">{{ loading ? 'Yükleniyor…' : 'Analizleri yenile' }}</button>
+        <button type="button" (click)="load()" [disabled]="loading">{{ (loading ? 'Yükleniyor…' : 'Analizleri yenile') | t }}</button>
       </header>
-      <p class="note">Bu özetler yalnızca kayıtlı ölçümlere dayanır; tanı, risk değerlendirmesi, cihaz arızası veya tedavi önerisi değildir. Olağandışı görünen bir değer için sağlık profesyonelinize danışın.</p>
+      <p class="note">{{ 'Bu özetler yalnızca kayıtlı ölçümlere dayanır; tanı, risk değerlendirmesi, cihaz arızası veya tedavi önerisi değildir. Olağandışı görünen bir değer için sağlık profesyonelinize danışın.' | t }}</p>
 
       <div class="cards">
         <article class="card">
-          <h3>Kişisel baz çizgisi</h3>
-          @if (baselineError) { <p class="error" role="alert">{{ baselineError }}</p> }
-          @if (baselineLoading) { <p role="status">Kişisel geçmiş karşılaştırılıyor…</p> }
+          <h3>{{ 'Kişisel baz çizgisi' | t }}</h3>
+          @if (baselineError) { <p class="error" role="alert">{{ baselineError | t }}</p> }
+          @if (baselineLoading) { <p role="status">{{ 'Kişisel geçmiş karşılaştırılıyor…' | t }}</p> }
           @if (baseline; as data) {
             <p>{{ data.disclaimer }}</p>
-            @if (data.dataLimitReached) { <p class="note">Analiz için kayıt sınırına ulaşıldı; tüm ölçümler kapsanmayabilir.</p> }
-            @if (!data.metrics.length) { <p>Bu dönemde karşılaştırılabilir ölçüm bulunamadı.</p> }
+            @if (data.dataLimitReached) { <p class="note">{{ 'Analiz için kayıt sınırına ulaşıldı; tüm ölçümler kapsanmayabilir.' | t }}</p> }
+            @if (!data.metrics.length) { <p>{{ 'Bu dönemde karşılaştırılabilir ölçüm bulunamadı.' | t }}</p> }
             @for (metric of data.metrics; track metric.measurementType + metric.unit) {
               <div class="metric">
                 <strong>{{ typeLabel(metric.measurementType) }} · {{ metric.latestValue }} {{ metric.unit }}</strong>
-                <p>{{ baselineStatus(metric.status) }} · Geçmiş örnek: {{ metric.baselineSampleCount }}
-                  @if (metric.baselineMedian !== null) { · Kişisel ortanca: {{ metric.baselineMedian }} {{ metric.unit }} }
+                <p>{{ baselineStatus(metric.status) }} · {{ 'Geçmiş örnek' | t }}: {{ metric.baselineSampleCount }}
+                  @if (metric.baselineMedian !== null) { · {{ 'Kişisel ortanca' | t }}: {{ metric.baselineMedian }} {{ metric.unit }} }
                 </p>
-                <small>Son ölçüm {{ metric.latestMeasuredAtUtc | date:'dd.MM.yyyy HH:mm' }}</small>
+                <small>{{ 'Son ölçüm' | t }} {{ metric.latestMeasuredAtUtc | date:'dd.MM.yyyy HH:mm' }}</small>
               </div>
             }
           }
         </article>
 
         <article class="card">
-          <h3>Ölçüm sürekliliği</h3>
-          @if (continuityError) { <p class="error" role="alert">{{ continuityError }}</p> }
-          @if (continuityLoading) { <p role="status">Ölçüm aralıkları inceleniyor…</p> }
+          <h3>{{ 'Ölçüm sürekliliği' | t }}</h3>
+          @if (continuityError) { <p class="error" role="alert">{{ continuityError | t }}</p> }
+          @if (continuityLoading) { <p role="status">{{ 'Ölçüm aralıkları inceleniyor…' | t }}</p> }
           @if (continuity; as data) {
             <p>{{ data.disclaimer }}</p>
-            @if (data.dataLimitReached) { <p class="note">Analiz için kayıt sınırına ulaşıldı.</p> }
-            @if (!data.metrics.length) { <p>Bu dönemde ölçüm bulunamadı.</p> }
+            @if (data.dataLimitReached) { <p class="note">{{ 'Analiz için kayıt sınırına ulaşıldı.' | t }}</p> }
+            @if (!data.metrics.length) { <p>{{ 'Bu dönemde ölçüm bulunamadı.' | t }}</p> }
             @for (metric of data.metrics; track metric.measurementType + metric.unit + metric.deviceId) {
               <div class="metric">
-                <strong>{{ typeLabel(metric.measurementType) }} · {{ metric.measurementCount }} kayıt</strong>
-                <p>{{ continuityStatus(metric.status) }} · Tipik aralık: {{ metric.typicalIntervalHours === null ? 'Yeterli geçmiş yok' : metric.typicalIntervalHours + ' saat' }}</p>
-                @if (metric.possibleGapCount) { <p>{{ metric.possibleGapCount }} olası zaman boşluğu; en uzun {{ metric.longestObservedGapHours }} saat.</p> }
+                <strong>{{ typeLabel(metric.measurementType) }} · {{ metric.measurementCount }} {{ 'kayıt' | t }}</strong>
+                <p>{{ continuityStatus(metric.status) }} · {{ 'Tipik aralık' | t }}: {{ metric.typicalIntervalHours === null ? ('Yeterli geçmiş yok' | t) : metric.typicalIntervalHours + ' ' + ('saat' | t) }}</p>
+                @if (metric.possibleGapCount) { <p>{{ metric.possibleGapCount }} {{ 'olası zaman boşluğu; en uzun' | t }} {{ metric.longestObservedGapHours }} {{ 'saat' | t }}.</p> }
                 @for (gap of metric.possibleGaps; track gap.fromUtc) {
-                  <small>{{ gap.fromUtc | date:'dd.MM HH:mm' }} – {{ gap.toUtc | date:'dd.MM HH:mm' }} ({{ gap.durationHours }} saat)</small>
+                  <small>{{ gap.fromUtc | date:'dd.MM HH:mm' }} – {{ gap.toUtc | date:'dd.MM HH:mm' }} ({{ gap.durationHours }} {{ 'saat' | t }})</small>
                 }
               </div>
             }
@@ -74,22 +76,22 @@ import { DeviceAgreement, MeasurementContinuity, MeasurementIntegrity, PatientBa
         </article>
 
         <article class="card">
-          <h3>Ölçüm verisi denetimi</h3>
-          @if (integrityError) { <p class="error" role="alert">{{ integrityError }}</p> }
-          @if (integrityLoading) { <p role="status">Veri kaynakları denetleniyor…</p> }
+          <h3>{{ 'Ölçüm verisi denetimi' | t }}</h3>
+          @if (integrityError) { <p class="error" role="alert">{{ integrityError | t }}</p> }
+          @if (integrityLoading) { <p role="status">{{ 'Veri kaynakları denetleniyor…' | t }}</p> }
           @if (integrity; as data) {
             <p>{{ data.disclaimer }}</p>
-            @if (data.dataLimitReached) { <p class="note">Denetim kayıt sınırına ulaştı; tüm dönem kapsanmayabilir.</p> }
-            <p>{{ data.report.analyzedMeasurementCount }} ölçüm incelendi · {{ data.report.measurementsWithFindings }} kayıtta teknik bulgu</p>
+            @if (data.dataLimitReached) { <p class="note">{{ 'Denetim kayıt sınırına ulaştı; tüm dönem kapsanmayabilir.' | t }}</p> }
+            <p>{{ data.report.analyzedMeasurementCount }} {{ 'ölçüm incelendi' | t }} · {{ data.report.measurementsWithFindings }} {{ 'kayıtta teknik bulgu' | t }}</p>
             <ul>
-              <li>Kaynağı belirtilmeyen: {{ data.report.missingDeviceSourceCount }}</li>
-              <li>Bulunamayan / pasif cihaz: {{ data.report.unknownDeviceCount }} / {{ data.report.inactiveDeviceCount }}</li>
-              <li>Gelecek zaman damgası: {{ data.report.futureTimestampCount }}</li>
-              <li>Gecikmeli aktarım: {{ data.report.delayedIngestionCount }}</li>
-              <li>Aynı değer ve zamana sahip kayıtlar: {{ data.report.exactDuplicateCount }}</li>
+              <li>{{ 'Kaynağı belirtilmeyen' | t }}: {{ data.report.missingDeviceSourceCount }}</li>
+              <li>{{ 'Bulunamayan / pasif cihaz' | t }}: {{ data.report.unknownDeviceCount }} / {{ data.report.inactiveDeviceCount }}</li>
+              <li>{{ 'Gelecek zaman damgası' | t }}: {{ data.report.futureTimestampCount }}</li>
+              <li>{{ 'Gecikmeli aktarım' | t }}: {{ data.report.delayedIngestionCount }}</li>
+              <li>{{ 'Aynı değer ve zamana sahip kayıtlar' | t }}: {{ data.report.exactDuplicateCount }}</li>
             </ul>
             @if (data.report.findings.length) {
-              <details><summary>İşaretlenen kayıtları gör ({{ data.report.findings.length }})</summary>
+              <details><summary>{{ 'İşaretlenen kayıtları gör' | t }} ({{ data.report.findings.length }})</summary>
                 @for (finding of data.report.findings; track finding.measurementId) {
                   <p>{{ typeLabel(finding.measurementType) }} · {{ finding.measuredAtUtc | date:'dd.MM.yyyy HH:mm' }} · {{ findingCodes(finding.findingCodes) }}</p>
                 }
@@ -99,18 +101,18 @@ import { DeviceAgreement, MeasurementContinuity, MeasurementIntegrity, PatientBa
         </article>
 
         <article class="card">
-          <h3>Cihazlar arası ölçüm karşılaştırması</h3>
-          @if (agreementError) { <p class="error" role="alert">{{ agreementError }}</p> }
-          @if (agreementLoading) { <p role="status">Yakın zamanlı ölçümler karşılaştırılıyor…</p> }
+          <h3>{{ 'Cihazlar arası ölçüm karşılaştırması' | t }}</h3>
+          @if (agreementError) { <p class="error" role="alert">{{ agreementError | t }}</p> }
+          @if (agreementLoading) { <p role="status">{{ 'Yakın zamanlı ölçümler karşılaştırılıyor…' | t }}</p> }
           @if (agreement; as data) {
             <p>{{ data.disclaimer }}</p>
-            @if (data.dataLimitReached || data.result.analysisTruncated) { <p class="note">Karşılaştırma kapasite sınırına ulaştı; sonuçlar kısmi olabilir.</p> }
-            <p>{{ data.result.comparedPairCount }} ölçüm çifti · {{ data.result.measurementsWithoutDeviceId }} kaynak bilgisi olmayan kayıt</p>
-            @if (!data.result.metrics.length) { <p>Karşılaştırılabilir farklı cihaz kaydı bulunamadı.</p> }
+            @if (data.dataLimitReached || data.result.analysisTruncated) { <p class="note">{{ 'Karşılaştırma kapasite sınırına ulaştı; sonuçlar kısmi olabilir.' | t }}</p> }
+            <p>{{ data.result.comparedPairCount }} {{ 'ölçüm çifti' | t }} · {{ data.result.measurementsWithoutDeviceId }} {{ 'kaynak bilgisi olmayan kayıt' | t }}</p>
+            @if (!data.result.metrics.length) { <p>{{ 'Karşılaştırılabilir farklı cihaz kaydı bulunamadı.' | t }}</p> }
             @for (metric of data.result.metrics; track metric.measurementType + metric.unit) {
-              <div class="metric"><strong>{{ typeLabel(metric.measurementType) }} · {{ metric.comparedPairCount }} karşılaştırma</strong>
-                <p>Ortanca fark: {{ metric.medianAbsoluteDifference === null ? '—' : metric.medianAbsoluteDifference + ' ' + metric.unit }}
-                  · En yüksek fark: {{ metric.maximumAbsoluteDifference === null ? '—' : metric.maximumAbsoluteDifference + ' ' + metric.unit }}</p>
+              <div class="metric"><strong>{{ typeLabel(metric.measurementType) }} · {{ metric.comparedPairCount }} {{ 'karşılaştırma' | t }}</strong>
+                <p>{{ 'Ortanca fark' | t }}: {{ metric.medianAbsoluteDifference === null ? '—' : metric.medianAbsoluteDifference + ' ' + metric.unit }}
+                  · {{ 'En yüksek fark' | t }}: {{ metric.maximumAbsoluteDifference === null ? '—' : metric.maximumAbsoluteDifference + ' ' + metric.unit }}</p>
               </div>
             }
           }
@@ -118,12 +120,12 @@ import { DeviceAgreement, MeasurementContinuity, MeasurementIntegrity, PatientBa
       </div>
 
       <article class="card">
-        <h3>FHIR R4 sağlık kaydı dışa aktarımı</h3>
-        <p>Seçilen döneme ait yetkili sağlık kayıtları tek bir FHIR R4 Bundle dosyası olarak indirilir. Dosya kişisel sağlık verisi içerir; yalnızca güvenli ve yetkili bir konumda saklayın.</p>
+        <h3>{{ 'FHIR R4 sağlık kaydı dışa aktarımı' | t }}</h3>
+        <p>{{ 'Seçilen döneme ait yetkili sağlık kayıtları tek bir FHIR R4 Bundle dosyası olarak indirilir. Dosya kişisel sağlık verisi içerir; yalnızca güvenli ve yetkili bir konumda saklayın.' | t }}</p>
         <button type="button" (click)="exportFhir()" [disabled]="exportLoading">
-          {{ exportLoading ? 'Dışa aktarılıyor…' : 'FHIR R4 dosyasını indir' }}
+          {{ (exportLoading ? 'Dışa aktarılıyor…' : 'FHIR R4 dosyasını indir') | t }}
         </button>
-        @if (exportError) { <p class="error" role="alert">{{ exportError }}</p> }
+        @if (exportError) { <p class="error" role="alert">{{ exportError | t }}</p> }
       </article>
     </section>
   `
@@ -147,7 +149,7 @@ export class PatientHealthToolsComponent implements OnChanges {
   agreementError = '';
   exportError = '';
 
-  constructor(private readonly api: PatientHealthToolsService, private readonly changeDetector: ChangeDetectorRef) {}
+  constructor(private readonly api: PatientHealthToolsService, private readonly changeDetector: ChangeDetectorRef, private readonly language: LanguageService) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['patientId']?.currentValue) this.load();
@@ -208,21 +210,24 @@ export class PatientHealthToolsComponent implements OnChanges {
 
   typeLabel(type: string | number): string {
     if (typeof type === 'string') return type;
-    return ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'][type] ?? `Ölçüm ${type}`;
+    const label = ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'][type];
+    return label ? this.language.translate(label) : `${this.language.translate('Ölçüm')} ${type}`;
   }
   baselineStatus(status: string): string {
-    return ({ InsufficientHistory: 'Karşılaştırma için yeterli geçmiş yok', WithinPersonalBaseline: 'Kişisel geçmiş aralığında',
-      NotableDeviation: 'Kişisel geçmişten farklılık gözlendi', BaselineHasNoVariation: 'Geçmiş ölçümlerde değişkenlik yok' })[status] ?? status;
+    const label = ({ InsufficientHistory: 'Karşılaştırma için yeterli geçmiş yok', WithinPersonalBaseline: 'Kişisel geçmiş aralığında',
+      NotableDeviation: 'Kişisel geçmişten farklılık gözlendi', BaselineHasNoVariation: 'Geçmiş ölçümlerde değişkenlik yok' })[status];
+    return label ? this.language.translate(label) : status;
   }
   continuityStatus(status: string): string {
-    return ({ InsufficientHistory: 'Sıklığı karşılaştırmak için yeterli geçmiş yok', NoLargeGapsObserved: 'Belirgin zaman boşluğu görülmedi',
-      PossibleDataGaps: 'Olası veri boşlukları var' })[status] ?? status;
+    const label = ({ InsufficientHistory: 'Sıklığı karşılaştırmak için yeterli geçmiş yok', NoLargeGapsObserved: 'Belirgin zaman boşluğu görülmedi',
+      PossibleDataGaps: 'Olası veri boşlukları var' })[status];
+    return label ? this.language.translate(label) : status;
   }
   findingCodes(codes: string[]): string {
     const labels: Record<string, string> = { MissingDeviceSource: 'Kaynak yok', DeviceNotFound: 'Cihaz bulunamadı',
       DeviceInactive: 'Cihaz pasif', FutureMeasurementTimestamp: 'Gelecek zaman damgası',
       DelayedMeasurementIngestion: 'Gecikmeli aktarım', ExactDuplicateMeasurement: 'Olası yinelenen kayıt' };
-    return codes.map(code => labels[code] ?? code).join(', ');
+    return codes.map(code => labels[code] ? this.language.translate(labels[code]) : code).join(', ');
   }
 
   private dateRange(): { fromUtc: string; toUtc: string } {

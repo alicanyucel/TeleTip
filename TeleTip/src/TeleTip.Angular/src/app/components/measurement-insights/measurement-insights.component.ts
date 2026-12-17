@@ -10,119 +10,121 @@ import { AuthService } from '../../services/auth.service';
 import { MeasurementCalendarDay, MeasurementComparison, MeasurementCoverage, MeasurementDevice, MeasurementExtrema, MeasurementInsightsService, MeasurementRange, MeasurementSummaryRow, MeasurementTrend, MeasurementTypeUnit, MeasurementVariability } from '../../services/measurement-insights.service';
 import { TelecareService } from '../../services/telecare.service';
 import { SearchBoxComponent } from '../search-box/search-box.component';
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
 
 type InsightsView = 'summary' | 'daily' | 'weekly' | 'monthly' | 'calendar' | 'coverage' | 'latest' | 'today' | 'range' | 'recent' | 'devices' | 'device' | 'detail' | 'compare';
 
 @Component({
   selector: 'app-measurement-insights',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, TranslatePipe],
   template: `
-    <a routerLink="/dashboard">← Genel bakış</a>
-    <h1>Ölçüm analizi</h1>
-    <p>Bu veriler kayıtlı ölçümlerin betimleyici özetidir; tanı, tedavi önerisi veya acil durum değerlendirmesi değildir.</p>
+    <a routerLink="/dashboard">← {{ 'Genel bakış' | t }}</a>
+    <h1>{{ 'Ölçüm analizi' | t }}</h1>
+    <p>{{ 'Bu veriler kayıtlı ölçümlerin betimleyici özetidir; tanı, tedavi önerisi veya acil durum değerlendirmesi değildir.' | t }}</p>
     @if (auth.session()?.role === 'Doctor') {
-      <label>Hasta<select [(ngModel)]="patientId" (ngModelChange)="patientChanged()" [disabled]="loading">
-        <option value="">Hasta seçin</option>
+      <label>{{ 'Hasta' | t }}<select [(ngModel)]="patientId" (ngModelChange)="patientChanged()" [disabled]="loading">
+        <option value="">{{ 'Hasta seçin' | t }}</option>
         @for (patient of patients; track patient.id) { <option [value]="patient.id">{{ patient.firstName }} {{ patient.lastName }}</option> }
       </select></label>
-      @if (patientsFailed) { <p role="alert">Hasta listesi yüklenemedi. <button type="button" (click)="loadPatients()">Tekrar dene</button></p> }
+      @if (patientsFailed) { <p role="alert">{{ 'Hasta listesi yüklenemedi.' | t }} <button type="button" (click)="loadPatients()">{{ 'Tekrar dene' | t }}</button></p> }
     }
     @if (patientId) {
       <section class="form-card">
-        <label>Başlangıç<input type="datetime-local" [(ngModel)]="from" (ngModelChange)="loaded = false" [disabled]="loading"></label>
-        <label>Bitiş<input type="datetime-local" [(ngModel)]="to" (ngModelChange)="loaded = false" [disabled]="loading"></label>
-        <p>Yerel saatle girin; en fazla 90 gün. Takvim günleri UTC olarak gruplanır.</p>
-        <label>Ölçüm türü<select [(ngModel)]="type" (ngModelChange)="loaded = false" [disabled]="loading">
-          <option [ngValue]="null">Tüm türler</option>
-          @for (label of labels; track $index) { <option [ngValue]="$index">{{ label }}</option> }
+        <label>{{ 'Başlangıç' | t }}<input type="datetime-local" [(ngModel)]="from" (ngModelChange)="loaded = false" [disabled]="loading"></label>
+        <label>{{ 'Bitiş' | t }}<input type="datetime-local" [(ngModel)]="to" (ngModelChange)="loaded = false" [disabled]="loading"></label>
+        <p>{{ 'Yerel saatle girin; en fazla 90 gün. Takvim günleri UTC olarak gruplanır.' | t }}</p>
+        <label>{{ 'Ölçüm türü' | t }}<select [(ngModel)]="type" (ngModelChange)="loaded = false" [disabled]="loading">
+          <option [ngValue]="null">{{ 'Tüm türler' | t }}</option>
+          @for (label of labels; track $index) { <option [ngValue]="$index">{{ label | t }}</option> }
         </select></label>
-        <label>Görünüm<select [(ngModel)]="view" (ngModelChange)="loaded = false" [disabled]="loading">
-          <option value="summary">Özet</option><option value="daily">Günlük eğilim</option>
-          <option value="weekly">Haftalık eğilim</option><option value="monthly">Aylık eğilim</option>
-          <option value="calendar">Takvim</option><option value="coverage">Veri kapsamı</option>
-          <option value="latest">Her türün son ölçümü</option><option value="today">Bugün (UTC)</option>
-          <option value="range">Tarih aralığı kayıtları</option><option value="recent">Son kayıtlar</option>
-          <option value="devices">Cihaz özeti</option><option value="device">Cihaz ölçümleri</option>
-          <option value="detail">Tür ayrıntıları</option><option value="compare">İki dönem karşılaştırması</option>
+        <label>{{ 'Görünüm' | t }}<select [(ngModel)]="view" (ngModelChange)="loaded = false" [disabled]="loading">
+          <option value="summary">{{ 'Özet' | t }}</option><option value="daily">{{ 'Günlük eğilim' | t }}</option>
+          <option value="weekly">{{ 'Haftalık eğilim' | t }}</option><option value="monthly">{{ 'Aylık eğilim' | t }}</option>
+          <option value="calendar">{{ 'Takvim' | t }}</option><option value="coverage">{{ 'Veri kapsamı' | t }}</option>
+          <option value="latest">{{ 'Her türün son ölçümü' | t }}</option><option value="today">{{ 'Bugün (UTC)' | t }}</option>
+          <option value="range">{{ 'Tarih aralığı kayıtları' | t }}</option><option value="recent">{{ 'Son kayıtlar' | t }}</option>
+          <option value="devices">{{ 'Cihaz özeti' | t }}</option><option value="device">{{ 'Cihaz ölçümleri' | t }}</option>
+          <option value="detail">{{ 'Tür ayrıntıları' | t }}</option><option value="compare">{{ 'İki dönem karşılaştırması' | t }}</option>
         </select></label>
-        @if (view === 'device') { <label>Cihaz numarası<input [(ngModel)]="deviceId" (ngModelChange)="loaded = false" [disabled]="loading"></label> }
+        @if (view === 'device') { <label>{{ 'Cihaz numarası' | t }}<input [(ngModel)]="deviceId" (ngModelChange)="loaded = false" [disabled]="loading"></label> }
         @if (view === 'compare') {
-          <label>İkinci dönem başlangıcı<input type="datetime-local" [(ngModel)]="secondFrom" (ngModelChange)="loaded = false" [disabled]="loading"></label>
-          <label>İkinci dönem bitişi<input type="datetime-local" [(ngModel)]="secondTo" (ngModelChange)="loaded = false" [disabled]="loading"></label>
+          <label>{{ 'İkinci dönem başlangıcı' | t }}<input type="datetime-local" [(ngModel)]="secondFrom" (ngModelChange)="loaded = false" [disabled]="loading"></label>
+          <label>{{ 'İkinci dönem bitişi' | t }}<input type="datetime-local" [(ngModel)]="secondTo" (ngModelChange)="loaded = false" [disabled]="loading"></label>
         }
-        <button type="button" (click)="load(1)" [disabled]="loading">Getir</button>
+        <button type="button" (click)="load(1)" [disabled]="loading">{{ 'Getir' | t }}</button>
       </section>
-      @if (loading) { <p>Ölçümler yükleniyor…</p> }
-      @if (error) { <p role="alert">{{ error }}</p> }
+      @if (loading) { <p>{{ 'Ölçümler yükleniyor…' | t }}</p> }
+      @if (error) { <p role="alert">{{ error | t }}</p> }
       @if (loaded) {
-        <p>Sonuç: {{ viewLabel(loadedView) }}</p>
+        <p>{{ 'Sonuç' | t }}: {{ viewLabel(loadedView) }}</p>
         @if (disclaimer) { <p>{{ disclaimer }}</p> }
         @if (loadedView === 'summary') {
           <app-search-box [(query)]="query" [(page)]="clientPage" [paginate]="true" [count]="(summary | search:query:['type', 'unit']).length" />
           @for (row of (summary | search:query:['type', 'unit'] | paginate:clientPage); track $index) {
-            <p>{{ typeLabel(row.type) }} · {{ row.unit }} · {{ row.count }} kayıt · Ort. {{ row.average | number:'1.0-2' }} · Min {{ row.minimum }} · Maks {{ row.maximum }}</p>
+            <p>{{ typeLabel(row.type) }} · {{ row.unit }} · {{ row.count }} {{ 'kayıt' | t }} · {{ 'Ort.' | t }} {{ row.average | number:'1.0-2' }} · Min {{ row.minimum }} · {{ 'Maks' | t }} {{ row.maximum }}</p>
           }
         }
         @if (loadedView === 'daily' || loadedView === 'weekly' || loadedView === 'monthly') {
           <app-search-box [(query)]="query" [(page)]="clientPage" [paginate]="true" [count]="(trends | search:query:['periodUtc', 'type', 'unit']).length" />
           @for (row of (trends | search:query:['periodUtc', 'type', 'unit'] | paginate:clientPage); track $index) {
-            <p>{{ row.periodUtc | date:'dd.MM.yyyy':'UTC' }} (UTC) · {{ typeLabel(row.type) }} · {{ row.count }} kayıt · Ort. {{ row.average | number:'1.0-2' }} {{ row.unit }}</p>
+            <p>{{ row.periodUtc | date:'dd.MM.yyyy':'UTC' }} (UTC) · {{ typeLabel(row.type) }} · {{ row.count }} {{ 'kayıt' | t }} · {{ 'Ort.' | t }} {{ row.average | number:'1.0-2' }} {{ row.unit }}</p>
           }
         }
         @if (loadedView === 'calendar') {
           <app-search-box [(query)]="query" [(page)]="clientPage" [paginate]="true" [count]="(calendar | search:query:['dateUtc', 'type', 'unit']).length" />
           @for (row of (calendar | search:query:['dateUtc', 'type', 'unit'] | paginate:clientPage); track $index) {
-            <p>{{ row.dateUtc | date:'dd.MM.yyyy':'UTC' }} (UTC) · {{ typeLabel(row.type) }} · {{ row.count }} kayıt · Ort. {{ row.average | number:'1.0-2' }} {{ row.unit }} · {{ row.minimum }}–{{ row.maximum }}</p>
+            <p>{{ row.dateUtc | date:'dd.MM.yyyy':'UTC' }} (UTC) · {{ typeLabel(row.type) }} · {{ row.count }} {{ 'kayıt' | t }} · {{ 'Ort.' | t }} {{ row.average | number:'1.0-2' }} {{ row.unit }} · {{ row.minimum }}–{{ row.maximum }}</p>
           }
         }
         @if (loadedView === 'coverage') {
           <app-search-box [(query)]="query" [(page)]="clientPage" [paginate]="true" [count]="(coverage | search:query:['type', 'measurements', 'daysWithData']).length" />
           @for (row of (coverage | search:query:['type', 'measurements', 'daysWithData'] | paginate:clientPage); track $index) {
-            <p>{{ typeLabel(row.type) }} · {{ row.measurements }} ölçüm · {{ row.daysWithData }} gün · {{ row.firstAtUtc | date:'dd.MM.yyyy' }} – {{ row.lastAtUtc | date:'dd.MM.yyyy' }}</p>
+            <p>{{ typeLabel(row.type) }} · {{ row.measurements }} {{ 'ölçüm' | t }} · {{ row.daysWithData }} {{ 'gün' | t }} · {{ row.firstAtUtc | date:'dd.MM.yyyy' }} – {{ row.lastAtUtc | date:'dd.MM.yyyy' }}</p>
           }
         }
         @if (loadedView === 'devices') {
           <app-search-box [(query)]="query" [(page)]="clientPage" [paginate]="true" [count]="(devices | search:query:['deviceId']).length" />
           @for (row of (devices | search:query:['deviceId'] | paginate:clientPage); track row.deviceId) {
-            <p>Cihaz: {{ row.deviceId }} · {{ row.count }} ölçüm · Son: {{ row.lastMeasuredAtUtc | date:'dd.MM.yyyy HH:mm' }}
-              <button type="button" (click)="deviceId = row.deviceId; view = 'device'; load(1)" [disabled]="loading">Ölçümleri getir</button></p>
+            <p>{{ 'Cihaz' | t }}: {{ row.deviceId }} · {{ row.count }} {{ 'ölçüm' | t }} · {{ 'Son' | t }}: {{ row.lastMeasuredAtUtc | date:'dd.MM.yyyy HH:mm' }}
+              <button type="button" (click)="deviceId = row.deviceId; view = 'device'; load(1)" [disabled]="loading">{{ 'Ölçümleri getir' | t }}</button></p>
           }
         }
         @if (loadedView === 'detail') {
-          <p>Tür: {{ typeLabel(loadedType) }} · Birimler: {{ units.join(', ') || 'Kayıt yok' }}</p>
-          @if (latestType; as value) { <p>Son: {{ value.value }} {{ value.unit }} · {{ value.measuredAt | date:'dd.MM.yyyy HH:mm' }}</p> }
+          <p>{{ 'Tür' | t }}: {{ typeLabel(loadedType) }} · {{ 'Birimler' | t }}: {{ units.join(', ') || ('Kayıt yok' | t) }}</p>
+          @if (latestType; as value) { <p>{{ 'Son' | t }}: {{ value.value }} {{ value.unit }} · {{ value.measuredAt | date:'dd.MM.yyyy HH:mm' }}</p> }
           @if (extrema; as value) {
-            <p>En düşük: {{ value.minimum ? value.minimum.value + ' ' + value.minimum.unit : 'Kayıt yok' }} · En yüksek: {{ value.maximum ? value.maximum.value + ' ' + value.maximum.unit : 'Kayıt yok' }}</p>
+            <p>{{ 'En düşük' | t }}: {{ value.minimum ? value.minimum.value + ' ' + value.minimum.unit : ('Kayıt yok' | t) }} · {{ 'En yüksek' | t }}: {{ value.maximum ? value.maximum.value + ' ' + value.maximum.unit : ('Kayıt yok' | t) }}</p>
           }
           @if (variability; as value) {
-            <p>Örnek: {{ value.sampleCount }} · Ortalama: {{ value.average === null ? 'Yok' : (value.average | number:'1.0-2') }} · Standart sapma: {{ value.standardDeviation === null ? 'Yok' : (value.standardDeviation | number:'1.0-2') }}</p>
-            @if (value.isCapped) { <p>Sunucu en fazla 2.000 kayıt kullandı; sonuç tüm kayıtları kapsamayabilir.</p> }
+            <p>{{ 'Örnek' | t }}: {{ value.sampleCount }} · {{ 'Ortalama' | t }}: {{ value.average === null ? ('Yok' | t) : (value.average | number:'1.0-2') }} · {{ 'Standart sapma' | t }}: {{ value.standardDeviation === null ? ('Yok' | t) : (value.standardDeviation | number:'1.0-2') }}</p>
+            @if (value.isCapped) { <p>{{ 'Sunucu en fazla 2.000 kayıt kullandı; sonuç tüm kayıtları kapsamayabilir.' | t }}</p> }
           }
         }
         @if (comparison; as value) {
           <p>{{ value.disclaimer }}</p>
-          <p>İlk dönem: {{ value.firstPeriod.count }} kayıt · Ortalama: {{ value.firstPeriod.average === null ? 'Yok' : (value.firstPeriod.average | number:'1.0-2') }}</p>
-          <p>İkinci dönem: {{ value.secondPeriod.count }} kayıt · Ortalama: {{ value.secondPeriod.average === null ? 'Yok' : (value.secondPeriod.average | number:'1.0-2') }}</p>
+          <p>{{ 'İlk dönem' | t }}: {{ value.firstPeriod.count }} {{ 'kayıt' | t }} · {{ 'Ortalama' | t }}: {{ value.firstPeriod.average === null ? ('Yok' | t) : (value.firstPeriod.average | number:'1.0-2') }}</p>
+          <p>{{ 'İkinci dönem' | t }}: {{ value.secondPeriod.count }} {{ 'kayıt' | t }} · {{ 'Ortalama' | t }}: {{ value.secondPeriod.average === null ? ('Yok' | t) : (value.secondPeriod.average | number:'1.0-2') }}</p>
         }
         @if (loadedView === 'latest' || loadedView === 'today' || loadedView === 'range' || loadedView === 'recent' || loadedView === 'device') {
-          <app-search-box label="Ölçümlerde ara" [(query)]="query" [(page)]="clientPage" [paginate]="true" [pageOnly]="serverPaged" [count]="(measurements | search:query:['value', 'unit', 'measuredAt']).length" />
-          @if (measurements.length === 0) { <p>Ölçüm bulunamadı.</p> }
+          <app-search-box [label]="'Ölçümlerde ara' | t" [(query)]="query" [(page)]="clientPage" [paginate]="true" [pageOnly]="serverPaged" [count]="(measurements | search:query:['value', 'unit', 'measuredAt']).length" />
+          @if (measurements.length === 0) { <p>{{ 'Ölçüm bulunamadı.' | t }}</p> }
           @for (row of (measurements | search:query:['value', 'unit', 'measuredAt'] | paginate:clientPage); track row.id) {
             <p>{{ typeLabel(row.type) }} · {{ row.value }} {{ row.unit }} · {{ row.measuredAt | date:'dd.MM.yyyy HH:mm' }}</p>
           }
           @if (serverPaged) {
             <div class="toolbar">
-              <button type="button" (click)="load(page - 1)" [disabled]="loading || page <= 1">Önceki sunucu sayfası</button>
-              <span>Sayfa {{ page }} · {{ total }} kayıt</span>
-              <button type="button" (click)="load(page + 1)" [disabled]="loading || page * pageSize >= total">Sonraki sunucu sayfası</button>
+              <button type="button" (click)="load(page - 1)" [disabled]="loading || page <= 1">{{ 'Önceki sunucu sayfası' | t }}</button>
+              <span>{{ 'Sayfa' | t }} {{ page }} · {{ total }} {{ 'kayıt' | t }}</span>
+              <button type="button" (click)="load(page + 1)" [disabled]="loading || page * pageSize >= total">{{ 'Sonraki sunucu sayfası' | t }}</button>
             </div>
           }
         }
         @if (typeUnits.length) {
-          <h2>Kaydedilen tür ve birimler</h2>
-          <app-search-box label="Türlerde ara" [(query)]="typeQuery" [(page)]="typePage" [paginate]="true" [count]="(typeUnits | search:typeQuery:['type', 'unit']).length" />
+          <h2>{{ 'Kaydedilen tür ve birimler' | t }}</h2>
+          <app-search-box [label]="'Türlerde ara' | t" [(query)]="typeQuery" [(page)]="typePage" [paginate]="true" [count]="(typeUnits | search:typeQuery:['type', 'unit']).length" />
           @for (row of (typeUnits | search:typeQuery:['type', 'unit'] | paginate:typePage); track $index) {
-            <p>{{ typeLabel(row.type) }} · {{ row.unit }} · {{ row.count }} kayıt</p>
+            <p>{{ typeLabel(row.type) }} · {{ row.unit }} · {{ row.count }} {{ 'kayıt' | t }}</p>
           }
         }
       }
@@ -144,7 +146,7 @@ export class MeasurementInsightsComponent implements OnInit {
   variability: MeasurementVariability | null = null; comparison: MeasurementComparison | null = null;
 
   constructor(public readonly auth: AuthService, private readonly api: MeasurementInsightsService,
-    private readonly telecare: TelecareService, private readonly changeDetector: ChangeDetectorRef) {}
+    private readonly telecare: TelecareService, private readonly changeDetector: ChangeDetectorRef, private readonly language: LanguageService) {}
   ngOnInit(): void {
     const user = this.auth.session();
     if (user?.role === 'Patient') this.patientId = user.userId;
@@ -158,12 +160,12 @@ export class MeasurementInsightsComponent implements OnInit {
     });
   }
   patientChanged(): void { this.loaded = false; this.error = ''; this.measurements = []; this.typeUnits = []; this.deviceId = ''; }
-  typeLabel(type: number): string { return this.labels[type] ?? `Tür ${type}`; }
+  typeLabel(type: number): string { return this.labels[type] ? this.language.translate(this.labels[type]) : `${this.language.translate('Tür')} ${type}`; }
   viewLabel(view: InsightsView): string {
     const labels: Record<InsightsView, string> = { summary: 'Özet', daily: 'Günlük eğilim', weekly: 'Haftalık eğilim', monthly: 'Aylık eğilim', calendar: 'Takvim',
       coverage: 'Veri kapsamı', latest: 'Son ölçümler', today: 'Bugün (UTC)', range: 'Tarih aralığı', recent: 'Son kayıtlar',
       devices: 'Cihaz özeti', device: 'Cihaz ölçümleri', detail: 'Tür ayrıntıları', compare: 'Dönem karşılaştırması' };
-    return labels[view];
+    return this.language.translate(labels[view]);
   }
   load(page: number): void {
     if (this.loading || !this.patientId || page < 1) return;

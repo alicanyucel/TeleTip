@@ -1,9 +1,9 @@
 <section class="not-found" aria-labelledby="not-found-title">
   <div class="icon" aria-hidden="true"><i class="fa-solid fa-stethoscope"></i></div>
   <p class="code">404</p>
-  <h1 id="not-found-title">Sayfa bulunamadı</h1>
-  <p>Aradığınız sayfa taşınmış, kaldırılmış veya adresi yanlış yazılmış olabilir.</p>
+  <h1 id="not-found-title">{{ 'Sayfa bulunamadı' | t }}</h1>
+  <p>{{ 'Aradığınız sayfa taşınmış, kaldırılmış veya adresi yanlış yazılmış olabilir.' | t }}</p>
   <a routerLink="/dashboard" class="home-link">
-    <i class="fa-solid fa-house" aria-hidden="true"></i> Ana sayfaya dön
+    <i class="fa-solid fa-house" aria-hidden="true"></i> {{ 'Ana sayfaya dön' | t }}
   </a>
 </section>

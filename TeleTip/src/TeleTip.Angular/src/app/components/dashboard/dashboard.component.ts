@@ -2,8 +2,10 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 import { CareActionItemsSummary, DashboardSummary } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
+import { LanguageService } from '../../services/language.service';
 import { TelecareService } from '../../services/telecare.service';
 
 interface DashboardBar {
@@ -22,7 +24,7 @@ interface DashboardTaskSlice {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [DatePipe, DecimalPipe, RouterLink, TranslatePipe],
   styles: [`
     :host { display:block; }
     .dashboard { display:grid; gap:1.25rem; max-width:1100px; margin:0 auto; }
@@ -80,47 +82,47 @@ interface DashboardTaskSlice {
       @if (auth.session()?.role === 'Operator') {
         <header class="hero">
           <div>
-            <span class="eyebrow">OPERASYON PANELİ</span>
-            <h1>Merhaba{{ auth.session()?.firstName ? ', ' + auth.session()?.firstName : '' }}</h1>
-            <p>Acil durum kayıtlarını ve operasyon araçlarını buradan yönetin.</p>
+            <span class="eyebrow">{{ 'OPERASYON PANELİ' | t }}</span>
+            <h1>{{ 'Merhaba' | t }}{{ auth.session()?.firstName ? ', ' + auth.session()?.firstName : '' }}</h1>
+            <p>{{ 'Acil durum kayıtlarını ve operasyon araçlarını buradan yönetin.' | t }}</p>
           </div>
         </header>
         <section class="links">
-          <a routerLink="/emergency"><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Acil durum kayıtları</a>
-          <a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> Ürünler</a>
+          <a routerLink="/emergency"><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> {{ 'Acil durum kayıtları' | t }}</a>
+          <a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> {{ 'Ürünler' | t }}</a>
         </section>
       } @else {
         <header class="hero">
           <div>
-            <span class="eyebrow">{{ auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin' ? 'KLİNİK ÇALIŞMA ALANI' : 'KİŞİSEL SAĞLIK ÖZETİ' }}</span>
-            <h1>Merhaba{{ auth.session()?.firstName ? ', ' + auth.session()?.firstName : '' }}</h1>
-            <p>{{ auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin' ? 'Hasta bakımınızı, yaklaşan görüşmeleri ve klinik görevlerinizi tek yerden takip edin.' : 'Görüşmelerinizi, takip görevlerinizi ve bakım bilgilerinizi tek yerde görün.' }}</p>
+            <span class="eyebrow">{{ (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin' ? 'KLİNİK ÇALIŞMA ALANI' : 'KİŞİSEL SAĞLIK ÖZETİ') | t }}</span>
+            <h1>{{ 'Merhaba' | t }}{{ auth.session()?.firstName ? ', ' + auth.session()?.firstName : '' }}</h1>
+            <p>{{ (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin' ? 'Hasta bakımınızı, yaklaşan görüşmeleri ve klinik görevlerinizi tek yerden takip edin.' : 'Görüşmelerinizi, takip görevlerinizi ve bakım bilgilerinizi tek yerde görün.') | t }}</p>
           </div>
           @if (auth.session() && !auth.isDemo()) {
-            <button type="button" class="refresh" (click)="load()" [disabled]="loading"><i class="fa-solid fa-rotate" [class.fa-spin]="loading" aria-hidden="true"></i> {{ loading ? 'Güncelleniyor…' : 'Özeti yenile' }}</button>
+            <button type="button" class="refresh" (click)="load()" [disabled]="loading"><i class="fa-solid fa-rotate" [class.fa-spin]="loading" aria-hidden="true"></i> {{ (loading ? 'Güncelleniyor…' : 'Özeti yenile') | t }}</button>
           }
         </header>
-        @if (auth.isDemo()) { <p class="notice"><i class="fa-solid fa-flask" aria-hidden="true"></i> Demo ekranı örnek veri içermez; API işlemleri devre dışıdır.</p> }
-        @if (!auth.session()) { <p class="notice">Özet bilgilerinizi görmek için <a routerLink="/login">giriş yapın</a>.</p> }
-        @if (loading && !summary) { <section class="panel" role="status">Özet bilgileriniz yükleniyor…</section> }
-        @if (failed) { <p role="alert">{{ dashboardError }} <button type="button" (click)="load()">Tekrar dene</button></p> }
+        @if (auth.isDemo()) { <p class="notice"><i class="fa-solid fa-flask" aria-hidden="true"></i> {{ 'Demo ekranı örnek veri içermez; API işlemleri devre dışıdır.' | t }}</p> }
+        @if (!auth.session()) { <p class="notice">{{ 'Özet bilgilerinizi görmek için' | t }} <a routerLink="/login">{{ 'giriş yapın' | t }}</a>.</p> }
+        @if (loading && !summary) { <section class="panel" role="status">{{ 'Özet bilgileriniz yükleniyor…' | t }}</section> }
+        @if (failed) { <p role="alert">{{ dashboardError }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
         @if (summary; as data) {
-          <section aria-label="Özet göstergeleri">
+          <section [attr.aria-label]="'Özet göstergeleri' | t">
             <div class="stats">
-              @if (data.role === 'Doctor') { <article class="metric"><i class="metric-icon fa-solid fa-users" aria-hidden="true"></i><strong>{{ data.patientCount }}</strong><span>Hastanız</span></article> }
-              <article class="metric"><i class="metric-icon fa-solid fa-calendar-check" aria-hidden="true"></i><strong>{{ data.upcomingConsultationCount }}</strong><span>7 gün içinde görüşme</span></article>
-              <article class="metric"><i class="metric-icon fa-solid fa-people-group" aria-hidden="true"></i><strong>{{ data.upcomingConferenceCount }}</strong><span>7 gün içinde bakım toplantısı</span></article>
-              <article class="metric"><i class="metric-icon fa-solid fa-list-check" aria-hidden="true"></i><strong>{{ data.openActionItemCount }}</strong><span>Açık takip görevi</span></article>
-              <article class="metric overdue"><i class="metric-icon fa-solid fa-clock" aria-hidden="true"></i><strong>{{ data.overdueActionItemCount }}</strong><span>Geciken görev</span></article>
-              <article class="metric"><i class="metric-icon fa-solid fa-truck-medical" aria-hidden="true"></i><strong>{{ data.activeEmergencyCount }}</strong><span>Aktif acil durum</span></article>
+              @if (data.role === 'Doctor') { <article class="metric"><i class="metric-icon fa-solid fa-users" aria-hidden="true"></i><strong>{{ data.patientCount }}</strong><span>{{ 'Hastanız' | t }}</span></article> }
+              <article class="metric"><i class="metric-icon fa-solid fa-calendar-check" aria-hidden="true"></i><strong>{{ data.upcomingConsultationCount }}</strong><span>{{ '7 gün içinde görüşme' | t }}</span></article>
+              <article class="metric"><i class="metric-icon fa-solid fa-people-group" aria-hidden="true"></i><strong>{{ data.upcomingConferenceCount }}</strong><span>{{ '7 gün içinde bakım toplantısı' | t }}</span></article>
+              <article class="metric"><i class="metric-icon fa-solid fa-list-check" aria-hidden="true"></i><strong>{{ data.openActionItemCount }}</strong><span>{{ 'Açık takip görevi' | t }}</span></article>
+              <article class="metric overdue"><i class="metric-icon fa-solid fa-clock" aria-hidden="true"></i><strong>{{ data.overdueActionItemCount }}</strong><span>{{ 'Geciken görev' | t }}</span></article>
+              <article class="metric"><i class="metric-icon fa-solid fa-truck-medical" aria-hidden="true"></i><strong>{{ data.activeEmergencyCount }}</strong><span>{{ 'Aktif acil durum' | t }}</span></article>
             </div>
-            <p class="muted">Son güncelleme: {{ data.asOfUtc | date:'dd.MM.yyyy HH:mm' }}</p>
+            <p class="muted">{{ 'Son güncelleme:' | t }} {{ data.asOfUtc | date:'dd.MM.yyyy HH:mm' }}</p>
           </section>
 
-          <section class="chart-grid" aria-label="Gösterge grafikleri">
+          <section class="chart-grid" [attr.aria-label]="'Gösterge grafikleri' | t">
             <article class="panel chart-panel">
-              <h2>İş yükü görünümü</h2>
-              <p class="panel-intro">Görüşme, bakım ve açık görev adetleri.</p>
+              <h2>{{ 'İş yükü görünümü' | t }}</h2>
+              <p class="panel-intro">{{ 'Görüşme, bakım ve açık görev adetleri.' | t }}</p>
               <div class="bar-chart" role="img" [attr.aria-label]="barChartDescription">
                 @for (bar of chartBars; track bar.label) {
                   <div class="bar-item" [attr.aria-label]="bar.label + ': ' + bar.value">
@@ -130,17 +132,17 @@ interface DashboardTaskSlice {
                   </div>
                 }
               </div>
-              <small>Geciken görevler açık görevlerin bir alt kümesidir.</small>
+              <small>{{ 'Geciken görevler açık görevlerin bir alt kümesidir.' | t }}</small>
             </article>
             <article class="panel chart-panel">
-              <h2>Takip görevlerinin durumu</h2>
-              <p class="panel-intro">Görev durumlarının toplam içindeki yüzdesi.</p>
-              @if (taskSummaryLoading && !taskSummary) { <p role="status">Görev dağılımı yükleniyor…</p> }
-              @if (taskSummaryFailed) { <p role="alert">{{ taskSummaryError }} <button type="button" (click)="loadTaskSummary()">Yeniden dene</button></p> }
+              <h2>{{ 'Takip görevlerinin durumu' | t }}</h2>
+              <p class="panel-intro">{{ 'Görev durumlarının toplam içindeki yüzdesi.' | t }}</p>
+              @if (taskSummaryLoading && !taskSummary) { <p role="status">{{ 'Görev dağılımı yükleniyor…' | t }}</p> }
+              @if (taskSummaryFailed) { <p role="alert">{{ taskSummaryError }} <button type="button" (click)="loadTaskSummary()">{{ 'Yeniden dene' | t }}</button></p> }
               @if (taskSummary && totalTasks > 0) {
                 <div class="pie-layout">
                   <div class="pie-chart" role="img" [style.background]="taskPieBackground" [attr.aria-label]="taskPieDescription">
-                    <div class="pie-hole"><strong>{{ totalTasks }}</strong><span>toplam görev</span></div>
+                    <div class="pie-hole"><strong>{{ totalTasks }}</strong><span>{{ 'toplam görev' | t }}</span></div>
                   </div>
                   <ul class="legend">
                     @for (slice of taskSlices; track slice.status) {
@@ -150,30 +152,30 @@ interface DashboardTaskSlice {
                     }
                   </ul>
                 </div>
-                <p class="muted">Geciken açık görev: {{ taskSummary.overdueOpenItems }}</p>
+                <p class="muted">{{ 'Geciken açık görev:' | t }} {{ taskSummary.overdueOpenItems }}</p>
               } @else if (taskSummary && !taskSummaryLoading && !taskSummaryFailed) {
-                <p class="empty">Henüz takip görevi bulunmuyor.</p>
+                <p class="empty">{{ 'Henüz takip görevi bulunmuyor.' | t }}</p>
               }
             </article>
           </section>
 
           <section class="recent-grid">
             <article class="panel">
-              <div class="section-heading"><div><h2>Öncelikli takip görevleri</h2><p class="panel-intro">Açık ve devam eden görevlerden ilk 10 kayıt.</p></div><a routerLink="/care-tasks">Tüm görevler</a></div>
-              @if (!data.recentActionItems?.length) { <p class="empty">Öncelikli görev bulunmuyor.</p> }
+              <div class="section-heading"><div><h2>{{ 'Öncelikli takip görevleri' | t }}</h2><p class="panel-intro">{{ 'Açık ve devam eden görevlerden ilk 10 kayıt.' | t }}</p></div><a routerLink="/care-tasks">{{ 'Tüm görevler' | t }}</a></div>
+              @if (!data.recentActionItems?.length) { <p class="empty">{{ 'Öncelikli görev bulunmuyor.' | t }}</p> }
               <div class="recent-list">
                 @for (task of data.recentActionItems ?? []; track task.id) {
                   <article class="recent-item">
                     <strong>{{ task.description }}</strong>
                     <span class="status">{{ taskStatusLabel(task.status) }}</span>
-                    <small>{{ task.dueAt ? ('Son tarih: ' + (task.dueAt | date:'dd.MM.yyyy')) : 'Son tarih belirlenmemiş' }}</small>
+                    <small>{{ task.dueAt ? (('Son tarih:' | t) + ' ' + (task.dueAt | date:'dd.MM.yyyy')) : ('Son tarih belirlenmemiş' | t) }}</small>
                   </article>
                 }
               </div>
             </article>
             <article class="panel">
-              <div class="section-heading"><div><h2>Bakım toplantıları</h2><p class="panel-intro">Son bakım toplantılarınız.</p></div><a routerLink="/care-conferences">Toplantılara git</a></div>
-              @if (!data.recentConferences?.length) { <p class="empty">Toplantı kaydı bulunmuyor.</p> }
+              <div class="section-heading"><div><h2>{{ 'Bakım toplantıları' | t }}</h2><p class="panel-intro">{{ 'Son bakım toplantılarınız.' | t }}</p></div><a routerLink="/care-conferences">{{ 'Toplantılara git' | t }}</a></div>
+              @if (!data.recentConferences?.length) { <p class="empty">{{ 'Toplantı kaydı bulunmuyor.' | t }}</p> }
               <div class="recent-list">
                 @for (conference of data.recentConferences ?? []; track conference.id) {
                   <article class="recent-item"><strong>{{ conference.title }}</strong><time>{{ conference.scheduledAt | date:'dd.MM.yyyy HH:mm' }}</time></article>
@@ -182,10 +184,10 @@ interface DashboardTaskSlice {
             </article>
             @if (data.activeEmergencyCount > 0) {
               <article class="panel">
-                <div class="section-heading"><div><h2>Aktif acil durumlar</h2><p class="panel-intro">Açık acil durum kayıtları.</p></div><a routerLink="/emergency">Acil durumlara git</a></div>
+                <div class="section-heading"><div><h2>{{ 'Aktif acil durumlar' | t }}</h2><p class="panel-intro">{{ 'Açık acil durum kayıtları.' | t }}</p></div><a routerLink="/emergency">{{ 'Acil durumlara git' | t }}</a></div>
                 <div class="recent-list">
                   @for (incident of data.activeEmergencies ?? []; track incident.id) {
-                    <article class="recent-item"><strong>Acil durum kaydı</strong><time>{{ incident.createdAt | date:'dd.MM.yyyy HH:mm' }}</time><small>Durum kodu: {{ incident.status }}</small></article>
+                    <article class="recent-item"><strong>{{ 'Acil durum kaydı' | t }}</strong><time>{{ incident.createdAt | date:'dd.MM.yyyy HH:mm' }}</time><small>{{ 'Durum kodu:' | t }} {{ incident.status }}</small></article>
                   }
                 </div>
               </article>
@@ -194,42 +196,42 @@ interface DashboardTaskSlice {
         }
 
         <section class="panel">
-          <div class="section-heading"><div><h2>Hızlı erişim</h2><p class="panel-intro">Sık kullandığınız sayfalara buradan ulaşın.</p></div></div>
-          <h3 class="link-heading">Sağlık hizmetleri</h3>
+          <div class="section-heading"><div><h2>{{ 'Hızlı erişim' | t }}</h2><p class="panel-intro">{{ 'Sık kullandığınız sayfalara buradan ulaşın.' | t }}</p></div></div>
+          <h3 class="link-heading">{{ 'Sağlık hizmetleri' | t }}</h3>
           <div class="links">
-            <a routerLink="/profile"><i class="fa-solid fa-user" aria-hidden="true"></i> Profilim</a>
-            <a routerLink="/emergency"><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Acil durum kayıtları</a>
-            <a routerLink="/doctors"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Doktorlar</a>
-            <a routerLink="/consultations"><i class="fa-solid fa-calendar" aria-hidden="true"></i> Görüşmeler</a>
-            <a routerLink="/waitlist"><i class="fa-solid fa-clock" aria-hidden="true"></i> Görüşme bekleme listesi</a>
-            <a routerLink="/measurements"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Ölçümler</a>
-            <a routerLink="/measurement-insights"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Ölçüm analizi</a>
-            <a routerLink="/prescriptions"><i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i> Reçeteler</a>
+            <a routerLink="/profile"><i class="fa-solid fa-user" aria-hidden="true"></i> {{ 'Profilim' | t }}</a>
+            <a routerLink="/emergency"><i class="fa-solid fa-truck-medical" aria-hidden="true"></i> {{ 'Acil durum kayıtları' | t }}</a>
+            <a routerLink="/doctors"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> {{ 'Doktorlar' | t }}</a>
+            <a routerLink="/consultations"><i class="fa-solid fa-calendar" aria-hidden="true"></i> {{ 'Görüşmeler' | t }}</a>
+            <a routerLink="/waitlist"><i class="fa-solid fa-clock" aria-hidden="true"></i> {{ 'Görüşme bekleme listesi' | t }}</a>
+            <a routerLink="/measurements"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> {{ 'Ölçümler' | t }}</a>
+            <a routerLink="/measurement-insights"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> {{ 'Ölçüm analizi' | t }}</a>
+            <a routerLink="/prescriptions"><i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i> {{ 'Reçeteler' | t }}</a>
             @if (auth.session()?.role === 'Patient' || auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
-              <a routerLink="/medication-adherence"><i class="fa-solid fa-pills" aria-hidden="true"></i> İlaç kullanım günlüğü</a>
+              <a routerLink="/medication-adherence"><i class="fa-solid fa-pills" aria-hidden="true"></i> {{ 'İlaç kullanım günlüğü' | t }}</a>
             }
-            <a routerLink="/reports"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Raporlar</a>
-            <a routerLink="/notifications"><i class="fa-solid fa-bell" aria-hidden="true"></i> Bildirimler</a>
+            <a routerLink="/reports"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> {{ 'Raporlar' | t }}</a>
+            <a routerLink="/notifications"><i class="fa-solid fa-bell" aria-hidden="true"></i> {{ 'Bildirimler' | t }}</a>
             @if (auth.session()?.role === 'Patient' || auth.session()?.role === 'Admin') {
-              <a routerLink="/symptoms"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Belirtilerim</a>
+              <a routerLink="/symptoms"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> {{ 'Belirtilerim' | t }}</a>
             }
-            <a routerLink="/privacy"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Kişisel verilerim</a>
-            <a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> Ürünler</a>
-            <a routerLink="/subscriptions"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Aboneliğim</a>
+            <a routerLink="/privacy"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> {{ 'Kişisel verilerim' | t }}</a>
+            <a routerLink="/products"><i class="fa-solid fa-box" aria-hidden="true"></i> {{ 'Ürünler' | t }}</a>
+            <a routerLink="/subscriptions"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> {{ 'Aboneliğim' | t }}</a>
           </div>
           @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
-            <h3 class="link-heading">Klinik yönetim</h3>
+            <h3 class="link-heading">{{ 'Klinik yönetim' | t }}</h3>
             <div class="links">
-              <a routerLink="/patients"><i class="fa-solid fa-user" aria-hidden="true"></i> Hastalarım</a>
-              <a routerLink="/doctors"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Doktorlar</a>
-              <a routerLink="/devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Cihazlar</a>
-              <a routerLink="/iot-devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> IoT cihazlarını yönet</a>
-              <a routerLink="/dicom"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> DICOM kayıtları</a>
-              <a routerLink="/radiology"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Radyoloji</a>
-              <a routerLink="/analyses"><i class="fa-solid fa-microscope" aria-hidden="true"></i> Analizler</a>
-              <a routerLink="/care-tasks"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Takip görevleri</a>
-              <a routerLink="/care-conferences"><i class="fa-solid fa-users" aria-hidden="true"></i> Bakım toplantıları</a>
-              <a routerLink="/care-plans"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Bakım planları</a>
+              <a routerLink="/patients"><i class="fa-solid fa-user" aria-hidden="true"></i> {{ 'Hastalarım' | t }}</a>
+              <a routerLink="/doctors"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> {{ 'Doktorlar' | t }}</a>
+              <a routerLink="/devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> {{ 'Cihazlar' | t }}</a>
+              <a routerLink="/iot-devices"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> {{ 'IoT cihazlarını yönet' | t }}</a>
+              <a routerLink="/dicom"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> {{ 'DICOM kayıtları' | t }}</a>
+              <a routerLink="/radiology"><i class="fa-solid fa-file-medical" aria-hidden="true"></i> {{ 'Radyoloji' | t }}</a>
+              <a routerLink="/analyses"><i class="fa-solid fa-microscope" aria-hidden="true"></i> {{ 'Analizler' | t }}</a>
+              <a routerLink="/care-tasks"><i class="fa-solid fa-list-check" aria-hidden="true"></i> {{ 'Takip görevleri' | t }}</a>
+              <a routerLink="/care-conferences"><i class="fa-solid fa-users" aria-hidden="true"></i> {{ 'Bakım toplantıları' | t }}</a>
+              <a routerLink="/care-plans"><i class="fa-solid fa-list-check" aria-hidden="true"></i> {{ 'Bakım planları' | t }}</a>
             </div>
           }
         </section>
@@ -250,7 +252,8 @@ export class DashboardComponent implements OnInit {
   constructor(
     public readonly auth: AuthService,
     private readonly telecare: TelecareService,
-    private readonly changeDetector: ChangeDetectorRef
+    private readonly changeDetector: ChangeDetectorRef,
+    private readonly language: LanguageService
   ) {}
 
   ngOnInit(): void {
@@ -266,7 +269,7 @@ export class DashboardComponent implements OnInit {
       error: (error: unknown) => {
         this.failed = true;
         this.loading = false;
-        this.dashboardError = this.apiError(error, 'Özet bilgileri alınamadı.');
+        this.dashboardError = this.apiError(error, this.language.translate('Özet bilgileri alınamadı.'));
         this.changeDetector.markForCheck();
       }
     });
@@ -283,7 +286,7 @@ export class DashboardComponent implements OnInit {
         this.taskSummary = null;
         this.taskSummaryLoading = false;
         this.taskSummaryFailed = true;
-        this.taskSummaryError = this.apiError(error, 'Görev dağılımı alınamadı.');
+        this.taskSummaryError = this.apiError(error, this.language.translate('Görev dağılımı alınamadı.'));
         this.changeDetector.markForCheck();
       }
     });
@@ -292,11 +295,11 @@ export class DashboardComponent implements OnInit {
   get chartBars(): DashboardBar[] {
     if (!this.summary) return [];
     const values = [
-      { label: 'Görüşmeler', value: this.summary.upcomingConsultationCount },
-      { label: 'Toplantılar', value: this.summary.upcomingConferenceCount },
-      { label: 'Açık görevler', value: this.summary.openActionItemCount },
-      { label: 'Gecikenler', value: this.summary.overdueActionItemCount },
-      { label: 'Acil durumlar', value: this.summary.activeEmergencyCount }
+      { label: this.language.translate('Görüşmeler'), value: this.summary.upcomingConsultationCount },
+      { label: this.language.translate('Toplantılar'), value: this.summary.upcomingConferenceCount },
+      { label: this.language.translate('Açık görevler'), value: this.summary.openActionItemCount },
+      { label: this.language.translate('Gecikenler'), value: this.summary.overdueActionItemCount },
+      { label: this.language.translate('Acil durumlar'), value: this.summary.activeEmergencyCount }
     ];
     const max = Math.max(1, ...values.map(item => item.value));
     return values.map(item => ({
@@ -311,7 +314,7 @@ export class DashboardComponent implements OnInit {
 
   get taskSlices(): DashboardTaskSlice[] {
     const colors = ['#167d8d', '#e3a238', '#4b9b68', '#8a6ca8'];
-    const labels = ['Açık', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'];
+    const labels = ['Açık', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'].map(label => this.language.translate(label));
     const counts = [0, 1, 2, 3].map(status =>
       this.taskSummary?.statusCounts.find(item => item.status === status)?.count ?? 0);
     const total = counts.reduce((sum, count) => sum + count, 0);
@@ -340,19 +343,20 @@ export class DashboardComponent implements OnInit {
   }
 
   get taskPieDescription(): string {
-    return `Görev dağılımı: ${this.taskSlices.filter(item => item.count > 0)
-      .map(item => `${item.label} ${item.count}, ${item.percent.toFixed(0)} yüzde`).join('; ')}`;
+    return `${this.language.translate('Görev dağılımı:')} ${this.taskSlices.filter(item => item.count > 0)
+      .map(item => `${item.label} ${item.count}, ${item.percent.toFixed(0)} ${this.language.translate('yüzde')}`).join('; ')}`;
   }
 
   taskStatusLabel(status: number): string {
-    return ['Açık', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'][status] ?? 'Bilinmiyor';
+    const label = ['Açık', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'][status] ?? 'Bilinmiyor';
+    return this.language.translate(label);
   }
 
   private apiError(error: unknown, action: string): string {
-    if (!(error instanceof HttpErrorResponse)) return `${action} Beklenmeyen bir hata oluştu.`;
-    if (error.status === 0) return `${action} API sunucusuna ulaşılamıyor. Sunucunun çalıştığını kontrol edin.`;
-    if (error.status === 401) return 'Oturumunuz sona ermiş. Yeniden giriş yapın.';
-    if (error.status === 403) return 'Bu özet için hesabınızın yetkisi bulunmuyor.';
-    return `${action} Sunucu hatası (HTTP ${error.status}).`;
+    if (!(error instanceof HttpErrorResponse)) return `${action}${this.language.translate(' Beklenmeyen bir hata oluştu.')}`;
+    if (error.status === 0) return `${action}${this.language.translate(' API sunucusuna ulaşılamıyor. Sunucunun çalıştığını kontrol edin.')}`;
+    if (error.status === 401) return this.language.translate('Oturumunuz sona ermiş. Yeniden giriş yapın.');
+    if (error.status === 403) return this.language.translate('Bu özet için hesabınızın yetkisi bulunmuyor.');
+    return `${action}${this.language.translate(' Sunucu hatası (HTTP {status}).').replace('{status}', String(error.status))}`;
   }
 }

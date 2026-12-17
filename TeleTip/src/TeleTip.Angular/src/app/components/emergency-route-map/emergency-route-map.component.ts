@@ -1,5 +1,7 @@
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectorRef, Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, Input, OnChanges, OnDestroy } from '@angular/core';
 import { HubConnection, HubConnectionBuilder } from '@microsoft/signalr';
 import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
@@ -11,7 +13,7 @@ interface AmbulanceLocationUpdate { ambulanceId?: string; latitude?: number; lon
 
 @Component({
   selector: 'app-emergency-route-map',
-  imports: [DatePipe, DecimalPipe],
+  imports: [TranslatePipe, DatePipe, DecimalPipe],
   styles: [`
     .track-card { display: grid; gap: .9rem; padding: 1.15rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin: 1rem 0; }
     .track-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
@@ -33,54 +35,54 @@ interface AmbulanceLocationUpdate { ambulanceId?: string; latitude?: number; lon
     .track-actions button { padding: .45rem .85rem; border: 1px solid var(--input-border); border-radius: 8px; background: var(--button-bg); color: var(--text); font-weight: 600; font-size: .88rem; }
   `],
   template: `
-    <section class="track-card" aria-label="Canlı ambulans ve rota takibi">
+    <section class="track-card" [attr.aria-label]="&quot;Canlı ambulans ve rota takibi&quot; | t">
       <div class="track-head">
-        <h4><i class="fa-solid fa-route" aria-hidden="true"></i> Canlı Ambulans ve Rota Takibi</h4>
+        <h4><i class="fa-solid fa-route" aria-hidden="true"></i> {{ "Canlı Ambulans ve Rota Takibi" | t }}</h4>
         @if (ambulanceId && liveEnabled) {
-          <span class="live-pill"><span class="live-dot"></span> Otomatik yenileme (5 sn)</span>
+          <span class="live-pill"><span class="live-dot"></span> {{ "Otomatik yenileme (5 sn)" | t }}</span>
         } @else if (!ambulanceId) {
-          <span class="badge-wait"><i class="fa-regular fa-clock" aria-hidden="true"></i> Ambulans bekleniyor</span>
+          <span class="badge-wait"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ "Ambulans bekleniyor" | t }}</span>
         }
       </div>
 
       @if (trackingFailed) {
-        <p role="alert">Ambulans konumu yüklenemedi. Gösterilen bilgilerin güncel olduğunu varsaymayın.</p>
+        <p role="alert">{{ "Ambulans konumu yüklenemedi. Gösterilen bilgilerin güncel olduğunu varsaymayın." | t }}</p>
       }
       @if (!ambulanceId) {
-        <p class="muted">Bu olaya henüz ambulans atanmadığı için rota çizilemiyor.</p>
+        <p class="muted">{{ "Bu olaya henüz ambulans atanmadığı için rota çizilemiyor." | t }}</p>
       } @else {
         @if (previewAmbulance) {
-          <p>Yönettiğiniz olaylarda araç görevi bulunamadı. Son bilinen konum gösteriliyor; bu çizim bir yol haritası değildir.</p>
+          <p>{{ "Yönettiğiniz olaylarda araç görevi bulunamadı. Son bilinen konum gösteriliyor; bu çizim bir yol haritası değildir." | t }}</p>
         }
         @if (ambulance?.locationIsStale) {
-          <p role="alert">Araç konumu eski; canlı konum olarak değerlendirmeyin.</p>
+          <p role="alert">{{ "Araç konumu eski; canlı konum olarak değerlendirmeyin." | t }}</p>
         }
         <div class="eta-grid">
           @if (!previewAmbulance) {
           <div class="eta-box">
-            <small>Tahmini Kalan Süre</small>
-            <strong>{{ etaMinutes !== null ? etaMinutes + ' dk' : 'Kullanılamıyor' }}</strong>
+            <small>{{ "Tahmini Kalan Süre" | t }}</small>
+            <strong>{{ etaMinutes !== null ? etaMinutes + (" dk" | t) : ("Kullanılamıyor" | t) }}</strong>
           </div>
           <div class="eta-box">
-            <small>Kalan Mesafe</small>
-            <strong>{{ distanceKm !== null ? (distanceKm | number:'1.1-2') + ' km' : 'Kullanılamıyor' }}</strong>
+            <small>{{ "Kalan Mesafe" | t }}</small>
+            <strong>{{ distanceKm !== null ? (distanceKm | number:'1.1-2') + ' km' : ("Kullanılamıyor" | t) }}</strong>
           </div>
           }
           <div class="eta-box">
-            <small>Ambulans</small>
-            <strong>{{ ambulance ? ambulance.plateNumber : 'Yükleniyor…' }}</strong>
+            <small>{{ "Ambulans" | t }}</small>
+            <strong>{{ ambulance ? ambulance.plateNumber : ("Yükleniyor…" | t) }}</strong>
           </div>
           <div class="eta-box">
-            <small>Son Güncelleme</small>
+            <small>{{ "Son Güncelleme" | t }}</small>
             <strong>{{ lastUpdatedAt ? (lastUpdatedAt | date:'HH:mm:ss') : '—' }}</strong>
           </div>
           @if (ambulance) {
-            <div class="eta-box"><small>Son bilinen koordinatlar</small><strong>{{ ambulance.latitude }}, {{ ambulance.longitude }}</strong></div>
+            <div class="eta-box"><small>{{ "Son bilinen koordinatlar" | t }}</small><strong>{{ ambulance.latitude }}, {{ ambulance.longitude }}</strong></div>
           }
         </div>
 
         <div class="map-wrap">
-          <svg class="route-svg" viewBox="0 0 640 320" role="img" aria-label="Ambulans rota haritası">
+          <svg class="route-svg" viewBox="0 0 640 320" role="img" [attr.aria-label]="&quot;Ambulans rota haritası&quot; | t">
             <defs>
               <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
                 <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e3c4e" stroke-width="1"/>
@@ -101,7 +103,7 @@ interface AmbulanceLocationUpdate { ambulanceId?: string; latitude?: number; lon
               <g [attr.transform]="'translate(' + pt.x + ',' + pt.y + ')'">
                 <circle class="patient-pulse" cx="0" cy="0" r="12" fill="#f97316"/>
                 <circle cx="0" cy="0" r="9" fill="#ea580c" stroke="#fff" stroke-width="2.5"/>
-                <text x="0" y="-16" text-anchor="middle" fill="#fed7aa" font-size="11" font-weight="700">HASTA</text>
+                <text x="0" y="-16" text-anchor="middle" fill="#fed7aa" font-size="11" font-weight="700">{{ "HASTA" | t }}</text>
               </g>
             }
 
@@ -115,7 +117,7 @@ interface AmbulanceLocationUpdate { ambulanceId?: string; latitude?: number; lon
                 <circle cx="10" cy="11" r="4" fill="#1e293b" stroke="#fff" stroke-width="1.5"/>
                 <rect x="-4" y="-16" width="8" height="4" rx="1.5" fill="#ef4444"/>
                 <text x="0" y="29" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">
-                  {{ ambulance?.plateNumber || 'AMBULANS' }}
+                  {{ ambulance?.plateNumber || ("AMBULANS" | t) }}
                 </text>
               </g>
             }
@@ -124,19 +126,19 @@ interface AmbulanceLocationUpdate { ambulanceId?: string; latitude?: number; lon
 
         <div class="track-actions">
           <button type="button" (click)="refresh()" [disabled]="refreshing">
-            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> {{ refreshing ? 'Güncelleniyor…' : 'Şimdi güncelle' }}
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> {{ refreshing ? ("Güncelleniyor…" | t) : ("Şimdi güncelle" | t) }}
           </button>
           <button type="button" (click)="toggleLive()">
             <i class="fa-solid" [class.fa-pause]="liveEnabled" [class.fa-play]="!liveEnabled" aria-hidden="true"></i>
-            {{ liveEnabled ? 'Otomatik takibi duraklat' : 'Otomatik takibi başlat' }}
+            {{ liveEnabled ? ("Otomatik takibi duraklat" | t) : ("Otomatik takibi başlat" | t) }}
           </button>
           @if (demoMode && ambulance) {
             <button type="button" (click)="stepAmbulance()" [disabled]="refreshing">
-              <i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Ambulansı 1 adım ilerlet
+              <i class="fa-solid fa-truck-medical" aria-hidden="true"></i> {{ "Ambulansı 1 adım ilerlet" | t }}
             </button>
           }
           @if (routeSourceNote) {
-            <small class="muted">{{ routeSourceNote }}</small>
+            <small class="muted">{{ routeSourceNote | t }}</small>
           }
         </div>
       }
@@ -144,6 +146,7 @@ interface AmbulanceLocationUpdate { ambulanceId?: string; latitude?: number; lon
   `
 })
 export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
+  private readonly language = inject(LanguageService);
   @Input() incident: EmergencyIncident | null = null;
   @Input() previewAmbulance: EmergencyAmbulance | null = null;
   @Input() demoMode = false;
@@ -309,11 +312,11 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
     if (this.routeData) {
       this.distanceKm = this.routeData.distanceKilometers;
       this.etaMinutes = Math.max(1, Math.round(this.routeData.estimatedArrivalMinutes));
-      this.routeSourceNote = `Rota kaynağı: ${this.routeData.mapProvider}`;
+      this.routeSourceNote = `${this.language.translate('Rota kaynağı:')} ${this.demoMode ? this.language.translate('Canlı Demo Simülasyonu') : this.routeData.mapProvider}`;
     } else {
       this.distanceKm = null;
       this.etaMinutes = null;
-      this.routeSourceNote = this.incident ? 'Rota bilgisi alınamadı; çizim yalnızca şematiktir.' : 'Yalnızca son bilinen araç konumu gösteriliyor.';
+      this.routeSourceNote = this.incident ? this.language.translate('Rota bilgisi alınamadı; çizim yalnızca şematiktir.') : this.language.translate('Yalnızca son bilinen araç konumu gösteriliyor.');
     }
 
     const allLons = coords.map(c => c[0]).concat(pLon, ...(aLon !== null ? [aLon] : []));
@@ -476,14 +479,14 @@ export class EmergencyRouteMapComponent implements OnChanges, OnDestroy {
       durationSeconds: minutes * 60,
       estimatedArrivalMinutes: minutes,
       geometry: { type: 'LineString', coordinates: remainingCoords },
-      mapProvider: 'Canlı Demo Simülasyonu',
+      mapProvider: this.language.translate('Canlı Demo Simülasyonu'),
       disclaimer: ''
     };
     this.lastUpdatedAt = new Date();
     this.recalculateMap();
     if (minutes === 0) {
       this.etaMinutes = 0;
-      this.routeSourceNote = 'Ambulans hasta konumuna ulaştı! (Simülasyon başa saracak)';
+      this.routeSourceNote = this.language.translate('Ambulans hasta konumuna ulaştı! (Simülasyon başa saracak)');
     }
     this.changeDetector.markForCheck();
   }

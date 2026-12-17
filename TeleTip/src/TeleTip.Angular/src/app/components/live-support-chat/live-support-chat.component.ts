@@ -3,6 +3,8 @@ import { ChangeDetectorRef, Component, ElementRef, EventEmitter, OnDestroy, Outp
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { LanguageService } from '../../services/language.service';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 
 interface SupportLink {
   label: string;
@@ -24,7 +26,7 @@ interface ChatEntry {
 
 @Component({
   selector: 'app-live-support-chat',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, TranslatePipe],
   styles: [`
     .chat-panel {
       position: fixed;
@@ -132,31 +134,31 @@ interface ChatEntry {
     <section #panel class="chat-panel" [class.expanded]="expanded"
       [style.left.px]="posX" [style.top.px]="posY"
       [style.right]="posX === null ? null : 'auto'" [style.bottom]="posY === null ? null : 'auto'"
-      role="dialog" aria-label="Teletıp Canlı Yardım">
+      role="dialog" [attr.aria-label]="'Teletıp Canlı Yardım' | t">
       <header class="chat-header" (pointerdown)="startDrag($event)">
         <div class="chat-brand">
           <span class="chat-avatar"><i class="fa-solid fa-headset" aria-hidden="true"></i></span>
           <div class="chat-title">
-            <strong>Teletıp Canlı Yardım</strong>
-            <span class="chat-status"><span class="dot"></span> Çevrimiçi · Akıllı Yönlendirme</span>
+            <strong>{{ 'Teletıp Canlı Yardım' | t }}</strong>
+            <span class="chat-status"><span class="dot"></span> {{ 'Çevrimiçi · Akıllı Yönlendirme' | t }}</span>
           </div>
         </div>
         <div class="header-actions">
-          <button type="button" class="icon-btn" (click)="expanded = !expanded" [attr.aria-label]="expanded ? 'Küçült' : 'Genişlet'" title="Genişlet / Küçült">
+          <button type="button" class="icon-btn" (click)="expanded = !expanded" [attr.aria-label]="(expanded ? 'Küçült' : 'Genişlet') | t" [title]="'Genişlet / Küçült' | t">
             <i class="fa-solid" [class.fa-compress]="expanded" [class.fa-expand]="!expanded" aria-hidden="true"></i>
           </button>
-          <button type="button" class="icon-btn" (click)="resetChat()" aria-label="Sohbeti temizle" title="Sohbeti temizle">
+          <button type="button" class="icon-btn" (click)="resetChat()" [attr.aria-label]="'Sohbeti temizle' | t" [title]="'Sohbeti temizle' | t">
             <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
           </button>
-          <button type="button" class="icon-btn" (click)="closed.emit()" aria-label="Kapat" title="Kapat">
+          <button type="button" class="icon-btn" (click)="closed.emit()" [attr.aria-label]="'Kapat' | t" [title]="'Kapat' | t">
             <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
       </header>
 
-      <div class="category-bar" role="tablist" aria-label="Yardım kategorileri">
+      <div class="category-bar" role="tablist" [attr.aria-label]="'Yardım kategorileri' | t">
         @for (cat of categories; track cat) {
-          <button type="button" class="cat-btn" [class.active]="selectedCategory === cat" (click)="showCategory(cat)">{{ cat }}</button>
+          <button type="button" class="cat-btn" [class.active]="selectedCategory === cat" (click)="showCategory(cat)">{{ cat | t }}</button>
         }
       </div>
 
@@ -169,7 +171,7 @@ interface ChatEntry {
                 @for (link of entry.links; track link.route) {
                   <button type="button" class="nav-chip" (click)="go(link.route)">
                     <i class="fa-solid" [class]="link.icon" aria-hidden="true"></i>
-                    {{ link.label }}
+                    {{ link.label | t }}
                   </button>
                 }
               </div>
@@ -178,19 +180,19 @@ interface ChatEntry {
           </div>
         }
         @if (typing) {
-          <div class="msg bot"><div class="bubble">Canlı destek yanıtlıyor…</div></div>
+          <div class="msg bot"><div class="bubble">{{ 'Canlı destek yanıtlıyor…' | t }}</div></div>
         }
       </div>
 
       <div class="quick-row">
         @for (prompt of activeQuickReplies; track prompt) {
-          <button type="button" class="quick-chip" (click)="ask(prompt)">{{ prompt }}</button>
+          <button type="button" class="quick-chip" (click)="ask(prompt)">{{ prompt | t }}</button>
         }
       </div>
 
       <form class="chat-input" (ngSubmit)="send()">
-        <input name="chatDraft" [(ngModel)]="draft" placeholder="Nereye gitmek veya ne yapmak istiyorsunuz?" autocomplete="off">
-        <button type="submit" class="send-btn" [disabled]="!draft.trim()">Gönder</button>
+        <input name="chatDraft" [(ngModel)]="draft" [placeholder]="'Nereye gitmek veya ne yapmak istiyorsunuz?' | t" autocomplete="off">
+        <button type="submit" class="send-btn" [disabled]="!draft.trim()">{{ 'Gönder' | t }}</button>
       </form>
     </section>
   `
@@ -267,7 +269,8 @@ export class LiveSupportChatComponent implements OnDestroy {
   constructor(
     private readonly auth: AuthService,
     private readonly router: Router,
-    private readonly changeDetector: ChangeDetectorRef
+    private readonly changeDetector: ChangeDetectorRef,
+    private readonly language: LanguageService
   ) {
     this.resetChat();
   }
@@ -292,8 +295,10 @@ export class LiveSupportChatComponent implements OnDestroy {
   resetChat(): void {
     const user = this.auth.session();
     const greeting = user
-      ? `Merhaba ${user.firstName}! Teletıp Canlı Yardım'a hoş geldiniz (${user.role} oturumu). Gitmek istediğiniz sayfayı yazabilir veya aşağıdaki kategorilerden seçebilirsiniz.`
-      : `Merhaba! Teletıp Canlı Yardım'a hoş geldiniz. Size uygun sayfaya anında geçmek için sorunuzu yazın veya bir kategori seçin.`;
+      ? this.language.translate('Merhaba {name}! Teletıp Canlı Yardım’a hoş geldiniz ({role} oturumu). Gitmek istediğiniz sayfayı yazabilir veya aşağıdaki kategorilerden seçebilirsiniz.')
+        .replace('{name}', user.firstName)
+        .replace('{role}', user.role)
+      : this.language.translate('Merhaba! Teletıp Canlı Yardım’a hoş geldiniz. Size uygun sayfaya anında geçmek için sorunuzu yazın veya bir kategori seçin.');
     this.entries = [{
       id: this.nextId++,
       sender: 'bot',
@@ -311,22 +316,21 @@ export class LiveSupportChatComponent implements OnDestroy {
     this.entries.push({
       id: this.nextId++,
       sender: 'bot',
-      text: `${category} kategorisindeki sayfalar:`,
+      text: `${this.language.translate(category)} ${this.language.translate('kategorisindeki sayfalar:')}`,
       time: new Date(),
       links
     });
   }
 
   ask(prompt: string): void {
-    this.draft = prompt;
-    this.send();
+    this.send(prompt, true);
   }
 
-  send(): void {
-    const query = this.draft.trim();
+  send(prompt = this.draft, localizePrompt = false): void {
+    const query = prompt.trim();
     if (!query) return;
     this.draft = '';
-    this.entries.push({ id: this.nextId++, sender: 'user', text: query, time: new Date() });
+    this.entries.push({ id: this.nextId++, sender: 'user', text: localizePrompt ? this.language.translate(query) : query, time: new Date() });
     this.typing = true;
     this.changeDetector.markForCheck();
 
@@ -347,7 +351,7 @@ export class LiveSupportChatComponent implements OnDestroy {
       return {
         id: this.nextId++,
         sender: 'bot',
-        text: 'Uygulamadaki tüm sayfalara aşağıdan tek tıkla gidebilirsiniz:',
+        text: this.language.translate('Uygulamadaki tüm sayfalara aşağıdan tek tıkla gidebilirsiniz:'),
         time: new Date(),
         links: this.allLinks
       };
@@ -360,11 +364,11 @@ export class LiveSupportChatComponent implements OnDestroy {
     );
 
     if (matches.length > 0) {
-      const summary = matches.slice(0, 4).map(item => `• ${item.label}: ${item.description}`).join('\n');
+      const summary = matches.slice(0, 4).map(item => `• ${this.language.translate(item.label)}: ${this.language.translate(item.description)}`).join('\n');
       return {
         id: this.nextId++,
         sender: 'bot',
-        text: `İsteğinizle eşleşen bölümleri buldum:\n${summary}`,
+        text: `${this.language.translate('İsteğinizle eşleşen bölümleri buldum:')}\n${summary}`,
         time: new Date(),
         links: matches.slice(0, 6)
       };
@@ -373,7 +377,7 @@ export class LiveSupportChatComponent implements OnDestroy {
     return {
       id: this.nextId++,
       sender: 'bot',
-      text: 'Tam eşleşme bulamadım; ancak görüşme, abonelik, ölçüm, radyoloji, acil durum veya QR giriş gibi konularda size yardımcı olabilirim. İsterseniz aşağıdaki hızlı bağlantılardan devam edebilirsiniz:',
+      text: this.language.translate('Tam eşleşme bulamadım; ancak görüşme, abonelik, ölçüm, radyoloji, acil durum veya QR giriş gibi konularda size yardımcı olabilirim. İsterseniz aşağıdaki hızlı bağlantılardan devam edebilirsiniz:'),
       time: new Date(),
       links: [this.allLinks[1], this.allLinks[9], this.allLinks[19], this.allLinks[22], this.allLinks[25]]
     };

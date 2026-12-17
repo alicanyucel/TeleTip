@@ -1,5 +1,7 @@
+import { LanguageService } from '../../services/language.service';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
@@ -13,54 +15,54 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-waitlist',
-  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
-    <a routerLink="/dashboard">← Genel bakış</a>
-    <h1>Görüşme bekleme listesi</h1>
+    <a routerLink="/dashboard">{{ '← Genel bakış' | t }}</a>
+    <h1>{{ 'Görüşme bekleme listesi' | t }}</h1>
     @if (auth.session()?.role === 'Patient') {
       <section class="form-card">
-        <h2>Bekleme listesine katıl</h2>
+        <h2>{{ 'Bekleme listesine katıl' | t }}</h2>
         @if (doctorsFailed) {
-          <p role="alert">Doktorlar yüklenemedi. <button type="button" (click)="loadDoctors()">Tekrar dene</button></p>
+          <p role="alert">{{ 'Doktorlar yüklenemedi.' | t }} <button type="button" (click)="loadDoctors()">{{ 'Tekrar dene' | t }}</button></p>
         }
         <form #joinForm="ngForm" (ngSubmit)="joinForm.valid && join()">
-          <label>Doktor
+          <label>{{ 'Doktor' | t }}
             <select name="doctor" [(ngModel)]="doctorId" required>
-              <option value="">Doktor seçin</option>
+              <option value="">{{ 'Doktor seçin' | t }}</option>
               @for (doctor of doctors; track doctor.id) {
                 <option [value]="doctor.id">{{ doctor.firstName }} {{ doctor.lastName }} · {{ doctor.specialization }}</option>
               }
             </select>
           </label>
-          <label>Uygunluk başlangıcı<input type="datetime-local" name="from" [(ngModel)]="availableFrom" required></label>
-          <label>Uygunluk bitişi<input type="datetime-local" name="until" [(ngModel)]="availableUntil" required></label>
-          <button type="submit" class="primary" [disabled]="joinForm.invalid || saving || doctorsFailed">Listeye katıl</button>
+          <label>{{ 'Uygunluk başlangıcı' | t }}<input type="datetime-local" name="from" [(ngModel)]="availableFrom" required></label>
+          <label>{{ 'Uygunluk bitişi' | t }}<input type="datetime-local" name="until" [(ngModel)]="availableUntil" required></label>
+          <button type="submit" class="primary" [disabled]="joinForm.invalid || saving || doctorsFailed">{{ 'Listeye katıl' | t }}</button>
         </form>
       </section>
     }
-    @if (loading) { <p>Liste yükleniyor…</p> }
+    @if (loading) { <p>{{ 'Liste yükleniyor…' | t }}</p> }
     <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(entries | search:query:['patientId', 'doctorId']).length" />
-    @if (failed) { <p role="alert">Liste yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
-    @if (!loading && !failed && entries.length === 0) { <p>Bekleme listesinde kayıt bulunmuyor.</p> }
+    @if (failed) { <p role="alert">{{ 'Liste yüklenemedi.' | t }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
+    @if (!loading && !failed && entries.length === 0) { <p>{{ 'Bekleme listesinde kayıt bulunmuyor.' | t }}</p> }
     @for (entry of (entries | search:query:['patientId', 'doctorId'] | paginate:searchPage); track entry.id) {
       <article class="card">
-        <p>{{ auth.session()?.role === 'Patient' ? 'Doktor' : 'Hasta' }}: {{ auth.session()?.role === 'Patient' ? entry.doctorId : entry.patientId }}</p>
-        <p>Uygunluk: {{ entry.availableFromUtc | date:'dd.MM.yyyy HH:mm' }} – {{ entry.availableUntilUtc | date:'dd.MM.yyyy HH:mm' }}</p>
-        <p>Durum: {{ statusLabel(entry.status) }}</p>
+        <p>{{ auth.session()?.role === 'Patient' ? ('Doktor' | t) : ('Hasta' | t) }}: {{ auth.session()?.role === 'Patient' ? entry.doctorId : entry.patientId }}</p>
+        <p>{{ 'Uygunluk:' | t }} {{ entry.availableFromUtc | date:'dd.MM.yyyy HH:mm' }} – {{ entry.availableUntilUtc | date:'dd.MM.yyyy HH:mm' }}</p>
+        <p>{{ 'Durum:' | t }} {{ statusLabel(entry.status) }}</p>
         @if (entry.offeredScheduledAtUtc && entry.status === 1) {
-          <p>Teklif: {{ entry.offeredScheduledAtUtc | date:'dd.MM.yyyy HH:mm' }}</p>
-          <p>Teklifin son geçerlilik zamanı: {{ entry.offerExpiresAtUtc | date:'dd.MM.yyyy HH:mm' }}</p>
+          <p>{{ 'Teklif:' | t }} {{ entry.offeredScheduledAtUtc | date:'dd.MM.yyyy HH:mm' }}</p>
+          <p>{{ 'Teklifin son geçerlilik zamanı:' | t }} {{ entry.offerExpiresAtUtc | date:'dd.MM.yyyy HH:mm' }}</p>
         }
         @if (auth.session()?.role === 'Patient' && entry.status === 1) {
-          <button type="button" [disabled]="saving" (click)="accept(entry.id)">Teklifi kabul et</button>
+          <button type="button" [disabled]="saving" (click)="accept(entry.id)">{{ 'Teklifi kabul et' | t }}</button>
         }
         @if (auth.session()?.role === 'Patient' && (entry.status === 0 || entry.status === 1)) {
-          <button type="button" [disabled]="saving" (click)="cancel(entry.id)">Kaydı iptal et</button>
+          <button type="button" [disabled]="saving" (click)="cancel(entry.id)">{{ 'Kaydı iptal et' | t }}</button>
         }
         @if (auth.session()?.role === 'Doctor' && canOffer(entry)) {
           <form #offerForm="ngForm" (ngSubmit)="offerForm.valid && offer(entry.id, offerTime.value)">
-            <label>Teklif edilecek tarih ve saat<input #offerTime type="datetime-local" name="offerTime" ngModel required></label>
-            <button type="submit" [disabled]="offerForm.invalid || saving">Saat teklif et</button>
+            <label>{{ 'Teklif edilecek tarih ve saat' | t }}<input #offerTime type="datetime-local" name="offerTime" ngModel required></label>
+            <button type="submit" [disabled]="offerForm.invalid || saving">{{ 'Saat teklif et' | t }}</button>
           </form>
         }
       </article>
@@ -68,6 +70,7 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
   `
 })
 export class WaitlistComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   entries: WaitlistEntry[] = [];
   query = '';
   searchPage = 1;
@@ -114,33 +117,33 @@ export class WaitlistComponent implements OnInit {
     const until = new Date(this.availableUntil);
     if (!this.doctorId || !Number.isFinite(from.getTime()) || !Number.isFinite(until.getTime()) ||
         from.getTime() <= Date.now() || until.getTime() <= from.getTime()) {
-      this.toastr.error('Gelecekte başlayan geçerli bir uygunluk aralığı ve doktor seçin.');
+      this.toastr.error(this.language.translate('Gelecekte başlayan geçerli bir uygunluk aralığı ve doktor seçin.'));
       return;
     }
     this.mutate(this.api.joinWaitlist({
       doctorId: this.doctorId, availableFrom: from.toISOString(), availableUntil: until.toISOString()
-    }), 'Bekleme listesine katıldınız.');
+    }), this.language.translate('Bekleme listesine katıldınız.'));
   }
 
   offer(id: string, value: string): void {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) {
-      this.toastr.error('Geçerli bir tarih ve saat seçin.');
+      this.toastr.error(this.language.translate('Geçerli bir tarih ve saat seçin.'));
       return;
     }
-    this.mutate(this.api.offerWaitlistSlot(id, date.toISOString()), 'Saat teklifi gönderildi.');
+    this.mutate(this.api.offerWaitlistSlot(id, date.toISOString()), this.language.translate('Saat teklifi gönderildi.'));
   }
 
   accept(id: string): void {
-    this.mutate(this.api.acceptWaitlistOffer(id), 'Teklif kabul edildi ve görüşme oluşturuldu.');
+    this.mutate(this.api.acceptWaitlistOffer(id), this.language.translate('Teklif kabul edildi ve görüşme oluşturuldu.'));
   }
 
   cancel(id: string): void {
-    this.mutate(this.api.cancelWaitlistEntry(id), 'Bekleme listesi kaydı iptal edildi.');
+    this.mutate(this.api.cancelWaitlistEntry(id), this.language.translate('Bekleme listesi kaydı iptal edildi.'));
   }
 
   statusLabel(status: number): string {
-    return ['Bekliyor', 'Teklif edildi', 'Kabul edildi', 'İptal edildi'][status] ?? `Bilinmeyen durum: ${status}`;
+    return [this.language.translate('Bekliyor'), this.language.translate('Teklif edildi'), this.language.translate('Kabul edildi'), this.language.translate('İptal edildi')][status] ?? `${this.language.translate('Bilinmeyen durum:')} ${status}`;
   }
 
   canOffer(entry: WaitlistEntry): boolean {

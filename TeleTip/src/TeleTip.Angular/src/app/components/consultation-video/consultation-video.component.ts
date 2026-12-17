@@ -1,3 +1,5 @@
+import { LanguageService } from '../../services/language.service';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 import { ChangeDetectorRef, Component, ElementRef, Input, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { AuthService } from '../../services/auth.service';
 import { ConsultationRealtimeService } from '../../services/consultation-realtime.service';
@@ -6,18 +8,19 @@ const iceServers: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 @Component({
   selector: 'app-consultation-video',
+  imports: [TranslatePipe],
   template: `
     <section class="card" aria-labelledby="video-heading">
-      <h2 id="video-heading">Görüntülü görüşme</h2>
-      @if (mediaError) { <p role="alert">{{ mediaError }}</p> }
+      <h2 id="video-heading">{{ 'Görüntülü görüşme' | t }}</h2>
+      @if (mediaError) { <p role="alert">{{ mediaError | t }}</p> }
       <div class="video-grid">
-        <figure><video #localVideo autoplay playsinline muted aria-label="Sizin görüntünüz"></video><figcaption>Siz</figcaption></figure>
-        <figure><video #remoteVideo autoplay playsinline aria-label="Diğer katılımcının görüntüsü"></video><figcaption>Diğer katılımcı</figcaption></figure>
+        <figure><video #localVideo autoplay playsinline muted [attr.aria-label]="('Sizin görüntünüz' | t)"></video><figcaption>{{ 'Siz' | t }}</figcaption></figure>
+        <figure><video #remoteVideo autoplay playsinline [attr.aria-label]="('Diğer katılımcının görüntüsü' | t)"></video><figcaption>{{ 'Diğer katılımcı' | t }}</figcaption></figure>
       </div>
       <p role="status">{{ statusText }}</p>
       <div class="toolbar">
-        <button type="button" (click)="toggleMicrophone()">{{ micEnabled ? 'Mikrofonu kapat' : 'Mikrofonu aç' }}</button>
-        <button type="button" (click)="toggleCamera()">{{ cameraEnabled ? 'Kamerayı kapat' : 'Kamerayı aç' }}</button>
+        <button type="button" (click)="toggleMicrophone()">{{ micEnabled ? ('Mikrofonu kapat' | t) : ('Mikrofonu aç' | t) }}</button>
+        <button type="button" (click)="toggleCamera()">{{ cameraEnabled ? ('Kamerayı kapat' | t) : ('Kamerayı aç' | t) }}</button>
       </div>
     </section>
   `,
@@ -27,6 +30,7 @@ const iceServers: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
   `]
 })
 export class ConsultationVideoComponent implements OnInit, OnDestroy {
+  private readonly language = inject(LanguageService);
   @Input({ required: true }) consultationId!: string;
   @ViewChild('localVideo', { static: true }) private localVideo!: ElementRef<HTMLVideoElement>;
   @ViewChild('remoteVideo', { static: true }) private remoteVideo!: ElementRef<HTMLVideoElement>;
@@ -41,7 +45,8 @@ export class ConsultationVideoComponent implements OnInit, OnDestroy {
   private remotePresent = false;
   private destroyed = false;
   mediaError = '';
-  statusText = 'Kamera ve mikrofon hazırlanıyor…';
+  private statusKey = 'Kamera ve mikrofon hazırlanıyor…';
+  get statusText(): string { return this.language.translate(this.statusKey); }
   micEnabled = true;
   cameraEnabled = true;
 
@@ -226,7 +231,7 @@ export class ConsultationVideoComponent implements OnInit, OnDestroy {
   }
 
   private setStatus(text: string): void {
-    this.statusText = text;
+    this.statusKey = text;
     this.changeDetector.markForCheck();
   }
 }

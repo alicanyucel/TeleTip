@@ -4,37 +4,37 @@
       <div class="footer-brand">
         <a routerLink="/" class="brand">
           <span class="brand-icon"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i></span>
-          <span>Teletıp</span>
+          <span>{{ 'Teletıp' | t }}</span>
         </a>
-        <p>Sağlığınıza dair görüşmelerinizi ve kayıtlarınızı tek bir yerde takip edin.</p>
+        <p>{{ 'Sağlığınıza dair görüşmelerinizi ve kayıtlarınızı tek bir yerde takip edin.' | t }}</p>
       </div>
 
-      <nav class="footer-nav" aria-label="Alt bilgi menüsü">
-        <h2>Hızlı bağlantılar</h2>
-        <a routerLink="/dashboard">Genel bakış <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+      <nav class="footer-nav" [attr.aria-label]="'Alt bilgi menüsü' | t">
+        <h2>{{ 'Hızlı bağlantılar' | t }}</h2>
+        <a routerLink="/dashboard">{{ 'Genel bakış' | t }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         @if (auth.session(); as user) {
           @if (user.role !== 'Operator') {
-            <a routerLink="/consultations">Görüşmeler <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-            <a routerLink="/notifications">Bildirimler <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a routerLink="/consultations">{{ 'Görüşmeler' | t }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a routerLink="/notifications">{{ 'Bildirimler' | t }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           }
         } @else {
-          <a routerLink="/login">Giriş yap <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-          <a routerLink="/register">Hesap oluştur <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a routerLink="/login">{{ 'Giriş yap' | t }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a routerLink="/register">{{ 'Hesap oluştur' | t }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         }
       </nav>
 
       <div class="care-note">
         <span class="note-icon"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></span>
         <div>
-          <h2>Önemli hatırlatma</h2>
-          <p>Teletıp acil sağlık hizmetlerinin yerine geçmez. Acil durumlarda 112'yi arayın.</p>
+          <h2>{{ 'Önemli hatırlatma' | t }}</h2>
+          <p>{{ "Teletıp acil sağlık hizmetlerinin yerine geçmez. Acil durumlarda 112'yi arayın." | t }}</p>
         </div>
       </div>
     </div>
 
     <div class="footer-bottom">
       <span>© 2026 Teletıp</span>
-      <span>Ali Can Yücel tarafından yazılmıştır.</span>
+      <span>{{ 'Ali Can Yücel tarafından yazılmıştır.' | t }}</span>
     </div>
   </div>
 </footer>

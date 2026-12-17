@@ -1,5 +1,7 @@
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { forkJoin } from 'rxjs';
@@ -14,7 +16,7 @@ import { EmergencyCapsuleIssueComponent } from '../emergency-capsule-issue/emerg
 
 @Component({
   selector: 'app-emergency-incident-details',
-  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent, EmergencyCapsuleIssueComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent, EmergencyRouteMapComponent, EmergencyCapsuleIssueComponent],
   styles: [`
     .incident-card { display: grid; gap: 1rem; border-radius: 12px; }
     .incident-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
@@ -34,80 +36,80 @@ import { EmergencyCapsuleIssueComponent } from '../emergency-capsule-issue/emerg
     <section class="card incident-card">
       <div class="incident-head">
         <div>
-          <h3><i class="fa-solid fa-kit-medical" aria-hidden="true"></i> Olay Ayrıntıları</h3>
-          <div class="incident-id">Kayıt No: {{ incident.id }}</div>
+          <h3><i class="fa-solid fa-kit-medical" aria-hidden="true"></i> {{ "Olay Ayrıntıları" | t }}</h3>
+          <div class="incident-id">{{ "Kayıt No:" | t }} {{ incident.id }}</div>
         </div>
-        <span class="incident-disclaimer"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 112'ye bildirim değildir</span>
+        <span class="incident-disclaimer"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ "112'ye bildirim değildir" | t }}</span>
       </div>
 
       <app-emergency-route-map [incident]="incident" />
 
       <div class="toolbar">
         <button type="button" [disabled]="busy || loading" (click)="loadHistory()">
-          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Olay ve konum geçmişini getir
+          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> {{ "Olay ve konum geçmişini getir" | t }}
         </button>
         @if (incident.status < 4) {
           <button type="button" [disabled]="busy" (click)="changeStatus(5)">
-            <i class="fa-solid fa-xmark" aria-hidden="true"></i> {{ incident.ambulanceId ? 'Olayı ve görevi iptal et' : 'Kaydı iptal et' }}
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i> {{ incident.ambulanceId ? ("Olayı ve görevi iptal et" | t) : ("Kaydı iptal et" | t) }}
           </button>
         }
         @if (auth.session()?.role === 'Admin' && incident.status === 2 && incident.ambulanceId) {
           <button type="button" [disabled]="busy" (click)="cancelAssignment()">
-            <i class="fa-solid fa-truck-medical" aria-hidden="true"></i> Yalnızca ambulans görevini iptal et
+            <i class="fa-solid fa-truck-medical" aria-hidden="true"></i> {{ "Yalnızca ambulans görevini iptal et" | t }}
           </button>
         }
         @if (auth.session()?.role !== 'Patient' && incident.status === 2) {
           <button type="button" [disabled]="busy" (click)="changeStatus(3)">
-            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> Varışı kaydet
+            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> {{ "Varışı kaydet" | t }}
           </button>
         }
         @if (auth.session()?.role !== 'Patient' && incident.status === 3) {
           <button type="button" [disabled]="busy" (click)="changeStatus(4)">
-            <i class="fa-solid fa-check" aria-hidden="true"></i> Kaydı tamamla
+            <i class="fa-solid fa-check" aria-hidden="true"></i> {{ "Kaydı tamamla" | t }}
           </button>
         }
       </div>
       @if (auth.session()?.role === 'Patient' && incident.status < 4) {
         <app-emergency-capsule-issue [incidentId]="incident.id" [incidentOpen]="incident.status < 4" />
         <form class="form-card" #locationForm="ngForm" (ngSubmit)="locationForm.valid && updateLocation()">
-          <h4>Konumu güncelle</h4>
-          <label>Enlem<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>
-          <label>Boylam<input type="number" step="any" name="longitude" [(ngModel)]="longitude" min="-180" max="180" required></label>
-          <label>Hassasiyet (metre, isteğe bağlı)<input type="number" step="any" name="accuracy" [(ngModel)]="accuracy" min="0"></label>
-          <button type="submit" [disabled]="busy || locationForm.invalid">Konumu kaydet</button>
+          <h4>{{ "Konumu güncelle" | t }}</h4>
+          <label>{{ "Enlem" | t }}<input type="number" step="any" name="latitude" [(ngModel)]="latitude" min="-90" max="90" required></label>
+          <label>{{ "Boylam" | t }}<input type="number" step="any" name="longitude" [(ngModel)]="longitude" min="-180" max="180" required></label>
+          <label>{{ "Hassasiyet (metre, isteğe bağlı)" | t }}<input type="number" step="any" name="accuracy" [(ngModel)]="accuracy" min="0"></label>
+          <button type="submit" [disabled]="busy || locationForm.invalid">{{ "Konumu kaydet" | t }}</button>
         </form>
       }
       @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
         <div class="toolbar">
-          <button type="button" [disabled]="busy" (click)="loadProfile()">Paylaşıma açık acil profili getir</button>
+          <button type="button" [disabled]="busy" (click)="loadProfile()">{{ "Paylaşıma açık acil profili getir" | t }}</button>
           @if (incident.status < 4) {
-            <button type="button" [disabled]="busy" (click)="acknowledge()">Görevi aldığımı kaydet</button>
-            <button type="button" [disabled]="busy" (click)="escalate()">Eskalasyon kaydet</button>
+            <button type="button" [disabled]="busy" (click)="acknowledge()">{{ "Görevi aldığımı kaydet" | t }}</button>
+            <button type="button" [disabled]="busy" (click)="escalate()">{{ "Eskalasyon kaydet" | t }}</button>
           }
         </div>
         @if (profile; as item) {
           <div class="profile-box">
-            <div><small class="muted">Hasta</small><div><strong>{{ item.firstName }} {{ item.lastName }}</strong></div></div>
-            <div><small class="muted">Alerjiler</small><div>{{ item.allergies || 'Belirtilmemiş' }}</div></div>
-            <div><small class="muted">İlaçlar</small><div>{{ item.medications || 'Belirtilmemiş' }}</div></div>
-            <div><small class="muted">Sağlık durumu</small><div>{{ item.conditions || 'Belirtilmemiş' }}</div></div>
-            <div><small class="muted">Acil durum yakını</small><div>{{ item.emergencyContactName || 'Belirtilmemiş' }} · {{ item.emergencyContactPhone || 'Belirtilmemiş' }}</div></div>
+            <div><small class="muted">{{ "Hasta" | t }}</small><div><strong>{{ item.firstName }} {{ item.lastName }}</strong></div></div>
+            <div><small class="muted">{{ "Alerjiler" | t }}</small><div>{{ item.allergies || ("Belirtilmemiş" | t) }}</div></div>
+            <div><small class="muted">{{ "İlaçlar" | t }}</small><div>{{ item.medications || ("Belirtilmemiş" | t) }}</div></div>
+            <div><small class="muted">{{ "Sağlık durumu" | t }}</small><div>{{ item.conditions || ("Belirtilmemiş" | t) }}</div></div>
+            <div><small class="muted">{{ "Acil durum yakını" | t }}</small><div>{{ item.emergencyContactName || ("Belirtilmemiş" | t) }} · {{ item.emergencyContactPhone || ("Belirtilmemiş" | t) }}</div></div>
           </div>
         }
       }
-      @if (loading) { <p class="muted">Geçmiş yükleniyor…</p> }
-      @if (historyFailed) { <p role="alert">Geçmiş yüklenemedi. Tekrar deneyin.</p> }
+      @if (loading) { <p class="muted">{{ "Geçmiş yükleniyor…" | t }}</p> }
+      @if (historyFailed) { <p role="alert">{{ "Geçmiş yüklenemedi. Tekrar deneyin." | t }}</p> }
       @if (historyLoaded) {
         <div class="history-grid">
           <section class="history-panel">
-            <h4><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Konum geçmişi</h4>
-            <app-search-box label="Konum geçmişinde ara" [(query)]="locationQuery" [(page)]="locationPage" [paginate]="true" [pageSize]="historyPageSize"
+            <h4><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ "Konum geçmişi" | t }}</h4>
+            <app-search-box [label]="&quot;Konum geçmişinde ara&quot; | t" [(query)]="locationQuery" [(page)]="locationPage" [paginate]="true" [pageSize]="historyPageSize"
               [count]="(locations | search:locationQuery:['latitude', 'longitude', 'createdAt']).length" />
-            @if (locations.length === 0) { <p class="muted">Konum kaydı yok.</p> }
+            @if (locations.length === 0) { <p class="muted">{{ "Konum kaydı yok." | t }}</p> }
             @for (item of (locations | search:locationQuery:['latitude', 'longitude', 'createdAt'] | paginate:locationPage:true:historyPageSize); track item.id) {
               <article class="timeline-item">
                 <div class="timeline-top">
-                  <span class="source-tag">{{ item.source === 0 ? 'Hasta' : 'Ambulans' }}</span>
+                  <span class="source-tag">{{ item.source === 0 ? ("Hasta" | t) : ("Ambulans" | t) }}</span>
                   <time class="muted">{{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }}</time>
                 </div>
                 <div class="timeline-body">{{ item.latitude }}, {{ item.longitude }}</div>
@@ -116,17 +118,17 @@ import { EmergencyCapsuleIssueComponent } from '../emergency-capsule-issue/emerg
           </section>
 
           <section class="history-panel">
-            <h4><i class="fa-solid fa-list-ul" aria-hidden="true"></i> İşlem geçmişi</h4>
-            <app-search-box label="İşlem geçmişinde ara" [(query)]="eventQuery" [(page)]="eventPage" [paginate]="true" [pageSize]="historyPageSize"
+            <h4><i class="fa-solid fa-list-ul" aria-hidden="true"></i> {{ "İşlem geçmişi" | t }}</h4>
+            <app-search-box [label]="&quot;İşlem geçmişinde ara&quot; | t" [(query)]="eventQuery" [(page)]="eventPage" [paginate]="true" [pageSize]="historyPageSize"
               [count]="(events | search:eventQuery:['displayDetails', 'createdAt']).length" />
-            @if (events.length === 0) { <p class="muted">İşlem kaydı yok.</p> }
+            @if (events.length === 0) { <p class="muted">{{ "İşlem kaydı yok." | t }}</p> }
             @for (item of (events | search:eventQuery:['displayDetails', 'createdAt'] | paginate:eventPage:true:historyPageSize); track item.id) {
               <article class="timeline-item">
                 <div class="timeline-top">
-                  <span class="source-tag">Olay</span>
+                  <span class="source-tag">{{ "Olay" | t }}</span>
                   <time class="muted">{{ item.createdAt | date:'dd.MM.yyyy HH:mm:ss' }}</time>
                 </div>
-                <div class="timeline-body">{{ item.displayDetails }}</div>
+                <div class="timeline-body">{{ eventDetails(item) }}</div>
               </article>
             }
           </section>
@@ -136,6 +138,7 @@ import { EmergencyCapsuleIssueComponent } from '../emergency-capsule-issue/emerg
   `
 })
 export class EmergencyIncidentDetailsComponent implements OnChanges {
+  private readonly language = inject(LanguageService);
   @Input({ required: true }) incident!: EmergencyIncident;
   @Output() changed = new EventEmitter<void>();
   readonly historyPageSize = 5;
@@ -185,17 +188,18 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
       error: () => { this.loading = false; if (this.revision === revision) this.historyFailed = true; this.changeDetector.markForCheck(); }
     });
   }
-  private eventDetails(event: EmergencyEvent): string {
+  eventDetails(event: EmergencyEvent): string {
     const details = event.details;
     if (!details) {
-      return [
+      const description = [
         'Acil kayıt oluşturuldu.', 'Kayıt operatör tarafından üstlenildi.', 'Ambulans atandı.',
         'Hasta konumu güncellendi.', 'Ambulans konumu güncellendi.', 'Ambulans durumu değiştirildi.',
         'Kayıt durumu değiştirildi.', 'Operatör görevi aldığını bildirdi.', 'Ambulans görevi aldığını bildirdi.',
         'Eskalasyon kaydedildi.', 'Acil durum profiline erişildi.', 'Uygulama içi devir bilgileri paylaşıldı.',
         'Tek kullanımlık acil durum devir bağlantısı oluşturuldu.', 'Tek kullanımlık acil durum devir bağlantısı kullanıldı.',
         'Ambulans görevi iptal edildi.'
-      ][event.type] ?? `Bilinmeyen olay türü: ${event.type}`;
+      ][event.type];
+      return description ? this.language.translate(description) : `${this.language.translate('Bilinmeyen olay türü:')} ${event.type}`;
     }
     if (event.type === 9) return details;
 
@@ -212,14 +216,14 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
       'Assigned operator explicitly confirmed sharing a minimal emergency handoff with authenticated in-app incident participants.': 'Atanan operatör, gerekli acil durum devir bilgilerinin uygulamadaki yetkili katılımcılarla paylaşılmasını onayladı.',
       'A single-use emergency handoff capsule was redeemed; no token or profile values were recorded.': 'Tek kullanımlık acil durum devir bağlantısı kullanıldı; anahtar veya profil bilgileri kaydedilmedi.'
     };
-    if (Object.prototype.hasOwnProperty.call(fixed, details)) return fixed[details];
+    if (Object.prototype.hasOwnProperty.call(fixed, details)) return this.language.translate(fixed[details]);
 
     const dispatch = /^Ambulance (.+) dispatched; route: (.+)$/.exec(details);
-    if (dispatch) return `${dispatch[1]} plakalı ambulans atandı; rota: ${dispatch[2]}`;
+    if (dispatch) return this.language.translate('{0} plakalı ambulans atandı; rota: {1}').replace('{0}', () => dispatch[1]).replace('{1}', () => dispatch[2]);
     const cancellation = /^Ambulance assignment cancelled: (.+)\. Incident remains open\.$/.exec(details);
-    if (cancellation) return `Ambulans görevi iptal edildi: ${cancellation[1]}. Kayıt açık kalıyor.`;
+    if (cancellation) return this.language.translate('Ambulans görevi iptal edildi: {0}. Kayıt açık kalıyor.').replace('{0}', () => cancellation[1]);
     const capsule = /^Patient explicitly issued a one-time emergency handoff capsule expiring at (.+)\.$/.exec(details);
-    if (capsule) return `Hasta, geçerlilik süresi ${capsule[1]} tarihinde dolan tek kullanımlık acil durum devir bağlantısı oluşturdu.`;
+    if (capsule) return this.language.translate('Hasta, geçerlilik süresi {0} tarihinde dolan tek kullanımlık acil durum devir bağlantısı oluşturdu.').replace('{0}', () => capsule[1]);
 
     const incidentStates: Record<string, string> = {
       Requested: 'bekliyor', OperatorAssigned: 'operatör üstlendi', Dispatched: 'ambulans atandı',
@@ -228,14 +232,17 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
     const status = /^Incident status changed from (\w+) to (\w+)\.$/.exec(details);
     if (status && Object.prototype.hasOwnProperty.call(incidentStates, status[1]) &&
         Object.prototype.hasOwnProperty.call(incidentStates, status[2])) {
-      return `Kayıt durumu "${incidentStates[status[1]]}" durumundan "${incidentStates[status[2]]}" durumuna değiştirildi.`;
+      return this.language.translate('Kayıt durumu "{0}" durumundan "{1}" durumuna değiştirildi.')
+        .replace('{0}', () => this.language.translate(incidentStates[status[1]]))
+        .replace('{1}', () => this.language.translate(incidentStates[status[2]]));
     }
     const ambulanceStates: Record<string, string> = {
       Available: 'müsait', Dispatched: 'görevde', OnScene: 'olay yerinde', Returning: 'dönüşte', Offline: 'çevrim dışı'
     };
     const ambulanceStatus = /^Ambulance status changed to (\w+)\.$/.exec(details);
     if (ambulanceStatus && Object.prototype.hasOwnProperty.call(ambulanceStates, ambulanceStatus[1])) {
-      return `Ambulans durumu "${ambulanceStates[ambulanceStatus[1]]}" olarak değiştirildi.`;
+      return this.language.translate('Ambulans durumu "{0}" olarak değiştirildi.')
+        .replace('{0}', () => this.language.translate(ambulanceStates[ambulanceStatus[1]]));
     }
     return details;
   }
@@ -245,28 +252,28 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
     if (latitude === null || longitude === null || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
         latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
         (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0))) {
-      this.toastr.error('Geçerli konum ve hassasiyet girin.');
+      this.toastr.error(this.language.translate('Geçerli konum ve hassasiyet girin.'));
       return;
     }
     this.busy = true;
     this.api.updateLocation(this.incident.id, { latitude, longitude, accuracyMeters: accuracy }).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Uygulamadaki konum kaydedildi.'); this.changed.emit(); this.changeDetector.markForCheck(); },
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Uygulamadaki konum kaydedildi.')); this.changed.emit(); this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
   async changeStatus(status: 3 | 4 | 5): Promise<void> {
     const id = this.incident.id;
     const revision = this.revision;
-    const label = status === 3 ? 'Varış kaydı oluştur' : status === 4 ? 'Kaydı tamamla' : 'Kaydı iptal et';
+    const label = status === 3 ? this.language.translate('Varış kaydı oluştur') : status === 4 ? this.language.translate('Kaydı tamamla') : this.language.translate('Kaydı iptal et');
     const text = status === 5 && this.incident.ambulanceId
-      ? 'Olay kapatılır ve ambulans dönüşte işaretlenir. Gerçek ekiple ayrıca iletişim kurun; bu işlem 112 bildirimi değildir.'
-      : 'Bu işlem yalnızca uygulama içindeki durumu değiştirir.';
+      ? this.language.translate('Olay kapatılır ve ambulans dönüşte işaretlenir. Gerçek ekiple ayrıca iletişim kurun; bu işlem 112 bildirimi değildir.')
+      : this.language.translate('Bu işlem yalnızca uygulama içindeki durumu değiştirir.');
     const result = await Swal.fire({ title: `${label}?`, text,
-      icon: 'warning', showCancelButton: true, confirmButtonText: label, cancelButtonText: 'Vazgeç' });
+      icon: 'warning', showCancelButton: true, confirmButtonText: label, cancelButtonText: this.language.translate('Vazgeç') });
     if (!result.isConfirmed || this.busy || this.revision !== revision) return;
     this.busy = true;
     this.api.updateIncidentStatus(id, status).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Uygulama içi durum güncellendi.'); this.changed.emit(); this.changeDetector.markForCheck(); },
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Uygulama içi durum güncellendi.')); this.changed.emit(); this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
@@ -274,15 +281,15 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
     const id = this.incident.id;
     const revision = this.revision;
     const result = await Swal.fire({
-      title: 'Yalnızca ambulans görevi iptal edilsin mi?',
-      text: 'Olay açık kalır, ambulans dönüşte işaretlenir. Gerçek ekiple ayrıca iletişim kurun; bu işlem 112 bildirimi değildir.',
-      icon: 'warning', showCancelButton: true, confirmButtonText: 'Görevi iptal et', cancelButtonText: 'Vazgeç'
+      title: this.language.translate('Yalnızca ambulans görevi iptal edilsin mi?'),
+      text: this.language.translate('Olay açık kalır, ambulans dönüşte işaretlenir. Gerçek ekiple ayrıca iletişim kurun; bu işlem 112 bildirimi değildir.'),
+      icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Görevi iptal et'), cancelButtonText: this.language.translate('Vazgeç')
     });
     if (!result.isConfirmed || this.busy || this.revision !== revision) return;
     this.busy = true;
     this.api.cancelAmbulanceAssignment(id).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Ambulans görevi iptal edildi; olay açık kaldı.'); this.changed.emit(); this.changeDetector.markForCheck(); },
-      error: () => { this.busy = false; this.toastr.error('Görev durumu doğrulanamadı. Tekrar denemeden önce kayıtları kontrol edin.'); this.changed.emit(); this.changeDetector.markForCheck(); }
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Ambulans görevi iptal edildi; olay açık kaldı.')); this.changed.emit(); this.changeDetector.markForCheck(); },
+      error: () => { this.busy = false; this.toastr.error(this.language.translate('Görev durumu doğrulanamadı. Tekrar denemeden önce kayıtları kontrol edin.')); this.changed.emit(); this.changeDetector.markForCheck(); }
     });
   }
   loadProfile(): void {
@@ -299,21 +306,21 @@ export class EmergencyIncidentDetailsComponent implements OnChanges {
     if (this.busy) return;
     this.busy = true;
     this.api.acknowledge(this.incident.id).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Görev alındı kaydedildi.'); this.changeDetector.markForCheck(); },
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Görev alındı kaydedildi.')); this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
   async escalate(): Promise<void> {
     const id = this.incident.id;
     const revision = this.revision;
-    const result = await Swal.fire({ title: 'Eskalasyon gerekçesi', input: 'textarea',
-      inputAttributes: { maxlength: '500' }, showCancelButton: true, confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç' });
+    const result = await Swal.fire({ title: this.language.translate('Eskalasyon gerekçesi'), input: 'textarea',
+      inputAttributes: { maxlength: '500' }, showCancelButton: true, confirmButtonText: this.language.translate('Kaydet'), cancelButtonText: this.language.translate('Vazgeç') });
     if (!result.isConfirmed || this.busy || this.revision !== revision) return;
     const reason = typeof result.value === 'string' ? result.value.trim() : '';
-    if (!reason || reason.length > 500) { this.toastr.error('1–500 karakterlik gerekçe girin.'); return; }
+    if (!reason || reason.length > 500) { this.toastr.error(this.language.translate('1–500 karakterlik gerekçe girin.')); return; }
     this.busy = true;
     this.api.escalate(id, reason).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Eskalasyon uygulama içinde kaydedildi.'); this.changeDetector.markForCheck(); },
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Eskalasyon uygulama içinde kaydedildi.')); this.changeDetector.markForCheck(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }

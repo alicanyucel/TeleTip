@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TimeoutError, timeout } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { ErrorService } from '../../services/error.service';
+import { LanguageService } from '../../services/language.service';
 
 @Component({
   selector: 'app-login',
@@ -33,6 +34,7 @@ export class LoginComponent implements OnDestroy {
     private readonly changeDetector: ChangeDetectorRef,
     private readonly router: Router,
     private readonly route: ActivatedRoute,
+    private readonly language: LanguageService,
   ) {}
 
   ngOnDestroy(): void {
@@ -82,7 +84,7 @@ export class LoginComponent implements OnDestroy {
           });
         } catch {
           this.qrDataUrl = '';
-          this.qrError = 'QR kodu görüntüsü oluşturulamadı. Yeniden deneyin.';
+          this.qrError = this.language.translate('QR kodu görüntüsü oluşturulamadı. Yeniden deneyin.');
           this.qrLoading = false;
           this.qrExpired = true;
           this.changeDetector.markForCheck();
@@ -134,13 +136,13 @@ export class LoginComponent implements OnDestroy {
   }
 
   private qrRequestError(error: unknown): string {
-    if (error instanceof TimeoutError) return 'QR oturumu API’den zamanında yanıt alamadı. Sunucuyu kontrol edip yeniden deneyin.';
+    if (error instanceof TimeoutError) return this.language.translate('QR oturumu API’den zamanında yanıt alamadı. Sunucuyu kontrol edip yeniden deneyin.');
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 0) return 'API sunucusuna ulaşılamıyor. Sunucuyu kontrol edip yeniden deneyin.';
-      if (error.status === 429) return 'Çok fazla QR isteği gönderildi. Biraz bekleyip yeniden deneyin.';
-      return `QR oturumu oluşturulamadı (HTTP ${error.status}). Yeniden deneyin.`;
+      if (error.status === 0) return this.language.translate('API sunucusuna ulaşılamıyor. Sunucuyu kontrol edip yeniden deneyin.');
+      if (error.status === 429) return this.language.translate('Çok fazla QR isteği gönderildi. Biraz bekleyip yeniden deneyin.');
+      return this.language.translate('QR oturumu oluşturulamadı (HTTP {status}). Yeniden deneyin.').replace('{status}', String(error.status));
     }
-    return 'QR oturumu oluşturulamadı. Yeniden deneyin.';
+    return this.language.translate('QR oturumu oluşturulamadı. Yeniden deneyin.');
   }
 
   private stopPolling(): void {

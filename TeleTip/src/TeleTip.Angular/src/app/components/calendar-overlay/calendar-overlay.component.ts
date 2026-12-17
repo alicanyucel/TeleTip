@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 
 interface CalendarDay {
   day: number;
@@ -10,7 +11,7 @@ interface CalendarDay {
 
 @Component({
   selector: 'app-calendar-overlay',
-  imports: [FormsModule],
+  imports: [FormsModule, TranslatePipe],
   styles: [`
     .cal-backdrop { position: fixed; inset: 0; z-index: 1300; }
     .cal-popup {
@@ -50,10 +51,10 @@ interface CalendarDay {
       <div class="cal-backdrop" (click)="close()"></div>
       <div #popup class="cal-popup" [style.left.px]="left" [style.top.px]="top" (click)="$event.stopPropagation()">
         <div class="cal-head">
-          <button type="button" class="cal-nav" (click)="shiftMonth(-1)" aria-label="Önceki ay">‹</button>
+          <button type="button" class="cal-nav" (click)="shiftMonth(-1)" [attr.aria-label]="'Önceki ay' | t">‹</button>
           <select class="cal-select" [(ngModel)]="viewMonth" (ngModelChange)="buildGrid()">
             @for (m of months; track $index) {
-              <option [ngValue]="$index">{{ m }}</option>
+              <option [ngValue]="$index">{{ m | t }}</option>
             }
           </select>
           <select class="cal-select" [(ngModel)]="viewYear" (ngModelChange)="buildGrid()">
@@ -61,11 +62,11 @@ interface CalendarDay {
               <option [ngValue]="y">{{ y }}</option>
             }
           </select>
-          <button type="button" class="cal-nav" (click)="shiftMonth(1)" aria-label="Sonraki ay">›</button>
+          <button type="button" class="cal-nav" (click)="shiftMonth(1)" [attr.aria-label]="'Sonraki ay' | t">›</button>
         </div>
 
         <div class="cal-weekdays">
-          <span>Pt</span><span>Sa</span><span>Ça</span><span>Pe</span><span>Cu</span><span>Ct</span><span>Pa</span>
+          <span>{{ 'Pt' | t }}</span><span>{{ 'Sa' | t }}</span><span>{{ 'Ça' | t }}</span><span>{{ 'Pe' | t }}</span><span>{{ 'Cu' | t }}</span><span>{{ 'Ct' | t }}</span><span>{{ 'Pa' | t }}</span>
         </div>
 
         <div class="cal-days">
@@ -81,7 +82,7 @@ interface CalendarDay {
 
         @if (withTime) {
           <div class="cal-time">
-            <span>Saat</span>
+            <span>{{ 'Saat' | t }}</span>
             <div class="cal-time-inputs">
               <select [(ngModel)]="hour" (ngModelChange)="applySelection()">
                 @for (h of hours; track h) { <option [ngValue]="h">{{ pad(h) }}</option> }
@@ -95,9 +96,9 @@ interface CalendarDay {
         }
 
         <div class="cal-foot">
-          <button type="button" (click)="selectToday()">Bugün</button>
-          <button type="button" (click)="clear()">Temizle</button>
-          <button type="button" class="cal-ok" (click)="close()">Tamam</button>
+          <button type="button" (click)="selectToday()">{{ 'Bugün' | t }}</button>
+          <button type="button" (click)="clear()">{{ 'Temizle' | t }}</button>
+          <button type="button" class="cal-ok" (click)="close()">{{ 'Tamam' | t }}</button>
         </div>
       </div>
     }

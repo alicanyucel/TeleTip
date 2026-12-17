@@ -1,5 +1,7 @@
+import { LanguageService } from '../../services/language.service';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { ConsultationWorkflowService, ReadinessChecklist, ReadinessRequest } from '../../services/consultation-workflow.service';
@@ -18,43 +20,44 @@ const EMPTY_CHECKLIST: ReadinessRequest = {
 
 @Component({
   selector: 'app-consultation-readiness',
-  imports: [DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
     <section>
-      <h2>Görüşme hazırlık kontrolü</h2>
-      <p>Yalnızca gerçekten kontrol ettiğiniz maddeleri işaretleyin. Bu kayıt hukuki onamı veya klinik değerlendirmenin yapıldığını kanıtlamaz.</p>
+      <h2>{{ 'Görüşme hazırlık kontrolü' | t }}</h2>
+      <p>{{ 'Yalnızca gerçekten kontrol ettiğiniz maddeleri işaretleyin. Bu kayıt hukuki onamı veya klinik değerlendirmenin yapıldığını kanıtlamaz.' | t }}</p>
       @if (status === 0 || status === 1) {
         <form class="form-card" (ngSubmit)="save()">
-          <label><input type="checkbox" name="identity" [(ngModel)]="checklist.patientIdentityConfirmed"> Hasta kimliği kontrol edildi</label>
-          <label><input type="checkbox" name="location" [(ngModel)]="checklist.patientLocationConfirmed"> Hastanın konumu kontrol edildi</label>
-          <label><input type="checkbox" name="privacy" [(ngModel)]="checklist.privacyAndAbilityToSpeakConfirmed"> Mahremiyet ve konuşma imkânı kontrol edildi</label>
-          <label><input type="checkbox" name="emergency" [(ngModel)]="checklist.emergencyPlanReviewed"> Acil durum planı gözden geçirildi</label>
-          <label><input type="checkbox" name="records" [(ngModel)]="checklist.relevantRecordsReviewed"> İlgili kayıtlar gözden geçirildi</label>
-          <label><input type="checkbox" name="connection" [(ngModel)]="checklist.audioVideoConnectionChecked"> Ses ve görüntü bağlantısı kontrol edildi</label>
-          <button type="submit" [disabled]="saving || loading || saveFailed">Kontrol kaydı oluştur</button>
+          <label><input type="checkbox" name="identity" [(ngModel)]="checklist.patientIdentityConfirmed"> {{ 'Hasta kimliği kontrol edildi' | t }}</label>
+          <label><input type="checkbox" name="location" [(ngModel)]="checklist.patientLocationConfirmed"> {{ 'Hastanın konumu kontrol edildi' | t }}</label>
+          <label><input type="checkbox" name="privacy" [(ngModel)]="checklist.privacyAndAbilityToSpeakConfirmed"> {{ 'Mahremiyet ve konuşma imkânı kontrol edildi' | t }}</label>
+          <label><input type="checkbox" name="emergency" [(ngModel)]="checklist.emergencyPlanReviewed"> {{ 'Acil durum planı gözden geçirildi' | t }}</label>
+          <label><input type="checkbox" name="records" [(ngModel)]="checklist.relevantRecordsReviewed"> {{ 'İlgili kayıtlar gözden geçirildi' | t }}</label>
+          <label><input type="checkbox" name="connection" [(ngModel)]="checklist.audioVideoConnectionChecked"> {{ 'Ses ve görüntü bağlantısı kontrol edildi' | t }}</label>
+          <button type="submit" [disabled]="saving || loading || saveFailed">{{ 'Kontrol kaydı oluştur' | t }}</button>
         </form>
       }
-      @if (saveFailed) { <p role="alert">Kayıt sonucu doğrulanamadı. Tekrar göndermeden önce geçmişi kontrol edin.</p> }
-      <button type="button" [disabled]="loading || saving" (click)="load()">Kontrol geçmişini getir</button>
-      @if (loading) { <p>Geçmiş yükleniyor…</p> }
-      @if (failed) { <p role="alert">Kontrol geçmişi yüklenemedi.</p> }
-      @if (loaded && history.length === 0) { <p>Kontrol kaydı yok.</p> }
+      @if (saveFailed) { <p role="alert">{{ 'Kayıt sonucu doğrulanamadı. Tekrar göndermeden önce geçmişi kontrol edin.' | t }}</p> }
+      <button type="button" [disabled]="loading || saving" (click)="load()">{{ 'Kontrol geçmişini getir' | t }}</button>
+      @if (loading) { <p>{{ 'Geçmiş yükleniyor…' | t }}</p> }
+      @if (failed) { <p role="alert">{{ 'Kontrol geçmişi yüklenemedi.' | t }}</p> }
+      @if (loaded && history.length === 0) { <p>{{ 'Kontrol kaydı yok.' | t }}</p> }
       @if (loaded) {
-        <app-search-box label="Kontrol geçmişinde ara" [(query)]="query" [(page)]="searchPage" [paginate]="true"
+        <app-search-box [label]="('Kontrol geçmişinde ara' | t)" [(query)]="query" [(page)]="searchPage" [paginate]="true"
           [count]="(history | search:query:['reviewedAtUtc']).length" />
       }
       @for (item of (history | search:query:['reviewedAtUtc'] | paginate:searchPage); track item.id) {
         <article class="card">
-          <p>{{ item.reviewedAtUtc | date:'dd.MM.yyyy HH:mm' }} · Sürüm {{ item.checklistVersion }}</p>
-          <p>Kimlik: {{ answer(item.patientIdentityConfirmed) }} · Konum: {{ answer(item.patientLocationConfirmed) }}</p>
-          <p>Mahremiyet: {{ answer(item.privacyAndAbilityToSpeakConfirmed) }} · Acil durum planı: {{ answer(item.emergencyPlanReviewed) }}</p>
-          <p>Kayıtlar: {{ answer(item.relevantRecordsReviewed) }} · Ses/görüntü: {{ answer(item.audioVideoConnectionChecked) }}</p>
+          <p>{{ item.reviewedAtUtc | date:'dd.MM.yyyy HH:mm' }} · {{ 'Sürüm' | t }} {{ item.checklistVersion }}</p>
+          <p>{{ 'Kimlik:' | t }} {{ answer(item.patientIdentityConfirmed) }} · {{ 'Konum:' | t }} {{ answer(item.patientLocationConfirmed) }}</p>
+          <p>{{ 'Mahremiyet:' | t }} {{ answer(item.privacyAndAbilityToSpeakConfirmed) }} · {{ 'Acil durum planı:' | t }} {{ answer(item.emergencyPlanReviewed) }}</p>
+          <p>{{ 'Kayıtlar:' | t }} {{ answer(item.relevantRecordsReviewed) }} · {{ 'Ses/görüntü:' | t }} {{ answer(item.audioVideoConnectionChecked) }}</p>
         </article>
       }
     </section>
   `
 })
 export class ConsultationReadinessComponent implements OnChanges {
+  private readonly language = inject(LanguageService);
   @Input({ required: true }) consultationId = '';
   @Input({ required: true }) status = 0;
   checklist: ReadinessRequest = { ...EMPTY_CHECKLIST };
@@ -78,7 +81,7 @@ export class ConsultationReadinessComponent implements OnChanges {
     this.failed = false;
     if (changes['consultationId']) { this.checklist = { ...EMPTY_CHECKLIST }; this.saveFailed = false; }
   }
-  answer(value: boolean): string { return value ? 'İşaretlendi' : 'İşaretlenmedi'; }
+  answer(value: boolean): string { return value ? this.language.translate('İşaretlendi') : this.language.translate('İşaretlenmedi'); }
   load(): void {
     if (this.loading || this.saving) return;
     this.loading = true; this.failed = false; this.loaded = false; this.history = [];
@@ -101,7 +104,7 @@ export class ConsultationReadinessComponent implements OnChanges {
         this.saving = false;
         if (revision === this.revision) {
           this.checklist = { ...EMPTY_CHECKLIST };
-          this.toastr.success('Hazırlık kontrolü kaydedildi.');
+          this.toastr.success(this.language.translate('Hazırlık kontrolü kaydedildi.'));
           this.load();
         }
         this.changeDetector.markForCheck();

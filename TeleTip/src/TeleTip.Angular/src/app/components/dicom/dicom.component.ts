@@ -11,63 +11,65 @@ import { TelecareService } from '../../services/telecare.service';
 import { SearchPipe } from '../../pipe/search.pipe';
 import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
 
 @Component({
   selector: 'app-dicom',
-  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, TranslatePipe],
   template: `
-    <a routerLink="/dashboard">← Genel bakış</a>
-    <h1>DICOM kayıtları</h1>
-    <p>Bu ekran görüntüleyici veya tanı aracı değildir.</p>
+    <a routerLink="/dashboard">← {{ 'Genel bakış' | t }}</a>
+    <h1>{{ 'DICOM kayıtları' | t }}</h1>
+    <p>{{ 'Bu ekran görüntüleyici veya tanı aracı değildir.' | t }}</p>
     <form class="form-card" #uploadForm="ngForm" (ngSubmit)="uploadForm.valid && upload()">
-      <h2>DICOM dosyası yükle</h2>
+      <h2>{{ 'DICOM dosyası yükle' | t }}</h2>
       @if (auth.session()?.role === 'Doctor') {
-        @if (patientsFailed) { <p role="alert">Hasta listesi yüklenemedi. <button type="button" (click)="loadPatients()">Tekrar dene</button></p> }
-        <label>Hasta<select name="patientId" [(ngModel)]="patientId" required>
-          <option value="">Hasta seçin</option>
+        @if (patientsFailed) { <p role="alert">{{ 'Hasta listesi yüklenemedi.' | t }} <button type="button" (click)="loadPatients()">{{ 'Tekrar dene' | t }}</button></p> }
+        <label>{{ 'Hasta' | t }}<select name="patientId" [(ngModel)]="patientId" required>
+          <option value="">{{ 'Hasta seçin' | t }}</option>
           @for (patient of patients; track patient.id) {
             <option [value]="patient.id">{{ patient.firstName }} {{ patient.lastName }}</option>
           }
         </select></label>
       }
-      <label>DICOM dosyası<input #fileInput type="file" accept=".dcm,application/dicom" (change)="chooseFile($event)"></label>
-      <p>En fazla 100 MiB; sunucu dosya biçimini doğrular.</p>
-      <button type="submit" [disabled]="busy || !file || uploadForm.invalid || patientsFailed">Yükle</button>
+      <label>{{ 'DICOM dosyası' | t }}<input #fileInput type="file" accept=".dcm,application/dicom" (change)="chooseFile($event)"></label>
+      <p>{{ 'En fazla 100 MiB; sunucu dosya biçimini doğrular.' | t }}</p>
+      <button type="submit" [disabled]="busy || !file || uploadForm.invalid || patientsFailed">{{ 'Yükle' | t }}</button>
     </form>
-    @if (loading) { <p>Kayıtlar yükleniyor…</p> }
+    @if (loading) { <p>{{ 'Kayıtlar yükleniyor…' | t }}</p> }
     <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes']).length" />
-    @if (failed) { <p role="alert">Kayıtlar yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
-    @if (!loading && !failed && studies.length === 0) { <p>DICOM kaydı bulunamadı.</p> }
+    @if (failed) { <p role="alert">{{ 'Kayıtlar yüklenemedi.' | t }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
+    @if (!loading && !failed && studies.length === 0) { <p>{{ 'DICOM kaydı bulunamadı.' | t }}</p> }
     @for (study of (studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes'] | paginate:searchPage); track study.id) {
       <article class="card list-item">
         <strong>{{ study.originalFileName }}</strong>
-        <span>Kayıt numarası: {{ study.id }}</span>
-        <span>{{ study.modality || 'Modalite belirtilmemiş' }} · {{ study.status }}</span>
-        <span>{{ study.studyDescription || 'Çalışma açıklaması yok' }}</span>
+        <span>{{ 'Kayıt numarası' | t }}: {{ study.id }}</span>
+        <span>{{ study.modality || ('Modalite belirtilmemiş' | t) }} · {{ study.status }}</span>
+        <span>{{ study.studyDescription || ('Çalışma açıklaması yok' | t) }}</span>
         <time>{{ study.createdAt | date:'dd.MM.yyyy HH:mm' }}</time>
-        @if (study.clinicalNotes) { <p>Doktor notu: {{ study.clinicalNotes }}</p> }
+        @if (study.clinicalNotes) { <p>{{ 'Doktor notu' | t }}: {{ study.clinicalNotes }}</p> }
         <div class="toolbar">
-          <button type="button" [disabled]="busy" (click)="showDetails(study)">Ayrıntıları getir</button>
-          <button type="button" [disabled]="busy" (click)="download(study)">Dosyayı indir</button>
+          <button type="button" [disabled]="busy" (click)="showDetails(study)">{{ 'Ayrıntıları getir' | t }}</button>
+          <button type="button" [disabled]="busy" (click)="download(study)">{{ 'Dosyayı indir' | t }}</button>
           @if (auth.session()?.role === 'Doctor') {
-            <button type="button" [disabled]="busy" (click)="editNotes(study)">Notu düzenle</button>
+            <button type="button" [disabled]="busy" (click)="editNotes(study)">{{ 'Notu düzenle' | t }}</button>
           }
-          <button type="button" [disabled]="busy" (click)="analyze(study)">Metadata yorumunu iste</button>
-          <button type="button" [disabled]="busy" (click)="remove(study)">Kaydı sil</button>
+          <button type="button" [disabled]="busy" (click)="analyze(study)">{{ 'Metadata yorumunu iste' | t }}</button>
+          <button type="button" [disabled]="busy" (click)="remove(study)">{{ 'Kaydı sil' | t }}</button>
         </div>
         @if (detail?.id === study.id && detail; as item) {
           <div>
-            <p>Çalışma UID: {{ item.studyInstanceUid || 'Belirtilmemiş' }}</p>
-            <p>Seri UID: {{ item.seriesInstanceUid || 'Belirtilmemiş' }}</p>
-            <p>SOP UID: {{ item.sopInstanceUid || 'Belirtilmemiş' }}</p>
-            <p>Çalışma tarihi: {{ item.studyDate || 'Belirtilmemiş' }}</p>
-            <p>Seri açıklaması: {{ item.seriesDescription || 'Belirtilmemiş' }}</p>
+            <p>{{ 'Çalışma UID' | t }}: {{ item.studyInstanceUid || ('Belirtilmemiş' | t) }}</p>
+            <p>{{ 'Seri UID' | t }}: {{ item.seriesInstanceUid || ('Belirtilmemiş' | t) }}</p>
+            <p>SOP UID: {{ item.sopInstanceUid || ('Belirtilmemiş' | t) }}</p>
+            <p>{{ 'Çalışma tarihi' | t }}: {{ item.studyDate || ('Belirtilmemiş' | t) }}</p>
+            <p>{{ 'Seri açıklaması' | t }}: {{ item.seriesDescription || ('Belirtilmemiş' | t) }}</p>
           </div>
         }
         @if (analysisStudyId === study.id && analysis; as result) {
           <div role="status">
-            <strong>Metadata yorumu (tanı değildir)</strong>
-            <p>Görüntü/piksel verisi analiz edilmemiştir; bir uzman değerlendirmesi gerekir.</p>
+            <strong>{{ 'Metadata yorumu (tanı değildir)' | t }}</strong>
+            <p>{{ 'Görüntü/piksel verisi analiz edilmemiştir; bir uzman değerlendirmesi gerekir.' | t }}</p>
             <p>{{ result.analysisResult }}</p>
           </div>
         }
@@ -97,6 +99,7 @@ export class DicomComponent implements OnInit {
     private readonly telecare: TelecareService,
     private readonly toastr: ToastrService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly language: LanguageService,
   ) {}
 
   ngOnInit(): void {
@@ -125,7 +128,7 @@ export class DicomComponent implements OnInit {
   upload(): void {
     if (this.busy || !this.file || !this.patientId) return;
     if (this.file.size === 0 || this.file.size > 100 * 1024 * 1024) {
-      this.toastr.error('Dosya boş olmamalı ve 100 MiB boyutunu aşmamalıdır.');
+      this.toastr.error(this.language.translate('Dosya boş olmamalı ve 100 MiB boyutunu aşmamalıdır.'));
       return;
     }
     this.busy = true;
@@ -133,7 +136,7 @@ export class DicomComponent implements OnInit {
       next: () => {
         this.busy = false; this.file = null;
         if (this.fileInput) this.fileInput.nativeElement.value = '';
-        this.toastr.success('DICOM kaydı yüklendi.'); this.load();
+        this.toastr.success(this.language.translate('DICOM kaydı yüklendi.')); this.load();
       },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
@@ -161,30 +164,30 @@ export class DicomComponent implements OnInit {
     });
   }
   async editNotes(study: DicomStudy): Promise<void> {
-    const result = await Swal.fire({ title: 'Doktor notu', input: 'textarea', inputValue: study.clinicalNotes ?? '',
-      showCancelButton: true, confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç' });
+    const result = await Swal.fire({ title: this.language.translate('Doktor notu'), input: 'textarea', inputValue: study.clinicalNotes ?? '',
+      showCancelButton: true, confirmButtonText: this.language.translate('Kaydet'), cancelButtonText: this.language.translate('Vazgeç') });
     if (!result.isConfirmed || this.busy) return;
     const notes = typeof result.value === 'string' ? result.value.trim() : '';
     this.busy = true;
     this.api.update(study.id, notes || null).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Doktor notu kaydedildi.'); this.load(); },
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Doktor notu kaydedildi.')); this.load(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
   async remove(study: DicomStudy): Promise<void> {
-    const result = await Swal.fire({ title: 'DICOM kaydı silinsin mi?', text: 'Radyoloji siparişine bağlı kayıtlar silinemez.',
-      icon: 'warning', showCancelButton: true, confirmButtonText: 'Sil', cancelButtonText: 'Vazgeç' });
+    const result = await Swal.fire({ title: this.language.translate('DICOM kaydı silinsin mi?'), text: this.language.translate('Radyoloji siparişine bağlı kayıtlar silinemez.'),
+      icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Sil'), cancelButtonText: this.language.translate('Vazgeç') });
     if (!result.isConfirmed || this.busy) return;
     this.busy = true;
     this.api.delete(study.id).subscribe({
-      next: () => { this.busy = false; this.toastr.success('Kayıt silindi.'); this.load(); },
+      next: () => { this.busy = false; this.toastr.success(this.language.translate('Kayıt silindi.')); this.load(); },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
   async analyze(study: DicomStudy): Promise<void> {
-    const result = await Swal.fire({ title: 'Metadata yorumu istensin mi?',
-      text: 'Sağlık bilgileri içerebilen DICOM metadata, sunucuda yapılandırılan yapay zekâ servisine gönderilir. Görüntü analiz edilmez; sonuç tanı değildir.',
-      icon: 'warning', showCancelButton: true, confirmButtonText: 'Gönder', cancelButtonText: 'Vazgeç' });
+    const result = await Swal.fire({ title: this.language.translate('Metadata yorumu istensin mi?'),
+      text: this.language.translate('Sağlık bilgileri içerebilen DICOM metadata, sunucuda yapılandırılan yapay zekâ servisine gönderilir. Görüntü analiz edilmez; sonuç tanı değildir.'),
+      icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Gönder'), cancelButtonText: this.language.translate('Vazgeç') });
     if (!result.isConfirmed || this.busy) return;
     this.busy = true; this.analysis = null; this.analysisStudyId = null;
     this.api.analyze(study.id).subscribe({

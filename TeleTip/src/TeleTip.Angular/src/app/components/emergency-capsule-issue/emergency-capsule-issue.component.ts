@@ -1,13 +1,15 @@
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, Input, OnChanges } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, Input, OnChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { EmergencyCapsuleIssued, EmergencyCapsuleService } from '../../services/emergency-capsule.service';
 
 @Component({
   selector: 'app-emergency-capsule-issue',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [TranslatePipe, DatePipe, FormsModule, RouterLink],
   styles: [`
     :host { display:block; }
     .capsule { display:grid; gap:.75rem; padding:1rem; border:1px solid var(--notice-border); border-radius:10px; background:var(--notice-bg); }
@@ -17,37 +19,38 @@ import { EmergencyCapsuleIssued, EmergencyCapsuleService } from '../../services/
   template: `
     @if (incidentOpen) {
       <section class="capsule" aria-labelledby="capsule-title">
-        <h3 id="capsule-title">Tek kullanımlık acil durum paylaşımı</h3>
-        <p>Bu işlem yalnızca temel acil durum özetini paylaşan bir belirteç oluşturur. Belirteç 1–10 dakika içinde sona erer ve yalnızca bir kez kullanılabilir. Bu uygulama 112'yi aramaz.</p>
+        <h3 id="capsule-title">{{ "Tek kullanımlık acil durum paylaşımı" | t }}</h3>
+        <p>{{ "Bu işlem yalnızca temel acil durum özetini paylaşan bir belirteç oluşturur. Belirteç 1–10 dakika içinde sona erer ve yalnızca bir kez kullanılabilir. Bu uygulama 112'yi aramaz." | t }}</p>
         @if (!issued) {
-          <label>Geçerlilik süresi
+          <label>{{ "Geçerlilik süresi" | t }}
             <select [value]="lifetimeMinutes" (change)="setLifetime($event)" [disabled]="loading">
-              <option value="1">1 dakika</option><option value="3">3 dakika</option>
-              <option value="5">5 dakika</option><option value="10">10 dakika</option>
+              <option value="1">{{ "1 dakika" | t }}</option><option value="3">{{ "3 dakika" | t }}</option>
+              <option value="5">{{ "5 dakika" | t }}</option><option value="10">{{ "10 dakika" | t }}</option>
             </select>
           </label>
           <label><input type="checkbox" name="confirmShare" [(ngModel)]="confirmed" [disabled]="loading">
-            Acil durum profilimdeki sınırlı bilgilerin, bu tek kullanımlık belirteci verdiğim kişi tarafından görüntülenmesini onaylıyorum.</label>
+            {{ "Acil durum profilimdeki sınırlı bilgilerin, bu tek kullanımlık belirteci verdiğim kişi tarafından görüntülenmesini onaylıyorum." | t }}</label>
           <button type="button" (click)="issue()" [disabled]="loading || !confirmed">
-            {{ loading ? 'Belirteç hazırlanıyor…' : 'Onayla ve tek kullanımlık belirteç oluştur' }}
+            {{ loading ? ("Belirteç hazırlanıyor…" | t) : ("Onayla ve tek kullanımlık belirteç oluştur" | t) }}
           </button>
         } @else {
-          <p>Bu belirteç yalnızca bu ekranda tutulur. URL'ye, mesaja veya herkese açık bir yere koymayın; güvenilir kişiye güvenli biçimde iletin.</p>
-          <strong>Son kullanma: {{ issued.expiresAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</strong>
-          <code class="token" aria-label="Tek kullanımlık acil durum belirteci">{{ issued.token }}</code>
+          <p>{{ "Bu belirteç yalnızca bu ekranda tutulur. URL'ye, mesaja veya herkese açık bir yere koymayın; güvenilir kişiye güvenli biçimde iletin." | t }}</p>
+          <strong>{{ "Son kullanma:" | t }} {{ issued.expiresAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</strong>
+          <code class="token" [attr.aria-label]="&quot;Tek kullanımlık acil durum belirteci&quot; | t">{{ issued.token }}</code>
           <div class="toolbar">
-            <button type="button" (click)="copyToken()">Belirteci kopyala</button>
-            <button type="button" (click)="clear()">Belirteci ekrandan kaldır</button>
+            <button type="button" (click)="copyToken()">{{ "Belirteci kopyala" | t }}</button>
+            <button type="button" (click)="clear()">{{ "Belirteci ekrandan kaldır" | t }}</button>
           </div>
-          <a routerLink="/emergency/handoff">Alıcı bu sayfada belirteci kullanabilir</a>
+          <a routerLink="/emergency/handoff">{{ "Alıcı bu sayfada belirteci kullanabilir" | t }}</a>
         }
-        @if (error) { <p class="error" role="alert">{{ error }}</p> }
-        @if (message) { <p role="status">{{ message }}</p> }
+        @if (error) { <p class="error" role="alert">{{ error | t }}</p> }
+        @if (message) { <p role="status">{{ message | t }}</p> }
       </section>
     }
   `
 })
 export class EmergencyCapsuleIssueComponent implements OnChanges {
+  private readonly language = inject(LanguageService);
   @Input({ required: true }) incidentId = '';
   @Input() incidentOpen = false;
   lifetimeMinutes = 5;
@@ -76,10 +79,10 @@ export class EmergencyCapsuleIssueComponent implements OnChanges {
       error: (error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
         this.error = status === 403
-          ? 'Paylaşım ayarı kapalı veya bu işlem için yetkiniz yok. Acil profil paylaşım ayarlarını kontrol edin.'
+          ? this.language.translate('Paylaşım ayarı kapalı veya bu işlem için yetkiniz yok. Acil profil paylaşım ayarlarını kontrol edin.')
           : status === 409
-            ? 'Bu acil durum kaydı kapalı olduğu için yeni belirteç oluşturulamaz.'
-            : 'Belirteç oluşturulamadı. Bağlantıyı ve acil profil paylaşım ayarlarını kontrol edin.';
+            ? this.language.translate('Bu acil durum kaydı kapalı olduğu için yeni belirteç oluşturulamaz.')
+            : this.language.translate('Belirteç oluşturulamadı. Bağlantıyı ve acil profil paylaşım ayarlarını kontrol edin.');
         this.loading = false; this.changeDetector.markForCheck();
       }
     });
@@ -89,9 +92,9 @@ export class EmergencyCapsuleIssueComponent implements OnChanges {
     if (!this.issued?.token) return;
     try {
       await navigator.clipboard.writeText(this.issued.token);
-      this.message = 'Belirteç panoya kopyalandı; yalnızca güvenilir alıcıyla paylaşın.';
+      this.message = this.language.translate('Belirteç panoya kopyalandı; yalnızca güvenilir alıcıyla paylaşın.');
     } catch {
-      this.message = 'Otomatik kopyalama kullanılamıyor. Belirteci seçip güvenli şekilde kopyalayabilirsiniz.';
+      this.message = this.language.translate('Otomatik kopyalama kullanılamıyor. Belirteci seçip güvenli şekilde kopyalayabilirsiniz.');
     }
     this.changeDetector.markForCheck();
   }

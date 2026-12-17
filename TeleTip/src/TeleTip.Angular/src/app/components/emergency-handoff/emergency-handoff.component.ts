@@ -1,3 +1,5 @@
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +9,7 @@ import { EmergencyCapsule, EmergencyCapsuleService } from '../../services/emerge
 
 @Component({
   selector: 'app-emergency-handoff',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [TranslatePipe, DatePipe, FormsModule, RouterLink],
   styles: [`
     .page { display:grid; gap:1rem; max-width:760px; margin:0 auto; }
     .panel { display:grid; gap:.75rem; padding:1.2rem; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
@@ -17,47 +19,48 @@ import { EmergencyCapsule, EmergencyCapsuleService } from '../../services/emerge
   `],
   template: `
     <main class="page">
-      <a routerLink="/dashboard">← Genel bakış</a>
+      <a routerLink="/dashboard">{{ "← Genel bakış" | t }}</a>
       <section class="panel">
-        <p class="eyebrow">ACİL DURUM DEVRİ</p>
-        <h1>Tek kullanımlık acil durum bilgisi</h1>
-        <p class="notice">Bu sayfa 112/acil yardım çağrısı yapmaz. Yalnızca geçerli, tek kullanımlık belirteci giren kişiye sınırlı acil durum bilgisini gösterir. Belirteci URL'ye veya mesaj geçmişine eklemeyin.</p>
+        <p class="eyebrow">{{ "ACİL DURUM DEVRİ" | t }}</p>
+        <h1>{{ "Tek kullanımlık acil durum bilgisi" | t }}</h1>
+        <p class="notice">{{ "Bu sayfa 112/acil yardım çağrısı yapmaz. Yalnızca geçerli, tek kullanımlık belirteci giren kişiye sınırlı acil durum bilgisini gösterir. Belirteci URL'ye veya mesaj geçmişine eklemeyin." | t }}</p>
         @if (!result) {
           <form #form="ngForm" (ngSubmit)="form.valid && redeem()">
-            <label>Tek kullanımlık belirteç
+            <label>{{ "Tek kullanımlık belirteç" | t }}
               <input name="token" [(ngModel)]="token" required minlength="43" maxlength="43"
                 pattern="[A-Za-z0-9_-]{43}" autocomplete="off" autocapitalize="off" spellcheck="false">
             </label>
-            <button type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Belirteç doğrulanıyor…' : 'Belirteci bir kez kullan' }}</button>
+            <button type="submit" [disabled]="form.invalid || loading">{{ loading ? ("Belirteç doğrulanıyor…" | t) : ("Belirteci bir kez kullan" | t) }}</button>
           </form>
         }
-        @if (error) { <p class="error" role="alert">{{ error }}</p> }
+        @if (error) { <p class="error" role="alert">{{ error | t }}</p> }
         @if (result; as item) {
           <p><strong>{{ item.notice }}</strong></p>
           <div class="result-grid">
             <article class="card">
-              <h2>Hasta</h2>
+              <h2>{{ "Hasta" | t }}</h2>
               <p>{{ item.patient.firstName }} {{ item.patient.lastName }}</p>
-              <p>Doğum tarihi: {{ item.patient.dateOfBirth | date:'dd.MM.yyyy' }}</p>
-              <p>Bilinen alerjiler: {{ item.patient.allergies || 'Belirtilmemiş' }}</p>
-              <p>İlaçlar: {{ item.patient.medications || 'Belirtilmemiş' }}</p>
-              <p>Bilinen durumlar: {{ item.patient.conditions || 'Belirtilmemiş' }}</p>
-              <p>Yakın: {{ item.patient.emergencyContactName || 'Belirtilmemiş' }} · {{ item.patient.emergencyContactPhone || 'Belirtilmemiş' }}</p>
+              <p>{{ "Doğum tarihi:" | t }} {{ item.patient.dateOfBirth | date:'dd.MM.yyyy' }}</p>
+              <p>{{ "Bilinen alerjiler:" | t }} {{ item.patient.allergies || ("Belirtilmemiş" | t) }}</p>
+              <p>{{ "İlaçlar:" | t }} {{ item.patient.medications || ("Belirtilmemiş" | t) }}</p>
+              <p>{{ "Bilinen durumlar:" | t }} {{ item.patient.conditions || ("Belirtilmemiş" | t) }}</p>
+              <p>{{ "Yakın:" | t }} {{ item.patient.emergencyContactName || ("Belirtilmemiş" | t) }} · {{ item.patient.emergencyContactPhone || ("Belirtilmemiş" | t) }}</p>
             </article>
             <article class="card">
-              <h2>Olay ve konum</h2>
-              <p>Enlem/boylam: {{ item.incidentLocation.latitude }}, {{ item.incidentLocation.longitude }}</p>
-              <p>Konum zamanı: {{ item.incidentLocation.lastPatientLocationCapturedAtUtc ? (item.incidentLocation.lastPatientLocationCapturedAtUtc | date:'dd.MM.yyyy HH:mm:ss') : 'Belirtilmemiş' }}</p>
-              @if (item.ambulance) { <p>Ambulans: {{ item.ambulance.name }} · {{ item.ambulance.plateNumber }}</p> }
+              <h2>{{ "Olay ve konum" | t }}</h2>
+              <p>{{ "Enlem/boylam:" | t }} {{ item.incidentLocation.latitude }}, {{ item.incidentLocation.longitude }}</p>
+              <p>{{ "Konum zamanı:" | t }} {{ item.incidentLocation.lastPatientLocationCapturedAtUtc ? (item.incidentLocation.lastPatientLocationCapturedAtUtc | date:'dd.MM.yyyy HH:mm:ss') : ("Belirtilmemiş" | t) }}</p>
+              @if (item.ambulance) { <p>{{ "Ambulans:" | t }} {{ item.ambulance.name }} · {{ item.ambulance.plateNumber }}</p> }
             </article>
           </div>
-          <button type="button" (click)="clear()">Bilgileri bu ekrandan kaldır</button>
+          <button type="button" (click)="clear()">{{ "Bilgileri bu ekrandan kaldır" | t }}</button>
         }
       </section>
     </main>
   `
 })
 export class EmergencyHandoffComponent {
+  private readonly language = inject(LanguageService);
   token = '';
   result: EmergencyCapsule | null = null;
   loading = false;
@@ -68,7 +71,7 @@ export class EmergencyHandoffComponent {
   redeem(): void {
     const token = this.token.trim();
     if (!/^[A-Za-z0-9_-]{43}$/.test(token) || this.loading) {
-      this.error = 'Belirteç 43 karakterli geçerli bir kod olmalıdır.';
+      this.error = this.language.translate('Belirteç 43 karakterli geçerli bir kod olmalıdır.');
       return;
     }
     this.token = '';
@@ -79,12 +82,12 @@ export class EmergencyHandoffComponent {
       error: (error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
         this.error = status === 410
-          ? 'Belirtecin süresi dolmuş.'
+          ? this.language.translate('Belirtecin süresi dolmuş.')
           : status === 404
-            ? 'Belirteç geçersiz, süresi dolmuş veya daha önce kullanılmış.'
+            ? this.language.translate('Belirteç geçersiz, süresi dolmuş veya daha önce kullanılmış.')
             : status === 503
-              ? 'Acil paylaşım servisine şu anda ulaşılamıyor. Tekrar deneyin; belirteç tüketilmiş olabilir.'
-              : 'Belirteç kullanılamadı. Kodu kontrol edin veya yeni belirteç isteyin.';
+              ? this.language.translate('Acil paylaşım servisine şu anda ulaşılamıyor. Tekrar deneyin; belirteç tüketilmiş olabilir.')
+              : this.language.translate('Belirteç kullanılamadı. Kodu kontrol edin veya yeni belirteç isteyin.');
         this.loading = false; this.changeDetector.markForCheck();
       }
     });

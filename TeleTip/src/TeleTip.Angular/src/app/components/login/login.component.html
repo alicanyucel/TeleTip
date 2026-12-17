@@ -1,47 +1,47 @@
 <section class="auth-layout">
   <aside class="auth-story">
-    <a class="auth-brand" routerLink="/login" aria-label="TeleTip ana sayfa">
+    <a class="auth-brand" routerLink="/login" [attr.aria-label]="'TeleTip ana sayfa' | t">
       <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> TeleTip
     </a>
     <div class="auth-story-copy">
-      <p class="eyebrow">SAĞLIK YOLCULUĞUNUZDA YANINIZDA</p>
-      <h2>Bakım süreciniz, tek bir güvenli yerde.</h2>
-      <p>Görüşmelerinizi, takip bilgilerinizi ve sağlık kayıtlarınızı size özel panelden kolayca yönetin.</p>
+      <p class="eyebrow">{{ 'SAĞLIK YOLCULUĞUNUZDA YANINIZDA' | t }}</p>
+      <h2>{{ 'Bakım süreciniz, tek bir güvenli yerde.' | t }}</h2>
+      <p>{{ 'Görüşmelerinizi, takip bilgilerinizi ve sağlık kayıtlarınızı size özel panelden kolayca yönetin.' | t }}</p>
       <ul class="auth-benefits">
-        <li><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Görüşme ve bakım bilgilerinize hızlı erişim</li>
-        <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Size uygun, anlaşılır sağlık özeti</li>
-        <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Hesabınıza güvenli giriş seçenekleri</li>
+        <li><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> {{ 'Görüşme ve bakım bilgilerinize hızlı erişim' | t }}</li>
+        <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i> {{ 'Size uygun, anlaşılır sağlık özeti' | t }}</li>
+        <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> {{ 'Hesabınıza güvenli giriş seçenekleri' | t }}</li>
       </ul>
     </div>
-    <p class="auth-story-note">TeleTip sağlık ekibinizle iletişim ve bakım sürecinizi destekler; acil durumlarda 112'yi arayın.</p>
+    <p class="auth-story-note">{{ "TeleTip sağlık ekibinizle iletişim ve bakım sürecinizi destekler; acil durumlarda 112'yi arayın." | t }}</p>
   </aside>
 
   <section class="auth-card login-card" aria-labelledby="login-title">
     <header class="auth-heading">
-      <p class="eyebrow">TELETIP HESABI</p>
-      <h1 id="login-title">Tekrar hoş geldiniz</h1>
-      <p>Devam etmek için hesabınıza giriş yapın.</p>
+      <p class="eyebrow">{{ 'TELETIP HESABI' | t }}</p>
+      <h1 id="login-title">{{ 'Tekrar hoş geldiniz' | t }}</h1>
+      <p>{{ 'Devam etmek için hesabınıza giriş yapın.' | t }}</p>
     </header>
-  <div class="login-tabs" role="tablist" aria-label="Giriş yöntemi">
+  <div class="login-tabs" role="tablist" [attr.aria-label]="'Giriş yöntemi' | t">
     <button type="button" role="tab" [attr.aria-selected]="mode === 'password'" [class.active]="mode === 'password'" (click)="setMode('password')">
-      <i class="fa-solid fa-envelope" aria-hidden="true"></i> E-posta & Şifre
+      <i class="fa-solid fa-envelope" aria-hidden="true"></i> {{ 'E-posta & Şifre' | t }}
     </button>
     <button type="button" role="tab" [attr.aria-selected]="mode === 'qr'" [class.active]="mode === 'qr'" (click)="setMode('qr')">
-      <i class="fa-solid fa-qrcode" aria-hidden="true"></i> QR Kod ile Giriş
+      <i class="fa-solid fa-qrcode" aria-hidden="true"></i> {{ 'QR Kod ile Giriş' | t }}
     </button>
   </div>
 
   @if (mode === 'password') {
     <form class="login-form" #form="ngForm" (ngSubmit)="form.valid && submit()">
-      <label for="login-email">E-posta adresi
-        <input id="login-email" type="email" name="email" [(ngModel)]="email" required email autocomplete="username" placeholder="ornek@eposta.com">
+      <label for="login-email">{{ 'E-posta adresi' | t }}
+        <input id="login-email" type="email" name="email" [(ngModel)]="email" required email autocomplete="username" [placeholder]="'ornek@eposta.com' | t">
       </label>
-      <label for="login-password">Şifre
-        <input id="login-password" type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" placeholder="Şifrenizi girin">
+      <label for="login-password">{{ 'Şifre' | t }}
+        <input id="login-password" type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" [placeholder]="'Şifrenizi girin' | t">
       </label>
       <button class="primary" type="submit" [disabled]="form.invalid || loading">
         <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
-        {{ loading ? 'Giriş yapılıyor…' : 'Güvenli giriş yap' }}
+        {{ (loading ? 'Giriş yapılıyor…' : 'Güvenli giriş yap') | t }}
       </button>
     </form>
   } @else {
@@ -49,53 +49,53 @@
       @if (qrLoading) {
         <div class="qr-loading">
           <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
-          <span>QR oturumu hazırlanıyor…</span>
+          <span>{{ 'QR oturumu hazırlanıyor…' | t }}</span>
         </div>
       } @else if (qrExpired) {
-        <p role="alert">{{ qrError || 'QR kodun süresi doldu.' }} <button type="button" (click)="startQrSession()">Yenile</button></p>
+        <p role="alert">{{ qrError || ('QR kodun süresi doldu.' | t) }} <button type="button" (click)="startQrSession()">{{ 'Yenile' | t }}</button></p>
       } @else if (qrDataUrl) {
         <div class="qr-status-row">
-          <span class="qr-live"><span class="qr-pulse"></span> Onay bekleniyor</span>
+          <span class="qr-live"><span class="qr-pulse"></span> {{ 'Onay bekleniyor' | t }}</span>
           <span class="qr-timer"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ qrTimeLabel }}</span>
         </div>
         <div class="qr-frame">
-          <img [src]="qrDataUrl" alt="Teletıp QR giriş kodu" width="320" height="320" class="qr-image">
+          <img [src]="qrDataUrl" [alt]="'Teletıp QR giriş kodu' | t" width="320" height="320" class="qr-image">
         </div>
         @if (qrUsesLoopbackAddress) {
-          <p class="qr-network-warning" role="note">Telefonla okutacaksanız bu sayfayı bilgisayarınızın ağ adresiyle açın. <code>localhost</code> ve <code>127.0.0.1</code> telefonda telefonun kendisini gösterir.</p>
+          <p class="qr-network-warning" role="note">{{ 'Telefonla okutacaksanız bu sayfayı bilgisayarınızın ağ adresiyle açın.' | t }} <code>localhost</code> ve <code>127.0.0.1</code> {{ 'telefonda telefonun kendisini gösterir.' | t }}</p>
         }
         <div class="qr-progress" aria-hidden="true">
           <div class="qr-progress-fill" [style.width.%]="(qrSecondsLeft / qrTotalSeconds) * 100"></div>
         </div>
         <ol class="qr-steps">
-          <li>Hesabınızın açık olduğu telefonda QR kodu okutun.</li>
-          <li>Açılan sayfada <strong>Girişi Onayla</strong>’ya dokunun.</li>
-          <li>Bu ekran onaydan sonra otomatik olarak giriş yapar.</li>
+          <li>{{ 'Hesabınızın açık olduğu telefonda QR kodu okutun.' | t }}</li>
+          <li>{{ 'Açılan sayfada' | t }} <strong>{{ 'Girişi Onayla' | t }}</strong>{{ 'ya dokunun.' | t }}</li>
+          <li>{{ 'Bu ekran onaydan sonra otomatik olarak giriş yapar.' | t }}</li>
         </ol>
         <div class="qr-actions">
           <a class="qr-link" routerLink="/qr-approve" [queryParams]="{ session: qrSessionId, secret: qrSecret }">
-            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Onay sayfasını aç
+            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ 'Onay sayfasını aç' | t }}
           </a>
           <button type="button" class="qr-refresh-btn" (click)="startQrSession()">
-            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Yenile
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> {{ 'Yenile' | t }}
           </button>
         </div>
       }
     </div>
   }
   @if (auth.demoAvailable) {
-    <div class="demo-divider" role="separator"><span>veya</span></div>
-    <section class="demo-panel" aria-label="Yerel demo">
+    <div class="demo-divider" role="separator"><span>{{ 'veya' | t }}</span></div>
+    <section class="demo-panel" [attr.aria-label]="'Yerel demo' | t">
       <div class="demo-panel-head">
-        <span class="demo-badge"><i class="fa-solid fa-flask" aria-hidden="true"></i> Yerel Geliştirme</span>
+        <span class="demo-badge"><i class="fa-solid fa-flask" aria-hidden="true"></i> {{ 'Yerel Geliştirme' | t }}</span>
       </div>
       <button type="button" class="demo-btn" (click)="enterDemo()" [disabled]="loading">
         <i class="fa-solid fa-user-doctor" aria-hidden="true"></i>
-        Doktor arayüzünü demo olarak aç
+        {{ 'Doktor arayüzünü demo olarak aç' | t }}
       </button>
-      <p class="demo-hint">Gerçek oturum açılmaz; API istekleri ve canlı bağlantılar devre dışıdır.</p>
+      <p class="demo-hint">{{ 'Gerçek oturum açılmaz; API istekleri ve canlı bağlantılar devre dışıdır.' | t }}</p>
     </section>
   }
-    <p class="auth-footer">Henüz hesabınız yok mu? <a routerLink="/register">Hasta, doktor ve operatör hesabı oluşturun</a></p>
+    <p class="auth-footer">{{ 'Henüz hesabınız yok mu?' | t }} <a routerLink="/register">{{ 'Hasta, doktor ve operatör hesabı oluşturun' | t }}</a></p>
   </section>
 </section>

@@ -1,5 +1,7 @@
+import { LanguageService } from '../../services/language.service';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
@@ -15,133 +17,134 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
 
 @Component({
   selector: 'app-care-conferences',
-  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent],
   template: `
-    <a routerLink="/dashboard">← Genel bakış</a>
-    <h1>Bakım toplantıları</h1>
-    <p>Bu ekran toplantı kayıtlarını yönetir; görüntülü görüşme veya bildirim teslimini garanti etmez.</p>
-    <app-search-box label="Toplantılarda ara" [(query)]="conferenceQuery" [(page)]="conferencePage" [paginate]="true"
+    <a routerLink="/dashboard">{{ '← Genel bakış' | t }}</a>
+    <h1>{{ 'Bakım toplantıları' | t }}</h1>
+    <p>{{ 'Bu ekran toplantı kayıtlarını yönetir; görüntülü görüşme veya bildirim teslimini garanti etmez.' | t }}</p>
+    <app-search-box [label]="('Toplantılarda ara' | t)" [(query)]="conferenceQuery" [(page)]="conferencePage" [paginate]="true"
       [count]="(conferences | search:conferenceQuery:['title', 'id']).length" />
-    <button type="button" [disabled]="loading || detailLoading || busy" (click)="loadList()">Listeyi yenile</button>
-    @if (loading) { <p>Toplantılar yükleniyor…</p> }
-    @if (listFailed) { <p role="alert">Toplantılar yüklenemedi.</p> }
-    @if (!loading && !listFailed && conferences.length === 0) { <p>Erişilebilir toplantı bulunamadı.</p> }
+    <button type="button" [disabled]="loading || detailLoading || busy" (click)="loadList()">{{ 'Listeyi yenile' | t }}</button>
+    @if (loading) { <p>{{ 'Toplantılar yükleniyor…' | t }}</p> }
+    @if (listFailed) { <p role="alert">{{ 'Toplantılar yüklenemedi.' | t }}</p> }
+    @if (!loading && !listFailed && conferences.length === 0) { <p>{{ 'Erişilebilir toplantı bulunamadı.' | t }}</p> }
     @for (item of (conferences | search:conferenceQuery:['title', 'id'] | paginate:conferencePage); track item.id) {
       <article class="card list-item">
         <strong>{{ item.title }}</strong>
         <span>{{ item.scheduledAt | date:'dd.MM.yyyy HH:mm' }} · {{ conferenceStatus(item.status) }}</span>
-        <button type="button" [disabled]="busy || detailLoading" (click)="open(item.id)">Ayrıntılar</button>
+        <button type="button" [disabled]="busy || detailLoading" (click)="open(item.id)">{{ 'Ayrıntılar' | t }}</button>
       </article>
     }
     @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
       <section class="form-card">
-        <h2>Toplantı kaydı oluştur</h2>
-        @if (patientsFailed) { <p role="alert">Hasta listesi yüklenemedi. <button type="button" (click)="loadPatients()">Tekrar dene</button></p> }
+        <h2>{{ 'Toplantı kaydı oluştur' | t }}</h2>
+        @if (patientsFailed) { <p role="alert">{{ 'Hasta listesi yüklenemedi.' | t }} <button type="button" (click)="loadPatients()">{{ 'Tekrar dene' | t }}</button></p> }
         <form #createForm="ngForm" (ngSubmit)="createForm.valid && create()">
-          <label>Hasta<select name="patient" [(ngModel)]="patientId" required>
-            <option value="">Hasta seçin</option>
+          <label>{{ 'Hasta' | t }}<select name="patient" [(ngModel)]="patientId" required>
+            <option value="">{{ 'Hasta seçin' | t }}</option>
             @for (patient of patients; track patient.id) { <option [value]="patient.id">{{ patient.firstName }} {{ patient.lastName }}</option> }
           </select></label>
-          <label>Başlık<input name="title" [(ngModel)]="title" maxlength="200" required></label>
-          <label>Tarih ve saat<input type="datetime-local" name="scheduledAt" [(ngModel)]="scheduledAt" required></label>
-          <button type="submit" [disabled]="busy || loading || detailLoading || createForm.invalid || listFailed || listUncertain">Kaydet</button>
+          <label>{{ 'Başlık' | t }}<input name="title" [(ngModel)]="title" maxlength="200" required></label>
+          <label>{{ 'Tarih ve saat' | t }}<input type="datetime-local" name="scheduledAt" [(ngModel)]="scheduledAt" required></label>
+          <button type="submit" [disabled]="busy || loading || detailLoading || createForm.invalid || listFailed || listUncertain">{{ 'Kaydet' | t }}</button>
         </form>
       </section>
       <section class="form-card">
-        <h2>Doktor davetini kabul et</h2>
-        <p>Bekleyen davetler listede görünmez; size güvenli şekilde iletilen toplantı numarasını girin.</p>
-        <label>Toplantı numarası<input name="invitationId" [(ngModel)]="invitationId"></label>
-        <button type="button" [disabled]="busy || loading || detailLoading || listUncertain || !invitationId.trim()" (click)="accept()">Daveti kabul et</button>
+        <h2>{{ 'Doktor davetini kabul et' | t }}</h2>
+        <p>{{ 'Bekleyen davetler listede görünmez; size güvenli şekilde iletilen toplantı numarasını girin.' | t }}</p>
+        <label>{{ 'Toplantı numarası' | t }}<input name="invitationId" [(ngModel)]="invitationId"></label>
+        <button type="button" [disabled]="busy || loading || detailLoading || listUncertain || !invitationId.trim()" (click)="accept()">{{ 'Daveti kabul et' | t }}</button>
       </section>
     }
-    @if (listUncertain) { <p role="alert">İşlem sonucu doğrulanamadı. Tekrar denemeden önce listeyi yenileyip durumu kontrol edin.</p> }
-    @if (detailLoading) { <p>Toplantı ayrıntıları yükleniyor…</p> }
-    @if (detailFailed) { <p role="alert">Ayrıntılar yüklenemedi; erişim kaldırılmış olabilir.</p> }
+    @if (listUncertain) { <p role="alert">{{ 'İşlem sonucu doğrulanamadı. Tekrar denemeden önce listeyi yenileyip durumu kontrol edin.' | t }}</p> }
+    @if (detailLoading) { <p>{{ 'Toplantı ayrıntıları yükleniyor…' | t }}</p> }
+    @if (detailFailed) { <p role="alert">{{ 'Ayrıntılar yüklenemedi; erişim kaldırılmış olabilir.' | t }}</p> }
     @if (details; as data) {
       <section>
         <h2>{{ data.conference.title }}</h2>
-        <p>Toplantı numarası: {{ data.conference.id }} · {{ conferenceStatus(data.conference.status) }}</p>
-        <p>Hasta paylaşım izni: {{ hasConsent(data.conference) ? 'Açık' : 'Kapalı' }}</p>
+        <p>{{ 'Toplantı numarası:' | t }} {{ data.conference.id }} · {{ conferenceStatus(data.conference.status) }}</p>
+        <p>{{ 'Hasta paylaşım izni:' | t }} {{ hasConsent(data.conference) ? ('Açık' | t) : ('Kapalı' | t) }}</p>
         @if (auth.session()?.role === 'Patient') {
           <button type="button" [disabled]="busy || detailUncertain" (click)="changeConsent(!hasConsent(data.conference))">
-            {{ hasConsent(data.conference) ? 'Paylaşım iznini geri çek' : 'Paylaşım izni ver' }}
+            {{ hasConsent(data.conference) ? ('Paylaşım iznini geri çek' | t) : ('Paylaşım izni ver' | t) }}
           </button>
         }
         @if (isCreator(data.conference)) {
           <div class="toolbar">
-            @if (data.conference.status === 0) { <button type="button" [disabled]="busy || detailUncertain" (click)="setStatus(1)">Başlat</button> }
-            @if (data.conference.status === 1) { <button type="button" [disabled]="busy || detailUncertain" (click)="setStatus(2)">Tamamla</button> }
-            @if (data.conference.status < 2) { <button type="button" [disabled]="busy || detailUncertain" (click)="setStatus(3)">İptal et</button> }
+            @if (data.conference.status === 0) { <button type="button" [disabled]="busy || detailUncertain" (click)="setStatus(1)">{{ 'Başlat' | t }}</button> }
+            @if (data.conference.status === 1) { <button type="button" [disabled]="busy || detailUncertain" (click)="setStatus(2)">{{ 'Tamamla' | t }}</button> }
+            @if (data.conference.status < 2) { <button type="button" [disabled]="busy || detailUncertain" (click)="setStatus(3)">{{ 'İptal et' | t }}</button> }
           </div>
           <form class="form-card" #inviteForm="ngForm" (ngSubmit)="inviteForm.valid && invite()">
-            <label>Davet edilecek doktor numarası<input name="doctorId" [(ngModel)]="doctorId" required></label>
-            <p>Davet için hastanın açık paylaşım izni ve doktorun hasta erişimi gerekir.</p>
-            <button type="submit" [disabled]="busy || detailUncertain || !hasConsent(data.conference) || inviteForm.invalid">Doktor davet et</button>
+            <label>{{ 'Davet edilecek doktor numarası' | t }}<input name="doctorId" [(ngModel)]="doctorId" required></label>
+            <p>{{ 'Davet için hastanın açık paylaşım izni ve doktorun hasta erişimi gerekir.' | t }}</p>
+            <button type="submit" [disabled]="busy || detailUncertain || !hasConsent(data.conference) || inviteForm.invalid">{{ 'Doktor davet et' | t }}</button>
           </form>
         }
-        <button type="button" [disabled]="busy || detailLoading" (click)="open(data.conference.id)">Ayrıntıları yenile</button>
-        @if (detailUncertain) { <p role="alert">İşlem sonucu doğrulanamadı. Tekrar denemeden önce ayrıntıları yenileyip kontrol edin.</p> }
-        <h3>Katılımcılar</h3>
-        <app-search-box label="Katılımcılarda ara" [(query)]="participantQuery" [(page)]="participantPage" [paginate]="true"
+        <button type="button" [disabled]="busy || detailLoading" (click)="open(data.conference.id)">{{ 'Ayrıntıları yenile' | t }}</button>
+        @if (detailUncertain) { <p role="alert">{{ 'İşlem sonucu doğrulanamadı. Tekrar denemeden önce ayrıntıları yenileyip kontrol edin.' | t }}</p> }
+        <h3>{{ 'Katılımcılar' | t }}</h3>
+        <app-search-box [label]="('Katılımcılarda ara' | t)" [(query)]="participantQuery" [(page)]="participantPage" [paginate]="true"
           [count]="(data.participants | search:participantQuery:['doctorId']).length" />
-        @if (data.participants.length === 0) { <p>Ek katılımcı yok.</p> }
+        @if (data.participants.length === 0) { <p>{{ 'Ek katılımcı yok.' | t }}</p> }
         @for (participant of (data.participants | search:participantQuery:['doctorId'] | paginate:participantPage); track participant.id) {
-          <p>Doktor: {{ participant.doctorId }} · {{ participantStatus(participant.status) }}</p>
+          <p>{{ 'Doktor:' | t }} {{ participant.doctorId }} · {{ participantStatus(participant.status) }}</p>
         }
-        <h3>Notlar</h3>
-        <app-search-box label="Notlarda ara" [(query)]="noteQuery" [(page)]="notePage" [paginate]="true"
+        <h3>{{ 'Notlar' | t }}</h3>
+        <app-search-box [label]="('Notlarda ara' | t)" [(query)]="noteQuery" [(page)]="notePage" [paginate]="true"
           [count]="(data.notes | search:noteQuery:['content']).length" />
         @for (item of (data.notes | search:noteQuery:['content'] | paginate:notePage); track item.id) { <p>{{ item.content }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</p> }
         <form #noteForm="ngForm" (ngSubmit)="noteForm.valid && addNote()">
-          <label>Not<textarea name="note" [(ngModel)]="note" maxlength="4000" required></textarea></label>
-          <button type="submit" [disabled]="busy || detailUncertain || noteForm.invalid">Not ekle</button>
+          <label>{{ 'Not' | t }}<textarea name="note" [(ngModel)]="note" maxlength="4000" required></textarea></label>
+          <button type="submit" [disabled]="busy || detailUncertain || noteForm.invalid">{{ 'Not ekle' | t }}</button>
         </form>
-        <h3>Kararlar</h3>
-        <app-search-box label="Kararlarda ara" [(query)]="decisionQuery" [(page)]="decisionPage" [paginate]="true"
+        <h3>{{ 'Kararlar' | t }}</h3>
+        <app-search-box [label]="('Kararlarda ara' | t)" [(query)]="decisionQuery" [(page)]="decisionPage" [paginate]="true"
           [count]="(data.decisions | search:decisionQuery:['decision']).length" />
         @for (item of (data.decisions | search:decisionQuery:['decision'] | paginate:decisionPage); track item.id) { <p>{{ item.decision }} · {{ item.createdAt | date:'dd.MM.yyyy HH:mm' }}</p> }
         @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
           <form #decisionForm="ngForm" (ngSubmit)="decisionForm.valid && addDecision()">
-            <label>Karar<textarea name="decision" [(ngModel)]="decision" maxlength="4000" required></textarea></label>
-            <button type="submit" [disabled]="busy || detailUncertain || decisionForm.invalid">Karar ekle</button>
+            <label>{{ 'Karar' | t }}<textarea name="decision" [(ngModel)]="decision" maxlength="4000" required></textarea></label>
+            <button type="submit" [disabled]="busy || detailUncertain || decisionForm.invalid">{{ 'Karar ekle' | t }}</button>
           </form>
         }
-        <h3>Takip görevleri</h3>
-        <app-search-box label="Görevlerde ara" [(query)]="taskQuery" [(page)]="taskPage" [paginate]="true"
+        <h3>{{ 'Takip görevleri' | t }}</h3>
+        <app-search-box [label]="('Görevlerde ara' | t)" [(query)]="taskQuery" [(page)]="taskPage" [paginate]="true"
           [count]="(data.actionItems | search:taskQuery:['description', 'assignedDoctorId']).length" />
         @for (item of (data.actionItems | search:taskQuery:['description', 'assignedDoctorId'] | paginate:taskPage); track item.id) {
-          <p>{{ item.description }} · Doktor: {{ item.assignedDoctorId }} · {{ taskStatus(item.status) }}
-            @if (item.dueAt) { · Son tarih: {{ item.dueAt | date:'dd.MM.yyyy HH:mm' }} }
+          <p>{{ item.description }} · {{ 'Doktor:' | t }} {{ item.assignedDoctorId }} · {{ taskStatus(item.status) }}
+            @if (item.dueAt) { · {{ 'Son tarih:' | t }} {{ item.dueAt | date:'dd.MM.yyyy HH:mm' }} }
           </p>
           @if (canManageTask(item) && item.status < 2) {
             <div class="toolbar">
-              @if (item.status === 0) { <button type="button" [disabled]="busy || detailUncertain" (click)="setTaskStatus(item.id, 1)">Görevi başlat</button> }
-              <button type="button" [disabled]="busy || detailUncertain" (click)="setTaskStatus(item.id, 2)">Görevi tamamla</button>
-              <button type="button" [disabled]="busy || detailUncertain" (click)="setTaskStatus(item.id, 3)">Görevi iptal et</button>
+              @if (item.status === 0) { <button type="button" [disabled]="busy || detailUncertain" (click)="setTaskStatus(item.id, 1)">{{ 'Görevi başlat' | t }}</button> }
+              <button type="button" [disabled]="busy || detailUncertain" (click)="setTaskStatus(item.id, 2)">{{ 'Görevi tamamla' | t }}</button>
+              <button type="button" [disabled]="busy || detailUncertain" (click)="setTaskStatus(item.id, 3)">{{ 'Görevi iptal et' | t }}</button>
             </div>
           }
         }
         @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
           <form class="form-card" #taskForm="ngForm" (ngSubmit)="taskForm.valid && addTask()">
-            <label>Atanan doktor numarası<input name="assignedDoctorId" [(ngModel)]="assignedDoctorId" required></label>
-            <label>Görev<textarea name="task" [(ngModel)]="task" maxlength="1000" required></textarea></label>
-            <label>Son tarih (isteğe bağlı)<input type="datetime-local" name="dueAt" [(ngModel)]="dueAt"></label>
-            <button type="submit" [disabled]="busy || detailUncertain || taskForm.invalid">Görev ekle</button>
+            <label>{{ 'Atanan doktor numarası' | t }}<input name="assignedDoctorId" [(ngModel)]="assignedDoctorId" required></label>
+            <label>{{ 'Görev' | t }}<textarea name="task" [(ngModel)]="task" maxlength="1000" required></textarea></label>
+            <label>{{ 'Son tarih (isteğe bağlı)' | t }}<input type="datetime-local" name="dueAt" [(ngModel)]="dueAt"></label>
+            <button type="submit" [disabled]="busy || detailUncertain || taskForm.invalid">{{ 'Görev ekle' | t }}</button>
           </form>
         }
         @if (data.conference.aiSummary) {
-          <h3>Yapay zekâ özeti</h3>
-          <p>Bu bir taslaktır; klinik karar yerine geçmez.</p><p>{{ data.conference.aiSummary }}</p>
+          <h3>{{ 'Yapay zekâ özeti' | t }}</h3>
+          <p>{{ 'Bu bir taslaktır; klinik karar yerine geçmez.' | t }}</p><p>{{ data.conference.aiSummary }}</p>
         }
         @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
-          <button type="button" [disabled]="busy || detailUncertain" (click)="generateSummary()">Yapay zekâ özeti oluştur</button>
-          <p>Özet oluşturma sağlık verilerini yapılandırılmış yapay zekâ servisine gönderebilir. Gerekli izinleri önceden doğrulayın.</p>
+          <button type="button" [disabled]="busy || detailUncertain" (click)="generateSummary()">{{ 'Yapay zekâ özeti oluştur' | t }}</button>
+          <p>{{ 'Özet oluşturma sağlık verilerini yapılandırılmış yapay zekâ servisine gönderebilir. Gerekli izinleri önceden doğrulayın.' | t }}</p>
         }
       </section>
     }
   `
 })
 export class CareConferencesComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   conferences: CareConference[] = [];
   conferenceQuery = '';
   conferencePage = 1;
@@ -184,9 +187,9 @@ export class CareConferencesComponent implements OnInit {
     const role = this.auth.session()?.role;
     if (role === 'Doctor' || role === 'Admin') this.loadPatients();
   }
-  conferenceStatus(status: number): string { return ['Planlandı', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'][status] ?? `Bilinmeyen: ${status}`; }
-  participantStatus(status: number): string { return ['Davet edildi', 'Kabul etti', 'İptal edildi'][status] ?? `Bilinmeyen: ${status}`; }
-  taskStatus(status: number): string { return ['Açık', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'][status] ?? `Bilinmeyen: ${status}`; }
+  conferenceStatus(status: number): string { return [this.language.translate('Planlandı'), this.language.translate('Devam ediyor'), this.language.translate('Tamamlandı'), this.language.translate('İptal edildi')][status] ?? `${this.language.translate('Bilinmeyen:')} ${status}`; }
+  participantStatus(status: number): string { return [this.language.translate('Davet edildi'), this.language.translate('Kabul etti'), this.language.translate('İptal edildi')][status] ?? `${this.language.translate('Bilinmeyen:')} ${status}`; }
+  taskStatus(status: number): string { return [this.language.translate('Açık'), this.language.translate('Devam ediyor'), this.language.translate('Tamamlandı'), this.language.translate('İptal edildi')][status] ?? `${this.language.translate('Bilinmeyen:')} ${status}`; }
   isCreator(item: CareConference): boolean {
     const user = this.auth.session();
     return user?.role === 'Admin' || (user?.role === 'Doctor' && item.createdByDoctorId === user.userId);
@@ -238,12 +241,12 @@ export class CareConferencesComponent implements OnInit {
   create(): void {
     const title = this.title.trim(), date = new Date(this.scheduledAt);
     if (!this.patientId || !title || title.length > 200 || !Number.isFinite(date.getTime())) {
-      this.toastr.error('Hasta, başlık ve geçerli tarih girin.'); return;
+      this.toastr.error(this.language.translate('Hasta, başlık ve geçerli tarih girin.')); return;
     }
     if (this.busy || this.loading || this.detailLoading || this.listUncertain) return;
     this.busy = true;
     this.api.create(this.patientId, title, date.toISOString()).subscribe({
-      next: () => { this.busy = false; this.title = ''; this.toastr.success('Toplantı kaydı oluşturuldu.'); this.loadList(); },
+      next: () => { this.busy = false; this.title = ''; this.toastr.success(this.language.translate('Toplantı kaydı oluşturuldu.')); this.loadList(); },
       error: () => { this.busy = false; this.listUncertain = true; this.changeDetector.markForCheck(); }
     });
   }
@@ -252,7 +255,7 @@ export class CareConferencesComponent implements OnInit {
     if (!id || this.busy || this.loading || this.detailLoading || this.listUncertain) return;
     this.busy = true;
     this.api.accept(id).subscribe({
-      next: () => { this.busy = false; this.invitationId = ''; this.toastr.success('Davet kabul edildi.'); this.loadList(); },
+      next: () => { this.busy = false; this.invitationId = ''; this.toastr.success(this.language.translate('Davet kabul edildi.')); this.loadList(); },
       error: () => { this.busy = false; this.listUncertain = true; this.changeDetector.markForCheck(); }
     });
   }
@@ -260,63 +263,63 @@ export class CareConferencesComponent implements OnInit {
     const id = this.details?.conference.id;
     if (!id || this.busy || this.detailUncertain) return;
     const result = await Swal.fire({
-      title: consented ? 'Paylaşım izni verilsin mi?' : 'Paylaşım izni geri çekilsin mi?',
+      title: consented ? this.language.translate('Paylaşım izni verilsin mi?') : this.language.translate('Paylaşım izni geri çekilsin mi?'),
       text: consented
-        ? 'Bu izin, yetkili ek doktorların davet edilip kabul ettikten sonra toplantı bilgilerine erişmesine olanak tanır.'
-        : 'Ek doktorların erişimi kaldırılır. İzin yeniden verilirse yeniden davet edilmeleri gerekir.',
-      icon: 'warning', showCancelButton: true, confirmButtonText: 'Onayla', cancelButtonText: 'Vazgeç'
+        ? this.language.translate('Bu izin, yetkili ek doktorların davet edilip kabul ettikten sonra toplantı bilgilerine erişmesine olanak tanır.')
+        : this.language.translate('Ek doktorların erişimi kaldırılır. İzin yeniden verilirse yeniden davet edilmeleri gerekir.'),
+      icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Onayla'), cancelButtonText: this.language.translate('Vazgeç')
     });
-    if (result.isConfirmed && this.details?.conference.id === id) this.run(this.api.consent(id, consented), 'Paylaşım tercihi kaydedildi.');
+    if (result.isConfirmed && this.details?.conference.id === id) this.run(this.api.consent(id, consented), this.language.translate('Paylaşım tercihi kaydedildi.'));
   }
   async setStatus(status: 1 | 2 | 3): Promise<void> {
     const id = this.details?.conference.id;
     if (!id || this.busy || this.detailUncertain) return;
-    const result = await Swal.fire({ title: 'Toplantı durumu değiştirilsin mi?', icon: 'warning',
-      showCancelButton: true, confirmButtonText: 'Onayla', cancelButtonText: 'Vazgeç' });
-    if (result.isConfirmed && this.details?.conference.id === id) this.run(this.api.status(id, status), 'Toplantı durumu kaydedildi.');
+    const result = await Swal.fire({ title: this.language.translate('Toplantı durumu değiştirilsin mi?'), icon: 'warning',
+      showCancelButton: true, confirmButtonText: this.language.translate('Onayla'), cancelButtonText: this.language.translate('Vazgeç') });
+    if (result.isConfirmed && this.details?.conference.id === id) this.run(this.api.status(id, status), this.language.translate('Toplantı durumu kaydedildi.'));
   }
   invite(): void {
     const id = this.details?.conference.id, doctorId = this.doctorId.trim();
-    if (!id || !doctorId) { this.toastr.error('Doktor numarası girin.'); return; }
-    this.run(this.api.invite(id, doctorId), 'Davet kaydedildi.', () => { this.doctorId = ''; });
+    if (!id || !doctorId) { this.toastr.error(this.language.translate('Doktor numarası girin.')); return; }
+    this.run(this.api.invite(id, doctorId), this.language.translate('Davet kaydedildi.'), () => { this.doctorId = ''; });
   }
   addNote(): void {
     const id = this.details?.conference.id, content = this.note.trim();
-    if (!id || !content || content.length > 4000) { this.toastr.error('Geçerli bir not girin.'); return; }
-    this.run(this.api.addNote(id, content), 'Not kaydedildi.', () => { this.note = ''; });
+    if (!id || !content || content.length > 4000) { this.toastr.error(this.language.translate('Geçerli bir not girin.')); return; }
+    this.run(this.api.addNote(id, content), this.language.translate('Not kaydedildi.'), () => { this.note = ''; });
   }
   addDecision(): void {
     const id = this.details?.conference.id, decision = this.decision.trim();
-    if (!id || !decision || decision.length > 4000) { this.toastr.error('Geçerli bir karar girin.'); return; }
-    this.run(this.api.addDecision(id, decision), 'Karar kaydedildi.', () => { this.decision = ''; });
+    if (!id || !decision || decision.length > 4000) { this.toastr.error(this.language.translate('Geçerli bir karar girin.')); return; }
+    this.run(this.api.addDecision(id, decision), this.language.translate('Karar kaydedildi.'), () => { this.decision = ''; });
   }
   addTask(): void {
     const id = this.details?.conference.id, description = this.task.trim(), assignedDoctorId = this.assignedDoctorId.trim();
     const date = this.dueAt ? new Date(this.dueAt) : null;
     if (!id || !description || description.length > 1000 || !assignedDoctorId || (date && !Number.isFinite(date.getTime()))) {
-      this.toastr.error('Doktor, görev ve geçerli bir son tarih girin.'); return;
+      this.toastr.error(this.language.translate('Doktor, görev ve geçerli bir son tarih girin.')); return;
     }
-    this.run(this.api.addActionItem(id, assignedDoctorId, description, date ? date.toISOString() : null), 'Görev kaydedildi.',
+    this.run(this.api.addActionItem(id, assignedDoctorId, description, date ? date.toISOString() : null), this.language.translate('Görev kaydedildi.'),
       () => { this.task = ''; this.dueAt = ''; });
   }
   async setTaskStatus(taskId: string, status: 1 | 2 | 3): Promise<void> {
     const id = this.details?.conference.id;
     if (!id || this.busy || this.detailUncertain) return;
-    const result = await Swal.fire({ title: 'Görev durumu değiştirilsin mi?', icon: 'warning',
-      showCancelButton: true, confirmButtonText: 'Onayla', cancelButtonText: 'Vazgeç' });
+    const result = await Swal.fire({ title: this.language.translate('Görev durumu değiştirilsin mi?'), icon: 'warning',
+      showCancelButton: true, confirmButtonText: this.language.translate('Onayla'), cancelButtonText: this.language.translate('Vazgeç') });
     if (result.isConfirmed && this.details?.conference.id === id) {
-      this.run(this.api.updateActionItemStatus(taskId, status), 'Görev durumu kaydedildi.');
+      this.run(this.api.updateActionItemStatus(taskId, status), this.language.translate('Görev durumu kaydedildi.'));
     }
   }
   async generateSummary(): Promise<void> {
     const id = this.details?.conference.id;
     if (!id || this.busy || this.detailUncertain) return;
     const result = await Swal.fire({
-      title: 'Yapay zekâ özeti oluşturulsun mu?',
-      text: 'Toplantı notları, kararlar, görevler ve hastanın son ölçümleri yapılandırılmış yapay zekâ servisine gönderilebilir. Gerekli izinleri doğrulayın. Özet taslaktır, klinik karar değildir.',
-      icon: 'warning', showCancelButton: true, confirmButtonText: 'Özet oluştur', cancelButtonText: 'Vazgeç'
+      title: this.language.translate('Yapay zekâ özeti oluşturulsun mu?'),
+      text: this.language.translate('Toplantı notları, kararlar, görevler ve hastanın son ölçümleri yapılandırılmış yapay zekâ servisine gönderilebilir. Gerekli izinleri doğrulayın. Özet taslaktır, klinik karar değildir.'),
+      icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Özet oluştur'), cancelButtonText: this.language.translate('Vazgeç')
     });
-    if (result.isConfirmed && this.details?.conference.id === id) this.run(this.api.generateAiSummary(id), 'Yapay zekâ taslağı kaydedildi.');
+    if (result.isConfirmed && this.details?.conference.id === id) this.run(this.api.generateAiSummary(id), this.language.translate('Yapay zekâ taslağı kaydedildi.'));
   }
   private run(request: Observable<unknown>, message: string, onSuccess?: () => void): void {
     const id = this.details?.conference.id;

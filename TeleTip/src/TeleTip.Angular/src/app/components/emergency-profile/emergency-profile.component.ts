@@ -1,4 +1,6 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { TranslatePipe } from '../../pipe/translate.pipe';
+import { LanguageService } from '../../services/language.service';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
@@ -7,28 +9,29 @@ import { EmergencyProfileUpdate, EmergencyService } from '../../services/emergen
 
 @Component({
   selector: 'app-emergency-profile',
-  imports: [FormsModule],
+  imports: [TranslatePipe, FormsModule],
   template: `
     <section class="form-card">
-      <h2>Acil durum profili</h2>
-      <p>Paylaşım açıkken bu bilgiler yetkili kişilerce uygulama içindeki acil kayıtlarda görüntülenebilir.</p>
-      @if (loading) { <p>Profil yükleniyor…</p> }
-      @if (failed) { <p role="alert">Profil yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
+      <h2>{{ "Acil durum profili" | t }}</h2>
+      <p>{{ "Paylaşım açıkken bu bilgiler yetkili kişilerce uygulama içindeki acil kayıtlarda görüntülenebilir." | t }}</p>
+      @if (loading) { <p>{{ "Profil yükleniyor…" | t }}</p> }
+      @if (failed) { <p role="alert">{{ "Profil yüklenemedi." | t }} <button type="button" (click)="load()">{{ "Tekrar dene" | t }}</button></p> }
       @if (profile; as item) {
         <form #profileForm="ngForm" (ngSubmit)="profileForm.valid && save()">
-          <label>Alerjiler<textarea name="allergies" [(ngModel)]="item.allergies" maxlength="2000"></textarea></label>
-          <label>İlaçlar<textarea name="medications" [(ngModel)]="item.medications" maxlength="2000"></textarea></label>
-          <label>Sağlık durumu<textarea name="conditions" [(ngModel)]="item.conditions" maxlength="2000"></textarea></label>
-          <label>Yakın adı<input name="contactName" [(ngModel)]="item.emergencyContactName" maxlength="200"></label>
-          <label>Yakın telefonu<input name="contactPhone" [(ngModel)]="item.emergencyContactPhone" maxlength="30"></label>
-          <label><input type="checkbox" name="sharing" [(ngModel)]="item.sharingEnabled"> Acil profil paylaşımına izin ver</label>
-          <button type="submit" [disabled]="saving || profileForm.invalid">Acil profili kaydet</button>
+          <label>{{ "Alerjiler" | t }}<textarea name="allergies" [(ngModel)]="item.allergies" maxlength="2000"></textarea></label>
+          <label>{{ "İlaçlar" | t }}<textarea name="medications" [(ngModel)]="item.medications" maxlength="2000"></textarea></label>
+          <label>{{ "Sağlık durumu" | t }}<textarea name="conditions" [(ngModel)]="item.conditions" maxlength="2000"></textarea></label>
+          <label>{{ "Yakın adı" | t }}<input name="contactName" [(ngModel)]="item.emergencyContactName" maxlength="200"></label>
+          <label>{{ "Yakın telefonu" | t }}<input name="contactPhone" [(ngModel)]="item.emergencyContactPhone" maxlength="30"></label>
+          <label><input type="checkbox" name="sharing" [(ngModel)]="item.sharingEnabled"> {{ "Acil profil paylaşımına izin ver" | t }}</label>
+          <button type="submit" [disabled]="saving || profileForm.invalid">{{ "Acil profili kaydet" | t }}</button>
         </form>
       }
     </section>
   `
 })
 export class EmergencyProfileComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   profile: EmergencyProfileUpdate | null = null;
   loading = false;
   failed = false;
@@ -63,14 +66,14 @@ export class EmergencyProfileComponent implements OnInit {
     const profile = this.profile;
     if (!profile || this.saving) return;
     if (profile.sharingEnabled && !this.wasSharing) {
-      const result = await Swal.fire({ title: 'Acil profil paylaşımı açılsın mı?',
-        text: 'Sağlık bilgileri yetkili uygulama içi acil durum katılımcılarınca görüntülenebilir.',
-        icon: 'warning', showCancelButton: true, confirmButtonText: 'Paylaşımı aç', cancelButtonText: 'Vazgeç' });
+      const result = await Swal.fire({ title: this.language.translate('Acil profil paylaşımı açılsın mı?'),
+        text: this.language.translate('Sağlık bilgileri yetkili uygulama içi acil durum katılımcılarınca görüntülenebilir.'),
+        icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Paylaşımı aç'), cancelButtonText: this.language.translate('Vazgeç') });
       if (!result.isConfirmed || this.saving) return;
     }
     this.saving = true;
     this.api.updatePatientProfile({ ...profile }).subscribe({
-      next: () => { this.saving = false; this.toastr.success('Acil profil kaydedildi.'); this.load(); },
+      next: () => { this.saving = false; this.toastr.success(this.language.translate('Acil profil kaydedildi.')); this.load(); },
       error: () => { this.saving = false; this.changeDetector.markForCheck(); }
     });
   }

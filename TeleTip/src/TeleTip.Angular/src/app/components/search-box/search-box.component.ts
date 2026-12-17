@@ -1,22 +1,23 @@
+import { TranslatePipe } from '../../pipe/translate.pipe';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-search-box',
-  imports: [FormsModule],
+  imports: [TranslatePipe, FormsModule],
   template: `
     <div class="search-box">
-      <label>{{ label }}
+      <label>{{ label | t }}
         <input type="search" [ngModel]="query" (ngModelChange)="changeQuery($event)"
           [ngModelOptions]="{ standalone: true }" autocomplete="off">
       </label>
-      @if (pageOnly) { <small>Yalnızca yüklenen sayfada arar.</small> }
-      @if (query.trim() && count === 0) { <p role="status">Bu aramayla eşleşen kayıt bulunamadı.</p> }
+      @if (pageOnly) { <small>{{ 'Yalnızca yüklenen sayfada arar.' | t }}</small> }
+      @if (query.trim() && count === 0) { <p role="status">{{ 'Bu aramayla eşleşen kayıt bulunamadı.' | t }}</p> }
       @if (paginate && count > 0) {
-        <div class="toolbar" aria-label="Sayfalama">
-          <button type="button" [disabled]="currentPage <= 1" (click)="pageChange.emit(currentPage - 1)">Önceki</button>
-          <span>Sayfa {{ currentPage }} / {{ pageCount }} · {{ count }} kayıt</span>
-          <button type="button" [disabled]="currentPage >= pageCount" (click)="pageChange.emit(currentPage + 1)">Sonraki</button>
+        <div class="toolbar" [attr.aria-label]="('Sayfalama' | t)">
+          <button type="button" [disabled]="currentPage <= 1" (click)="pageChange.emit(currentPage - 1)">{{ 'Önceki' | t }}</button>
+          <span>{{ 'Sayfa' | t }} {{ currentPage }} / {{ pageCount }} · {{ count }} {{ 'kayıt' | t }}</span>
+          <button type="button" [disabled]="currentPage >= pageCount" (click)="pageChange.emit(currentPage + 1)">{{ 'Sonraki' | t }}</button>
         </div>
       }
     </div>

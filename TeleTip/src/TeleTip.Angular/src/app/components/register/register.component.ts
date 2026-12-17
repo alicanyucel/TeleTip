@@ -6,11 +6,13 @@ import { ToastrService } from 'ngx-toastr';
 import { RegisterRequest } from '../../models/auth.model';
 import { AuthService } from '../../services/auth.service';
 import { ErrorService } from '../../services/error.service';
+import { LanguageService } from '../../services/language.service';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, TranslatePipe],
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
@@ -26,6 +28,7 @@ export class RegisterComponent {
     private readonly changeDetector: ChangeDetectorRef,
     private readonly toastr: ToastrService,
     private readonly router: Router,
+    private readonly language: LanguageService,
   ) {}
 
   submit(form: NgForm): void {
@@ -56,7 +59,7 @@ export class RegisterComponent {
       next: () => {
         this.loading = false;
         this.changeDetector.markForCheck();
-        this.toastr.success('Hesabınız oluşturuldu.');
+        this.toastr.success(this.language.translate('Hesabınız oluşturuldu.'));
         void this.router.navigate(['/dashboard']);
       },
       error: (error: unknown) => {

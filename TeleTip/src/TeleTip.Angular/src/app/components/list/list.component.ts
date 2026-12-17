@@ -1,5 +1,7 @@
+import { LanguageService } from '../../services/language.service';
+import { TranslatePipe } from '../../pipe/translate.pipe';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map, Observable } from 'rxjs';
 import { TelecareService } from '../../services/telecare.service';
@@ -26,20 +28,20 @@ interface ListRow {
 @Component({
   selector: 'app-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent, ConsultationAgendaComponent, SearchPipe, PaginatePipe, SearchBoxComponent, ReportExplanationComponent],
+  imports: [TranslatePipe, CommonModule, RouterLink, BlockchainRecordComponent, DocumentSignatureComponent, ClinicalRecordActionsComponent, ConsultationAgendaComponent, SearchPipe, PaginatePipe, SearchBoxComponent, ReportExplanationComponent],
   template: `
-    <a routerLink="/dashboard">← Genel bakış</a>
-    <h1>{{ title }}</h1>
+    <a routerLink="/dashboard">{{ '← Genel bakış' | t }}</a>
+    <h1>{{ title | t }}</h1>
     @if (route.snapshot.data['resource'] === 'consultations') {
-      <a class="action-link" routerLink="/consultations/new">Yeni görüşme planla</a>
+      <a class="action-link" routerLink="/consultations/new">{{ 'Yeni görüşme planla' | t }}</a>
       <app-consultation-agenda />
     }
     @if (route.snapshot.data['resource'] === 'analyses') {
-      <p class="notice">Yapay zekâ sonuçları tanı değildir; bir sağlık profesyoneli tarafından değerlendirilmelidir.</p>
+      <p class="notice">{{ 'Yapay zekâ sonuçları tanı değildir; bir sağlık profesyoneli tarafından değerlendirilmelidir.' | t }}</p>
     }
-    @if (loading) { <p>Yükleniyor…</p> }
-    @if (failed) { <p role="alert">Kayıtlar yüklenemedi. <button type="button" (click)="load()">Tekrar dene</button></p> }
-    @if (!loading && !failed && rows.length === 0) { <p>Kayıt bulunamadı.</p> }
+    @if (loading) { <p>{{ 'Yükleniyor…' | t }}</p> }
+    @if (failed) { <p role="alert">{{ 'Kayıtlar yüklenemedi.' | t }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
+    @if (!loading && !failed && rows.length === 0) { <p>{{ 'Kayıt bulunamadı.' | t }}</p> }
     <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(rows | search:query:['title', 'detail']).length" />
     @for (row of (rows | search:query:['title', 'detail'] | paginate:searchPage); track row.id) {
       <article class="card list-item">
@@ -47,10 +49,10 @@ interface ListRow {
         <span>{{ row.detail }}</span>
         @if (row.date) { <time>{{ row.date | date:'dd.MM.yyyy HH:mm' }}</time> }
         @if (route.snapshot.data['resource'] === 'patients') {
-          <a [routerLink]="['/patients', row.id]">Hasta profilini görüntüle</a>
+          <a [routerLink]="['/patients', row.id]">{{ 'Hasta profilini görüntüle' | t }}</a>
         }
         @if (route.snapshot.data['resource'] === 'consultations') {
-          <a [routerLink]="['/consultations', row.id]">Görüşme ayrıntıları</a>
+          <a [routerLink]="['/consultations', row.id]">{{ 'Görüşme ayrıntıları' | t }}</a>
         }
         @if (signableResource; as resource) {
           <app-document-signature [resource]="resource" [recordId]="row.id" [revision]="revision" />
@@ -69,6 +71,7 @@ interface ListRow {
   `
 })
 export class ListComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   title = '';
   rows: ListRow[] = [];
   loading = false;
@@ -116,7 +119,7 @@ export class ListComponent implements OnInit {
     switch (this.route.snapshot.data['resource']) {
       case 'patients':
         request = this.telecare.patients().pipe(map(items => items.map(item => ({
-          id: item.id, title: `${item.firstName} ${item.lastName}`, detail: item.phoneNumber || 'Telefon belirtilmemiş'
+          id: item.id, title: `${item.firstName} ${item.lastName}`, detail: item.phoneNumber || this.language.translate('Telefon belirtilmemiş')
         }))));
         break;
       case 'doctors':
@@ -126,17 +129,17 @@ export class ListComponent implements OnInit {
         break;
       case 'consultations':
         request = this.telecare.consultations().pipe(map(items => items.map(item => ({
-          id: item.id, title: `Görüşme ${item.id}`, detail: `Durum: ${['Planlandı', 'Devam ediyor', 'Tamamlandı', 'İptal edildi'][item.status] ?? item.status}`, date: item.scheduledAt
+          id: item.id, title: `${this.language.translate('Görüşme')} ${item.id}`, detail: `${this.language.translate('Durum:')} ${[this.language.translate('Planlandı'), this.language.translate('Devam ediyor'), this.language.translate('Tamamlandı'), this.language.translate('İptal edildi')][item.status] ?? item.status}`, date: item.scheduledAt
         }))));
         break;
       case 'devices':
         request = this.telecare.devices().pipe(map(items => items.map(item => ({
-          id: item.id, title: item.name, detail: `${item.serialNumber} · ${item.isActive ? 'Aktif' : 'Pasif'}`, clinical: { kind: 'devices', value: item }
+          id: item.id, title: item.name, detail: `${item.serialNumber} · ${item.isActive ? this.language.translate('Aktif') : this.language.translate('Pasif')}`, clinical: { kind: 'devices', value: item }
         }))));
         break;
       case 'measurements':
         request = this.telecare.measurements().pipe(map(items => items.map(item => ({
-          id: item.id, title: `${item.value} ${item.unit}`, detail: ['Nabız', 'Tansiyon', 'Kan şekeri', 'Oksijen satürasyonu', 'Vücut sıcaklığı', 'Adım'][item.type] ?? `Ölçüm türü: ${item.type}`, date: item.measuredAt, clinical: { kind: 'measurements', value: item }
+          id: item.id, title: `${item.value} ${item.unit}`, detail: [this.language.translate('Nabız'), this.language.translate('Tansiyon'), this.language.translate('Kan şekeri'), this.language.translate('Oksijen satürasyonu'), this.language.translate('Vücut sıcaklığı'), this.language.translate('Adım')][item.type] ?? `${this.language.translate('Ölçüm türü:')} ${item.type}`, date: item.measuredAt, clinical: { kind: 'measurements', value: item }
         }))));
         break;
       case 'prescriptions':
@@ -151,7 +154,7 @@ export class ListComponent implements OnInit {
         break;
       case 'analyses':
         request = this.telecare.analyses().pipe(map(items => items.map(item => ({
-          id: item.id, title: 'Yapay zekâ analizi', detail: item.analysisResult, date: item.analyzedAt, clinical: { kind: 'analyses', value: item }
+          id: item.id, title: this.language.translate('Yapay zekâ analizi'), detail: item.analysisResult, date: item.analyzedAt, clinical: { kind: 'analyses', value: item }
         }))));
         break;
       default:

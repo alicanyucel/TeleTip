@@ -6,12 +6,15 @@ import { FooterComponent } from './components/footer/footer.component';
 import { CalendarOverlayComponent } from './components/calendar-overlay/calendar-overlay.component';
 import { AuthService } from './services/auth.service';
 
-describe('App theme control', () => {
+describe('App global preferences', () => {
+  const originalTitle = document.title;
+
   afterEach(() => {
     localStorage.removeItem('teletip.theme');
     localStorage.removeItem('teletip.language');
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('lang');
+    document.title = originalTitle;
   });
 
   it('is available while logged out and updates its accessible state', () => {
