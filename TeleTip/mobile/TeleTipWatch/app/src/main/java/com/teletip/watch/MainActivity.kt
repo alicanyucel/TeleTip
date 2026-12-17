@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
 		}
 		buildScreen()
 		loadConfiguration()
+		runDebugAutoLogin()
 	}
 
 	private fun buildScreen() {
@@ -213,6 +214,16 @@ class MainActivity : ComponentActivity() {
 			clipToPadding = false
 			addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 		})
+	}
+
+	// Yalnızca debug derlemede, adb ile gönderilen extra'larla otomatik giriş ve cihaz kaydı (emülatör testi).
+	private fun runDebugAutoLogin() {
+		if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+		val email = intent.getStringExtra("debug_email") ?: return
+		val password = intent.getStringExtra("debug_password") ?: return
+		emailInput.setText(email)
+		apiPasswordInput.setText(password)
+		loginToBackend(afterLogin = { registerWatchOnBackend() })
 	}
 
 	private fun addSectionTitle(parent: LinearLayout, title: String) {
@@ -368,7 +379,7 @@ class MainActivity : ComponentActivity() {
 		return if (apiUrl.isBlank() || token.isBlank()) null else TeleTipApiClient(apiUrl, token)
 	}
 
-	private fun loginToBackend() {
+	private fun loginToBackend(afterLogin: (() -> Unit)? = null) {
 		val apiUrl = apiUrlInput.text.toString().trim().trimEnd('/')
 		val email = emailInput.text.toString().trim()
 		val password = apiPasswordInput.text.toString()
@@ -392,6 +403,7 @@ class MainActivity : ComponentActivity() {
 					patientInput.setText(session.userId.toString())
 					apiPasswordInput.setText("")
 					showStatus("Giriş başarılı: ${session.displayName.ifBlank { email }} (${session.role}).")
+					afterLogin?.invoke()
 				}
 			} catch (exception: Exception) {
 				showStatus("Giriş yapılamadı: ${exception.message ?: exception.javaClass.simpleName}")
