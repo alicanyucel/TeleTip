@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
+import { TimeoutError, timeout } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { ErrorService } from '../../services/error.service';
 
@@ -17,6 +18,7 @@ export class LoginComponent implements OnDestroy {
   mode: 'password' | 'qr' = 'password';
   qrLoading = false;
   qrExpired = false;
+  qrError = '';
   qrDataUrl = '';
   qrSessionId = '';
   qrSecret = '';
@@ -46,14 +48,25 @@ export class LoginComponent implements OnDestroy {
     }
   }
 
+  get qrUsesLoopbackAddress(): boolean {
+    return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname);
+  }
+
   startQrSession(): void {
     if (this.qrLoading) return;
     this.stopPolling();
     this.qrLoading = true;
     this.qrExpired = false;
+    this.qrError = '';
     this.qrDataUrl = '';
-    this.auth.createQrSession().subscribe({
+    this.qrSessionId = '';
+    this.qrSecret = '';
+    this.auth.createQrSession().pipe(timeout({ first: 10_000 })).subscribe({
       next: async session => {
+        if (this.mode !== 'qr') {
+          this.qrLoading = false;
+          return;
+        }
         this.qrSessionId = session.sessionId;
         this.qrSecret = session.secret;
         const seconds = Math.max(10, Math.round((Date.parse(session.expiresAtUtc) - Date.now()) / 1000) || 120);
@@ -62,9 +75,18 @@ export class LoginComponent implements OnDestroy {
         const approveUrl = `${window.location.origin}/qr-approve?session=${encodeURIComponent(session.sessionId)}&secret=${encodeURIComponent(session.secret)}`;
         try {
           const QRCode = await import('qrcode');
-          this.qrDataUrl = await QRCode.toDataURL(approveUrl, { width: 220, margin: 1 });
+          this.qrDataUrl = await QRCode.toDataURL(approveUrl, {
+            width: 320,
+            margin: 4,
+            errorCorrectionLevel: 'M'
+          });
         } catch {
           this.qrDataUrl = '';
+          this.qrError = 'QR kodu görüntüsü oluşturulamadı. Yeniden deneyin.';
+          this.qrLoading = false;
+          this.qrExpired = true;
+          this.changeDetector.markForCheck();
+          return;
         }
         this.qrLoading = false;
         this.changeDetector.markForCheck();
@@ -78,9 +100,10 @@ export class LoginComponent implements OnDestroy {
           this.changeDetector.markForCheck();
         }, 1000);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.qrLoading = false;
         this.qrExpired = true;
+        this.qrError = this.qrRequestError(error);
         this.changeDetector.markForCheck();
       }
     });
@@ -97,15 +120,27 @@ export class LoginComponent implements OnDestroy {
         } else if (status.status === 'Expired') {
           this.stopPolling();
           this.qrExpired = true;
+          this.qrError = '';
           this.changeDetector.markForCheck();
         }
       },
-      error: () => {
+      error: error => {
         this.stopPolling();
         this.qrExpired = true;
+        this.qrError = this.qrRequestError(error);
         this.changeDetector.markForCheck();
       }
     });
+  }
+
+  private qrRequestError(error: unknown): string {
+    if (error instanceof TimeoutError) return 'QR oturumu API’den zamanında yanıt alamadı. Sunucuyu kontrol edip yeniden deneyin.';
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) return 'API sunucusuna ulaşılamıyor. Sunucuyu kontrol edip yeniden deneyin.';
+      if (error.status === 429) return 'Çok fazla QR isteği gönderildi. Biraz bekleyip yeniden deneyin.';
+      return `QR oturumu oluşturulamadı (HTTP ${error.status}). Yeniden deneyin.`;
+    }
+    return 'QR oturumu oluşturulamadı. Yeniden deneyin.';
   }
 
   private stopPolling(): void {

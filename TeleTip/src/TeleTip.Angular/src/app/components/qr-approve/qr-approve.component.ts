@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -32,6 +33,7 @@ import { AuthService } from '../../services/auth.service';
             </div>
           </div>
         }
+        @if (approveError) { <p role="alert">{{ approveError }}</p> }
         <form #form="ngForm" (ngSubmit)="form.valid && approve()">
           <label>QR Oturum Kodu
             <input name="sessionId" [(ngModel)]="sessionId" required autocomplete="off">
@@ -52,6 +54,7 @@ export class QrApproveComponent implements OnInit {
   secret = '';
   busy = false;
   approved = false;
+  approveError = '';
   currentUrl = '/qr-approve';
 
   constructor(
@@ -75,6 +78,7 @@ export class QrApproveComponent implements OnInit {
     const secret = this.secret.trim();
     if (!sessionId || !secret || this.busy) return;
     this.busy = true;
+    this.approveError = '';
     this.auth.approveQrSession(sessionId, secret).subscribe({
       next: () => {
         this.busy = false;
@@ -82,10 +86,20 @@ export class QrApproveComponent implements OnInit {
         this.toastr.success('QR girişi onaylandı.');
         this.changeDetector.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy = false;
+        this.approveError = this.approveErrorMessage(error);
         this.changeDetector.markForCheck();
       }
     });
+  }
+
+  private approveErrorMessage(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) return 'QR giriş talebi onaylanamadı. Yeniden deneyin.';
+    if (error.status === 0) return 'Sunucuya bağlanılamadı. Ağ bağlantınızı kontrol edip yeniden deneyin.';
+    if (error.status === 400) return 'QR doğrulama bilgisi geçersiz. Giriş ekranından yeni bir QR kod oluşturun.';
+    if (error.status === 401 || error.status === 403) return 'Onay için bu cihazda hesabınıza giriş yapın.';
+    if (error.status === 404) return 'QR oturumu süresi dolmuş. Giriş ekranından yeni kod oluşturun.';
+    return `QR giriş talebi onaylanamadı (HTTP ${error.status}).`;
   }
 }

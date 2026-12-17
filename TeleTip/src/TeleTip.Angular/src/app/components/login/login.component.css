@@ -27,6 +27,7 @@
   display: grid;
   justify-items: center;
   gap: .85rem;
+  width: 100%;
   padding: 1.15rem;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -38,13 +39,15 @@
 .qr-pulse { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px #22c55e33; }
 .qr-timer { color: var(--muted); font-variant-numeric: tabular-nums; }
 .qr-frame {
+  max-width: 100%;
   padding: .65rem;
   border-radius: 14px;
   background: #fff;
   border: 2px solid var(--accent);
   box-shadow: 0 8px 24px #0001;
 }
-.qr-image { display: block; border-radius: 6px; }
+.qr-image { display: block; width: min(320px, 100%); height: auto; border-radius: 6px; image-rendering: pixelated; }
+.qr-network-warning { max-width: 100%; margin: 0; padding: .65rem .8rem; border-left: 3px solid var(--notice-border); border-radius: 6px; background: var(--notice-bg); color: var(--text); font-size: .82rem; line-height: 1.45; }
 .qr-progress { width: 100%; height: 4px; border-radius: 999px; background: var(--border); overflow: hidden; }
 .qr-progress-fill { height: 100%; background: var(--accent); transition: width .9s linear; }
 .qr-steps { margin: 0; padding-left: 1.2rem; width: 100%; display: grid; gap: .3rem; font-size: .84rem; color: var(--muted); text-align: left; }

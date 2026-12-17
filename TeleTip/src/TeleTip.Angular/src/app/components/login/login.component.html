@@ -49,25 +49,28 @@
       @if (qrLoading) {
         <div class="qr-loading">
           <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
-          <span>Güvenli QR oturumu oluşturuluyor…</span>
+          <span>QR oturumu hazırlanıyor…</span>
         </div>
       } @else if (qrExpired) {
-        <p role="alert">QR kodun süresi doldu veya oluşturulamadı. <button type="button" (click)="startQrSession()">Yenile</button></p>
+        <p role="alert">{{ qrError || 'QR kodun süresi doldu.' }} <button type="button" (click)="startQrSession()">Yenile</button></p>
       } @else if (qrDataUrl) {
         <div class="qr-status-row">
           <span class="qr-live"><span class="qr-pulse"></span> Onay bekleniyor</span>
           <span class="qr-timer"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ qrTimeLabel }}</span>
         </div>
         <div class="qr-frame">
-          <img [src]="qrDataUrl" alt="Teletıp QR giriş kodu" width="210" height="210" class="qr-image">
+          <img [src]="qrDataUrl" alt="Teletıp QR giriş kodu" width="320" height="320" class="qr-image">
         </div>
+        @if (qrUsesLoopbackAddress) {
+          <p class="qr-network-warning" role="note">Telefonla okutacaksanız bu sayfayı bilgisayarınızın ağ adresiyle açın. <code>localhost</code> ve <code>127.0.0.1</code> telefonda telefonun kendisini gösterir.</p>
+        }
         <div class="qr-progress" aria-hidden="true">
           <div class="qr-progress-fill" [style.width.%]="(qrSecondsLeft / qrTotalSeconds) * 100"></div>
         </div>
         <ol class="qr-steps">
-          <li>Oturumu açık cihazınızla QR kodu okutun</li>
-          <li>Açılan ekranda <strong>Girişi Onayla</strong>’ya dokunun</li>
-          <li>Bu sayfa otomatik olarak hesabınıza geçer</li>
+          <li>Hesabınızın açık olduğu telefonda QR kodu okutun.</li>
+          <li>Açılan sayfada <strong>Girişi Onayla</strong>’ya dokunun.</li>
+          <li>Bu ekran onaydan sonra otomatik olarak giriş yapar.</li>
         </ol>
         <div class="qr-actions">
           <a class="qr-link" routerLink="/qr-approve" [queryParams]="{ session: qrSessionId, secret: qrSecret }">
