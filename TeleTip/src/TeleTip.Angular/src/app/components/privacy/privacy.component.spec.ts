@@ -98,4 +98,52 @@ describe('PrivacyComponent', () => {
       TestBed.resetTestingModule();
     }
   }, 30000);
+
+  it('formats export timestamps and date-only values in Turkish in JSON copies', async () => {
+    const api = {
+      requests: () => of([]),
+      exportData: () => of(new Blob([JSON.stringify({
+        exportedAtUtc: '2026-12-17T15:30:08.2152397',
+        profile: { dateOfBirth: '1990-04-03', createdAt: '2026-12-17T15:30:08.2152397' },
+        note: '2026-12-17T15:30:08.2152397'
+      })], { type: 'application/json' }))
+    };
+    let downloadedBlob: Blob | undefined;
+    const createObjectUrl = vi.fn((blob: Blob) => {
+      downloadedBlob = blob;
+      return 'blob:privacy-json-export';
+    });
+    const createDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl });
+
+    try {
+      TestBed.configureTestingModule({
+        imports: [PrivacyComponent],
+        providers: [
+          provideRouter([]),
+          { provide: PrivacyService, useValue: api },
+          { provide: ToastrService, useValue: { success: vi.fn(), error: vi.fn() } }
+        ]
+      });
+      const component = TestBed.createComponent(PrivacyComponent).componentInstance;
+
+      component.download('json');
+      await vi.waitFor(() => expect(component.downloading).toBe(false));
+
+      expect(component.downloadError).toBe('');
+      expect(downloadedBlob?.type).toBe('application/json;charset=utf-8');
+      await expect(downloadedBlob?.text()).resolves.toBe(JSON.stringify({
+        exportedAtUtc: '17 Aralık 2026 15:30',
+        profile: { dateOfBirth: '3 Nisan 1990', createdAt: '17 Aralık 2026 15:30' },
+        note: '2026-12-17T15:30:08.2152397'
+      }));
+      expect(anchorClick).toHaveBeenCalledOnce();
+    } finally {
+      anchorClick.mockRestore();
+      if (createDescriptor) Object.defineProperty(URL, 'createObjectURL', createDescriptor);
+      else delete (URL as Partial<typeof URL>).createObjectURL;
+      TestBed.resetTestingModule();
+    }
+  });
 });

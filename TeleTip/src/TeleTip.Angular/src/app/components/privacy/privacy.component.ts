@@ -41,11 +41,11 @@ import { LanguageService } from '../../services/language.service';
     </header>
     <section class="panel">
       <h2>{{ 'Veri kopyamı indir' | t }}</h2>
-      <p>{{ 'İhtiyacınıza uygun biçimi seçin. PDF ve Word dosyaları okunabilir rapor olarak hazırlanır; JSON ham veri içindir.' | t }}</p>
+      <p>{{ 'İhtiyacınıza uygun biçimi seçin. PDF ve Word dosyaları okunabilir rapor olarak hazırlanır; JSON alan yapısını korur ve tarihleri okunur biçimde gösterir.' | t }}</p>
       <p class="notice">{{ 'İndirme kişisel ve sağlık bilgileri içerir. Dosyayı güvenli bir cihazda saklayın ve başkalarıyla paylaşırken dikkatli olun.' | t }}</p>
       <div class="format-grid" [attr.aria-label]="'İndirme biçimi seçin' | t">
         <button type="button" class="format-button" (click)="download('json')" [disabled]="downloading">
-          JSON <span>{{ 'Ham veriler · sistemler arası kullanım' | t }}</span>
+          JSON <span>{{ 'Yapılandırılmış veri · okunur tarihler' | t }}</span>
         </button>
         <button type="button" class="format-button" (click)="download('pdf')" [disabled]="downloading">
           PDF <span>{{ 'Kolay okunur ve yazdırılabilir rapor' | t }}</span>
@@ -192,7 +192,10 @@ export class PrivacyComponent implements OnInit {
   private async createDownload(data: Blob, format: 'json' | 'pdf' | 'word'): Promise<void> {
     try {
       if (format === 'json') {
-        this.saveBlob(data, 'teletip-kisisel-veriler.json');
+        const parsed: unknown = JSON.parse(await data.text());
+        const localized = this.localizeExportDates(parsed);
+        const json = new Blob([JSON.stringify(localized)], { type: 'application/json;charset=utf-8' });
+        this.saveBlob(json, 'teletip-kisisel-veriler.json');
       } else {
         const parsed: unknown = JSON.parse(await data.text());
         const lines = this.exportLines(parsed);
@@ -268,7 +271,7 @@ export class PrivacyComponent implements OnInit {
             lines.push({ kind: 'record', text: `${this.language.translate('Kayıt')} ${index + 1}`, label: '', value: '', level: level + 1 });
             for (const [childKey, childValue] of Object.entries(item)) visit(childValue, childKey, level + 2);
           } else {
-            const text = this.formatExportValue(item);
+            const text = this.formatExportValue(item, key);
             lines.push({ kind: 'value', text: `${this.language.translate('Kayıt')} ${index + 1}: ${text}`, label: `${this.language.translate('Kayıt')} ${index + 1}`, value: text, level: level + 1 });
           }
         });
@@ -280,7 +283,7 @@ export class PrivacyComponent implements OnInit {
         return;
       }
       const label = this.labelFor(key);
-      const formatted = this.formatExportValue(value);
+      const formatted = this.formatExportValue(value, key);
       lines.push({ kind: 'value', text: `${label}: ${formatted}`, label, value: formatted, level });
     };
     visit(data, '', 0);
@@ -310,11 +313,44 @@ export class PrivacyComponent implements OnInit {
     return labels[key] ? this.language.translate(labels[key]) : key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, char => char.toLocaleUpperCase('tr-TR'));
   }
 
-  private formatExportValue(value: unknown): string {
+  private formatExportValue(value: unknown, key = ''): string {
     if (value === null || value === undefined || value === '') return this.language.translate('Belirtilmemiş');
     if (typeof value === 'boolean') return this.language.translate(value ? 'Evet' : 'Hayır');
     if (typeof value === 'object') return JSON.stringify(value);
+    if (typeof value === 'string') return this.formatExportDate(value, key) ?? value;
     return String(value);
+  }
+
+  private localizeExportDates(value: unknown, key = ''): unknown {
+    if (Array.isArray(value)) return value.map(item => this.localizeExportDates(item, key));
+    if (value !== null && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([childKey, childValue]) => [
+        childKey,
+        this.localizeExportDates(childValue, childKey)
+      ]));
+    }
+    return typeof value === 'string' ? this.formatExportDate(value, key) ?? value : value;
+  }
+
+  private formatExportDate(value: string, key: string): string | null {
+    const hasTime = /T\d{2}:\d{2}/.test(value);
+    const isDateField = /(?:Date|At(?:Utc)?|Time)$/i.test(key) || /^dateOfBirth$/i.test(key);
+    if (!isDateField || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(value)) return null;
+
+    const year = Number(value.slice(0, 4));
+    const month = Number(value.slice(5, 7));
+    const day = Number(value.slice(8, 10));
+    if (month < 1 || month > 12 || day < 1 || day > new Date(year, month, 0).getDate()) return null;
+
+    const date = hasTime ? new Date(value) : new Date(year, month - 1, day);
+    if (Number.isNaN(date.getTime())) return null;
+
+    return new Intl.DateTimeFormat('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      ...(hasTime ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' as const } : {})
+    }).format(date);
   }
 
   private saveBlob(blob: Blob, filename: string): void {
