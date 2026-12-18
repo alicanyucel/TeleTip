@@ -263,6 +263,51 @@ describe('LiveSupportChatComponent', () => {
         { provide: LanguageService, useValue: { language: () => 'en', translate: (value: string) => value } }
       ]
     });
+
+    it('keeps continuous mode active while waiting for voices to load', async () => {
+      let onVoices = (): void => {};
+      let onText: (text: string) => void = () => {};
+      let voices: { lang: string; localService: boolean }[] = [];
+      class Utterance {
+        lang = '';
+        voice: unknown;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        constructor(public text: string) {}
+      }
+      let lastUtterance: Utterance | undefined;
+      vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
+      vi.stubGlobal('speechSynthesis', {
+        getVoices: () => voices,
+        addEventListener: vi.fn((_event: string, callback: () => void) => { onVoices = callback; }),
+        removeEventListener: vi.fn(),
+        cancel: vi.fn(),
+        speak: vi.fn((utterance: Utterance) => { lastUtterance = utterance; })
+      });
+      const localSpeech = {
+        start: vi.fn(async (_language: string, callback: (text: string) => void) => { onText = callback; return true; }),
+        cancel: vi.fn()
+      };
+      TestBed.configureTestingModule({
+        imports: [LiveSupportChatComponent],
+        providers: [
+          { provide: AuthService, useValue: { session: () => ({ userId: '1', firstName: 'Test', role: 'Patient' }) } },
+          { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+          { provide: LocalSpeechService, useValue: localSpeech },
+          { provide: LanguageService, useValue: { language: () => 'tr', translate: (value: string) => value } }
+        ]
+      });
+      const fixture = TestBed.createComponent(LiveSupportChatComponent);
+      await fixture.componentInstance.toggleContinuous();
+      onText('yeni ürün oluştur');
+      expect(fixture.componentInstance.continuous).toBe(true);
+      voices = [{ lang: 'tr-TR', localService: true }];
+      onVoices();
+      lastUtterance?.onend?.();
+      await Promise.resolve();
+      expect(localSpeech.start).toHaveBeenCalledTimes(2);
+      fixture.destroy();
+    });
     const fixture = TestBed.createComponent(LiveSupportChatComponent);
     fixture.componentInstance.toggleSpokenReplies();
     expect(speech.speak).not.toHaveBeenCalled();
@@ -300,6 +345,107 @@ describe('LiveSupportChatComponent', () => {
     const third = http.expectOne(`${environment.apiUrl}/support-chat/reply`);
     expect(third.request.body.messages).toHaveLength(1);
     third.flush({ text: 'Welcome back!' });
+    http.verify();
+  });
+
+  it('creates a product only after an explicit confirmation of the spoken details', () => {
+    TestBed.configureTestingModule({
+      imports: [LiveSupportChatComponent],
+      providers: [
+        { provide: AuthService, useValue: { session: () => ({ userId: 'user-1', firstName: 'Test', role: 'Patient' }) } },
+        { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+        { provide: LanguageService, useValue: { language: () => 'tr', translate: (value: string) => value } }
+      ]
+    });
+
+    const component = TestBed.createComponent(LiveSupportChatComponent).componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    component.send('yeni ürün oluştur');
+    component.send('Termometre');
+    component.send('yüz yirmi virgül beş');
+    component.send('üç');
+    component.send('geç');
+    expect(component.entries.at(-1)?.text).toContain('Termometre');
+    expect(component.entries.at(-1)?.text).toContain('120.5');
+    http.expectNone(`${environment.apiUrl}/products`);
+    component.send('evet');
+    http.expectNone(`${environment.apiUrl}/products`);
+    component.send('onayla');
+    const request = http.expectOne(`${environment.apiUrl}/products`);
+    expect(request.request.body).toEqual({ name: 'Termometre', description: '', price: 120.5, stock: 3 });
+    request.flush('id');
+    expect(component.entries.at(-1)?.text).toBe('Ürün kaydedildi.');
+    http.verify();
+  });
+
+  it('resumes continuous listening after a spoken reply and stops on command', async () => {
+      let onText: (text: string) => void = () => {};
+      const localSpeech = {
+        start: vi.fn(async (_language: string, callback: (text: string) => void) => { onText = callback; return true; }),
+        cancel: vi.fn()
+      };
+      class Utterance {
+        lang = '';
+        voice: unknown;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        constructor(public text: string) {}
+      }
+      const utterances: Utterance[] = [];
+      vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
+      vi.stubGlobal('speechSynthesis', {
+        getVoices: () => [{ lang: 'tr-TR', localService: true }],
+        cancel: vi.fn(),
+        speak: vi.fn((utterance: Utterance) => utterances.push(utterance))
+      });
+      TestBed.configureTestingModule({
+        imports: [LiveSupportChatComponent],
+        providers: [
+          { provide: AuthService, useValue: { session: () => ({ userId: 'user-1', firstName: 'Test', role: 'Patient' }) } },
+          { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+          { provide: LocalSpeechService, useValue: localSpeech },
+          { provide: LanguageService, useValue: { language: () => 'tr', translate: (value: string) => value } }
+        ]
+      });
+      const fixture = TestBed.createComponent(LiveSupportChatComponent);
+      await fixture.componentInstance.toggleContinuous();
+      expect(localSpeech.start).toHaveBeenCalledWith('tr', expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function), true);
+      onText('yeni ürün oluştur');
+      expect(utterances.at(-1)?.text).toContain('adını söyleyin');
+      utterances.at(-1)?.onend?.();
+      await Promise.resolve();
+      expect(localSpeech.start).toHaveBeenCalledTimes(2);
+      onText('konuşmayı bitir');
+      expect(fixture.componentInstance.continuous).toBe(false);
+      utterances.at(-1)?.onend?.();
+      expect(localSpeech.start).toHaveBeenCalledTimes(2);
+      fixture.destroy();
+  });
+
+  it('cancels without saving and does not retry an uncertain save automatically', () => {
+    TestBed.configureTestingModule({
+      imports: [LiveSupportChatComponent],
+      providers: [
+        { provide: AuthService, useValue: { session: () => ({ userId: 'user-1', firstName: 'Test', role: 'Patient' }) } },
+        { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+        { provide: LanguageService, useValue: { language: () => 'tr', translate: (value: string) => value } }
+      ]
+    });
+    const component = TestBed.createComponent(LiveSupportChatComponent).componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    component.send('yeni ürün ekle');
+    component.send('iptal');
+    http.expectNone(`${environment.apiUrl}/products`);
+    component.send('yeni ürün ekle');
+    component.send('Cihaz');
+    component.send('0');
+    expect(component.entries.at(-1)?.text).toContain('fiyat');
+    component.send('15');
+    component.send('2');
+    component.send('geç');
+    component.send('onayla');
+    http.expectOne(`${environment.apiUrl}/products`).flush('error', { status: 500, statusText: 'Error' });
+    expect(component.entries.at(-1)?.text).toContain('ürün listesini kontrol edin');
     http.verify();
   });
 });

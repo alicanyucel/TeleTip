@@ -104,4 +104,22 @@ describe('LocalSpeechService', () => {
     state.listeners['result']({ event: 'result', result: { text: '' } });
     expect(onError).toHaveBeenCalledWith('Ses duyuldu ama anlaşılamadı. Seçili dili kontrol edip tekrar deneyin.');
   });
+
+  it('finishes after recognized speech and a pause only in continuous mode', async () => {
+    const now = vi.spyOn(performance, 'now');
+    now.mockReturnValue(100);
+    const service = new LocalSpeechService();
+    await service.start('tr', vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), true);
+    AudioContextMock.latest.processor.onaudioprocess!({
+      inputBuffer: { getChannelData: () => new Float32Array([0.1, -0.1]) }
+    });
+    state.listeners['partialresult']({ event: 'partialresult', result: { partial: 'merhaba' } });
+    now.mockReturnValue(2000);
+    AudioContextMock.latest.processor.onaudioprocess!({
+      inputBuffer: { getChannelData: () => new Float32Array([0, 0]) }
+    });
+    expect(state.final).toHaveBeenCalledOnce();
+    service.cancel();
+    now.mockRestore();
+  });
 });

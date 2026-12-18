@@ -1,9 +1,9 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import Swal from 'sweetalert2';
 import { Product, ProductInput, ProductsService } from '../../services/products.service';
 import { SearchPipe } from '../../pipe/search.pipe';
@@ -11,6 +11,7 @@ import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
 import { LanguageService } from '../../services/language.service';
 import { TranslatePipe } from '../../pipe/translate.pipe';
+import { VoiceProductFormService } from '../../services/voice-product-form.service';
 
 @Component({
   selector: 'app-products',
@@ -22,6 +23,11 @@ import { TranslatePipe } from '../../pipe/translate.pipe';
     <section class="form-card">
       <h2>{{ (editingId ? 'Ürünü düzenle' : 'Yeni ürün') | t }}</h2>
       <form #form="ngForm" (ngSubmit)="form.valid && save()">
+        @if (voiceActive) {
+          <p role="status">{{ 'Form Canlı Yardım tarafından dolduruluyor. Değiştirmek için sohbette iptal deyin.' | t }}</p>
+          <button type="button" (click)="voiceForm.requestCancel()">{{ 'Sesli doldurmayı iptal et' | t }}</button>
+        }
+        <fieldset [disabled]="voiceActive">
         <label>{{ 'Ürün adı' | t }}<input name="name" [(ngModel)]="name" maxlength="200" required></label>
         <label>{{ 'Açıklama' | t }}<textarea name="description" [(ngModel)]="description" rows="3"></textarea></label>
         <label>{{ 'Fiyat' | t }}<input name="price" type="number" [(ngModel)]="price" min="0" step="any" required></label>
@@ -30,6 +36,7 @@ import { TranslatePipe } from '../../pipe/translate.pipe';
           <button type="submit" class="primary" [disabled]="form.invalid || busy">{{ 'Kaydet' | t }}</button>
           @if (editingId) { <button type="button" (click)="reset()" [disabled]="busy">{{ 'Vazgeç' | t }}</button> }
         </div>
+        </fieldset>
       </form>
     </section>
     <h2>{{ 'Ürün listesi' | t }}</h2>
@@ -43,14 +50,14 @@ import { TranslatePipe } from '../../pipe/translate.pipe';
         @if (product.description) { <span>{{ product.description }}</span> }
         <span>{{ 'Fiyat' | t }}: {{ product.price | number:'1.2-6' }} · {{ 'Stok' | t }}: {{ product.stock }}</span>
         <div class="toolbar">
-          <button type="button" (click)="edit(product.id)" [disabled]="busy">{{ 'Düzenle' | t }}</button>
-          <button type="button" (click)="remove(product)" [disabled]="busy">{{ 'Sil' | t }}</button>
+          <button type="button" (click)="edit(product.id)" [disabled]="busy || voiceActive">{{ 'Düzenle' | t }}</button>
+          <button type="button" (click)="remove(product)" [disabled]="busy || voiceActive">{{ 'Sil' | t }}</button>
         </div>
       </article>
     }
   `
 })
-export class ProductsComponent implements OnInit {
+export class ProductsComponent implements OnInit, OnDestroy {
   products: Product[] = [];
   query = '';
   searchPage = 1;
@@ -62,15 +69,42 @@ export class ProductsComponent implements OnInit {
   loading = false;
   failed = false;
   busy = false;
+  voiceActive = false;
+  private readonly subscriptions = new Subscription();
+  private unregisterVoiceForm?: () => void;
 
   constructor(
     private readonly api: ProductsService,
     private readonly toastr: ToastrService,
     private readonly changeDetector: ChangeDetectorRef,
-    private readonly language: LanguageService
+    private readonly language: LanguageService,
+    public readonly voiceForm: VoiceProductFormService
   ) {}
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    this.unregisterVoiceForm = this.voiceForm.registerForm(() =>
+      !this.busy && !this.editingId && !this.name && !this.description && this.price === null && this.stock === 0);
+    this.subscriptions.add(this.voiceForm.draft$.subscribe(draft => {
+      this.voiceActive = draft !== null;
+      if (draft) {
+        this.name = draft.name;
+        this.description = draft.description;
+        this.price = draft.price;
+        this.stock = draft.stock;
+      }
+      this.changeDetector.markForCheck();
+    }));
+    this.subscriptions.add(this.voiceForm.saved$.subscribe(() => {
+      this.reset();
+      this.load();
+    }));
+    this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.unregisterVoiceForm?.();
+    this.subscriptions.unsubscribe();
+  }
 
   load(): void {
     this.loading = true;
@@ -82,7 +116,7 @@ export class ProductsComponent implements OnInit {
   }
 
   edit(id: string): void {
-    if (this.busy) return;
+    if (this.busy || this.voiceActive) return;
     this.busy = true;
     this.api.get(id).subscribe({
       next: product => {
@@ -99,7 +133,7 @@ export class ProductsComponent implements OnInit {
   }
 
   save(): void {
-    if (this.busy) return;
+    if (this.busy || this.voiceActive) return;
     const name = this.name.trim();
     const price = this.price;
     const stock = this.stock;
@@ -118,7 +152,7 @@ export class ProductsComponent implements OnInit {
   }
 
   async remove(product: Product): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.voiceActive) return;
     this.busy = true;
     const result = await Swal.fire({
       title: this.language.translate('Ürün silinsin mi?'),

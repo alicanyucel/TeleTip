@@ -21,7 +21,8 @@ export class LocalSpeechService {
     onError: (message: string) => void,
     onPartial: (text: string) => void,
     onFinishing: () => void,
-    onLevel: (level: number) => void
+    onLevel: (level: number) => void,
+    autoFinish = false
   ): Promise<boolean> {
     this.cancel();
     const generation = this.generation;
@@ -80,6 +81,7 @@ export class LocalSpeechService {
       let finishing = false;
       let partial = '';
       let heardAudio = false;
+      let lastSpeechAt = 0;
       let lastLevelAt = 0;
       const updatePartial = (): void => onPartial([...segments, partial].filter(Boolean).join(' '));
       recognizer.on('result', message => {
@@ -124,6 +126,11 @@ export class LocalSpeechService {
           const rms = Math.sqrt(sum / samples.length);
           if (rms >= 0.002) heardAudio = true;
           const now = performance.now();
+          if (rms >= 0.01) lastSpeechAt = now;
+          if (autoFinish && lastSpeechAt && now - lastSpeechAt >= 1800 && (segments.length > 0 || partial)) {
+            this.finishRecording?.();
+            return;
+          }
           if (now - lastLevelAt >= 150) {
             lastLevelAt = now;
             onLevel(Math.min(100, Math.round(rms * 1000)));

@@ -7,6 +7,8 @@ import { AuthService } from '../../services/auth.service';
 import { LanguageService } from '../../services/language.service';
 import { TranslatePipe } from '../../pipe/translate.pipe';
 import { LocalSpeechService } from '../../services/local-speech.service';
+import { ProductsService } from '../../services/products.service';
+import { VoiceProductFormService } from '../../services/voice-product-form.service';
 import { environment } from '../../environments/environment';
 import { Subscription } from 'rxjs';
 
@@ -203,6 +205,9 @@ interface ChatEntry {
           <i class="fa-solid" [class.fa-stop]="listening" [class.fa-microphone]="!listening" aria-hidden="true"></i>
           {{ (listening || voiceBusy ? 'Durdur' : 'Konuş') | t }}
         </button>
+        <button type="button" class="voice-btn" (click)="toggleContinuous()" [attr.aria-pressed]="continuous">
+          {{ (continuous ? 'Sürekli konuşmayı bitir' : 'Sürekli konuşmayı başlat') | t }}
+        </button>
         <button type="button" class="voice-btn" (click)="toggleSpokenReplies()" [attr.aria-pressed]="spokenReplies" [attr.aria-label]="(spokenReplies ? 'Sesli yanıtı kapat' : 'Sesli yanıtı aç') | t">
           <i class="fa-solid" [class.fa-volume-high]="spokenReplies" [class.fa-volume-xmark]="!spokenReplies" aria-hidden="true"></i>
           {{ (spokenReplies ? 'Ses açık' : 'Ses kapalı') | t }}
@@ -230,12 +235,17 @@ export class LiveSupportChatComponent implements OnDestroy {
   voiceStatus = '';
   voiceTranscript = '';
   voiceLevel = 0;
+  continuous = false;
   private voicePreferenceSet = false;
   private voiceOperation = 0;
   private speechOperation = 0;
   private chatGeneration = 0;
   private chatRequest?: Subscription;
+  private readonly cancelProductSubscription: Subscription;
   private conversation: { role: 'user' | 'assistant'; content: string }[] = [];
+  private productStep: 'name' | 'price' | 'stock' | 'description' | 'confirm' | 'saving' | null = null;
+  private productDraft = { name: '', description: '', price: 0, stock: 0 };
+  private productUserId = '';
   private destroyed = false;
   selectedCategory = 'Tümü';
   posX: number | null = null;
@@ -306,16 +316,23 @@ export class LiveSupportChatComponent implements OnDestroy {
     private readonly changeDetector: ChangeDetectorRef,
     private readonly language: LanguageService,
     private readonly localSpeech: LocalSpeechService,
-    private readonly http: HttpClient
+    private readonly http: HttpClient,
+    private readonly products: ProductsService,
+    private readonly voiceProductForm: VoiceProductFormService
   ) {
+    this.cancelProductSubscription = this.voiceProductForm.cancelRequested$.subscribe(() => {
+      if (this.productStep) this.handleProductCommand('iptal');
+    });
     this.resetChat();
   }
 
   ngOnDestroy(): void {
+    if (this.productStep && this.productStep !== 'saving') this.voiceProductForm.finish(false);
     this.destroyed = true;
     this.stopVoice();
     this.chatGeneration++;
     this.chatRequest?.unsubscribe();
+    this.cancelProductSubscription.unsubscribe();
     this.onPointerUp();
   }
 
@@ -351,6 +368,9 @@ export class LiveSupportChatComponent implements OnDestroy {
         if (this.destroyed || operation !== this.voiceOperation) return;
         this.listening = false;
         this.voiceBusy = false;
+        const wasContinuous = this.continuous;
+        this.continuous = false;
+        if (wasContinuous) this.speak(this.language.translate(message));
         this.voiceStatus = message;
         this.changeDetector.markForCheck();
       },
@@ -370,18 +390,21 @@ export class LiveSupportChatComponent implements OnDestroy {
         if (this.destroyed || operation !== this.voiceOperation) return;
         this.voiceLevel = level;
         this.changeDetector.markForCheck();
-      });
+      }, ...(this.continuous ? [true] as const : [] as const));
     if (!this.destroyed && operation === this.voiceOperation) {
       this.voiceBusy = false;
       this.voiceTranscript = '';
       this.voiceLevel = 0;
       this.listening = started;
-      if (started) this.voiceStatus = 'Dinleniyor. Konuşmanız bitince Durdur’a basın.';
+      if (started) this.voiceStatus = this.continuous
+        ? 'Dinleniyor. Bitirmek için konuşmayı bitir deyin.'
+        : 'Dinleniyor. Konuşmanız bitince Durdur’a basın.';
       this.changeDetector.markForCheck();
     }
   }
 
   stopVoice(): void {
+    this.continuous = false;
     this.voiceOperation++;
     this.speechOperation++;
     this.localSpeech.cancel();
@@ -394,9 +417,22 @@ export class LiveSupportChatComponent implements OnDestroy {
     if (!this.destroyed) this.changeDetector.markForCheck();
   }
 
+  async toggleContinuous(): Promise<void> {
+    if (this.continuous) {
+      this.stopVoice();
+      return;
+    }
+    this.stopVoice();
+    this.continuous = true;
+    this.voicePreferenceSet = true;
+    this.spokenReplies = true;
+    await this.toggleListening();
+  }
+
   toggleSpokenReplies(): void {
     this.voicePreferenceSet = true;
     if (this.spokenReplies) {
+      if (this.continuous) this.stopVoice();
       this.spokenReplies = false;
       this.speechOperation++;
       window.speechSynthesis?.cancel();
@@ -416,8 +452,15 @@ export class LiveSupportChatComponent implements OnDestroy {
 
   private speak(text: string): void {
     if (!this.spokenReplies) return;
+    if (this.continuous && (this.listening || this.voiceBusy)) {
+      this.voiceOperation++;
+      this.localSpeech.cancel();
+      this.listening = false;
+      this.voiceBusy = false;
+    }
     const synth = window.speechSynthesis;
     if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+      this.continuous = false;
       this.voiceStatus = 'Bu dil için cihazda sesli yanıt kullanılamıyor.';
       return;
     }
@@ -430,8 +473,13 @@ export class LiveSupportChatComponent implements OnDestroy {
       utterance.lang = this.voiceLocale;
       utterance.voice = voice;
       utterance.onerror = () => {
+        if (operation !== this.speechOperation) return;
+        this.continuous = false;
         this.voiceStatus = 'Sesli yanıt çalınamadı.';
         this.changeDetector.markForCheck();
+      };
+      utterance.onend = () => {
+        if (this.continuous && operation === this.speechOperation && !this.destroyed) void this.toggleListening();
       };
       synth.cancel();
       synth.speak(utterance);
@@ -448,6 +496,7 @@ export class LiveSupportChatComponent implements OnDestroy {
       synth.removeEventListener('voiceschanged', onVoices);
       if (operation !== this.speechOperation) return;
       if (say()) return;
+      this.continuous = false;
       this.voiceStatus = 'Bu dil için cihazda sesli yanıt kullanılamıyor.';
       this.changeDetector.markForCheck();
     }, 3000);
@@ -455,6 +504,22 @@ export class LiveSupportChatComponent implements OnDestroy {
   }
 
   private handleVoiceCommand(query: string): void {
+    if (this.continuous && /^(?:konuşmayı bitir|konusmayi bitir|stop conversation)$/iu.test(query.trim())) {
+      if (this.productStep !== 'saving') {
+        if (this.productStep) this.voiceProductForm.finish(false);
+        this.productStep = null;
+        this.productDraft = { name: '', description: '', price: 0, stock: 0 };
+        this.productUserId = '';
+      }
+      this.stopVoice();
+      this.productReply('Sürekli konuşma durduruldu.');
+      return;
+    }
+    if (this.productStep || this.isProductCreateCommand(query)) {
+      this.voiceStatus = '';
+      this.send(query);
+      return;
+    }
     const normalized = query.toLocaleLowerCase(this.voiceLocale);
     const isOpenCommand = /(?:^|[^\p{L}])(?:aç|açar|açabilir|open|go to)(?=$|[^\p{L}])/u.test(normalized);
     const isQuestion = /[?？]|(?:^|[^\p{L}])(?:ne|nedir|nasıl|neden|niçin|nerede|kim|misin|mısın|musun|müsün|how|what|why|where|when|who)(?=$|[^\p{L}])/u.test(normalized);
@@ -502,7 +567,7 @@ export class LiveSupportChatComponent implements OnDestroy {
         this.entries.push({ id: this.nextId++, sender: 'bot', text, time: new Date() });
         this.voiceStatus = '';
         this.speak(text);
-        this.closed.emit();
+        if (!this.continuous) this.closed.emit();
       }
       this.changeDetector.markForCheck();
     }).catch(() => {
@@ -528,6 +593,14 @@ export class LiveSupportChatComponent implements OnDestroy {
   }
 
   resetChat(): void {
+    if (this.productStep === 'saving') {
+      this.productReply('Kayıt işlemi sürüyor; lütfen sonucu bekleyin.');
+      return;
+    }
+    if (this.productStep) this.voiceProductForm.finish(false);
+    this.productStep = null;
+    this.productDraft = { name: '', description: '', price: 0, stock: 0 };
+    this.productUserId = '';
     this.chatGeneration++;
     this.chatRequest?.unsubscribe();
     this.conversation = [];
@@ -572,6 +645,10 @@ export class LiveSupportChatComponent implements OnDestroy {
     if (!query || this.typing) return;
     this.draft = '';
     this.entries.push({ id: this.nextId++, sender: 'user', text: localizePrompt ? this.language.translate(query) : query, time: new Date() });
+    if (this.productStep || this.isProductCreateCommand(query)) {
+      this.handleProductCommand(query);
+      return;
+    }
     this.typing = true;
     this.changeDetector.markForCheck();
 
@@ -617,6 +694,175 @@ export class LiveSupportChatComponent implements OnDestroy {
 
   go(route: string): void {
     void this.router.navigateByUrl(route);
+  }
+
+  private isProductCreateCommand(query: string): boolean {
+    return /^(?:(?:yeni )?ürün (?:oluştur|ekle|kaydet|oluşturmak istiyorum|eklemek istiyorum)|ürün formunu doldur|create (?:a |new )?product)$/iu.test(query.trim());
+  }
+
+  private productReply(message: string): void {
+    const text = this.language.translate(message);
+    this.entries.push({ id: this.nextId++, sender: 'bot', text, time: new Date() });
+    this.speak(text);
+    this.changeDetector.markForCheck();
+  }
+
+  private handleProductCommand(query: string): void {
+    const value = query.trim();
+    const normalized = value.toLocaleLowerCase(this.voiceLocale);
+    if (this.productStep === 'saving') {
+      this.productReply('Kayıt işlemi sürüyor; lütfen sonucu bekleyin.');
+      return;
+    }
+    if (this.productStep && /^(?:iptal|vazgeç|cancel)$/u.test(normalized)) {
+      this.voiceProductForm.finish(false);
+      this.productStep = null;
+      this.productDraft = { name: '', description: '', price: 0, stock: 0 };
+      this.productUserId = '';
+      this.productReply('Ürün oluşturma iptal edildi; kayıt yapılmadı.');
+      return;
+    }
+    if (!this.productStep) {
+      const session = this.auth.session();
+      if (!session) {
+        this.productReply('Ürün oluşturmak için önce giriş yapın.');
+        return;
+      }
+      if (!this.voiceProductForm.start()) {
+        this.productReply('Ürün formunda kaydedilmemiş değişiklikler var. Önce formu kaydedin veya temizleyin.');
+        return;
+      }
+      this.productUserId = session.userId;
+      this.productDraft = { name: '', description: '', price: 0, stock: 0 };
+      this.productStep = 'name';
+      this.productReply('Yeni ürünün adını söyleyin. İptal etmek için iptal deyin.');
+      return;
+    }
+    if (this.productStep === 'name') {
+      const name = value.replace(/^(?:ürün adı|ürünün adı|adı|ismi)\s*[:：]?\s+/iu, '').trim();
+      if (!name || name.length > 200) {
+        this.productReply('Ürün adı en fazla 200 karakter olmalı. Tekrar söyleyin.');
+        return;
+      }
+      this.productDraft.name = name;
+      this.voiceProductForm.update({ ...this.productDraft, price: null, stock: null });
+      this.productStep = 'price';
+      this.productReply('Ürünün fiyatını söyleyin veya yazın.');
+      return;
+    }
+    if (this.productStep === 'price') {
+      const price = this.productNumber(value.replace(/^(?:fiyatı|fiyat|ücret)\s*[:：]?\s+/iu, '').replace(/\s+(?:lira|tl|türk lirası)$/iu, ''));
+      if (price === null || price <= 0) {
+        this.productReply('Geçerli, sıfırdan büyük bir fiyat girin.');
+        return;
+      }
+      this.productDraft.price = price;
+      this.voiceProductForm.update({ ...this.productDraft, stock: null });
+      this.productStep = 'stock';
+      this.productReply('Stok miktarını söyleyin veya yazın.');
+      return;
+    }
+    if (this.productStep === 'stock') {
+      const stock = this.productNumber(value.replace(/^(?:stok miktarı|stok|miktarı)\s*[:：]?\s+/iu, '').replace(/\s+(?:adet|tane)$/iu, ''));
+      if (stock === null || !Number.isSafeInteger(stock) || stock > 2147483647) {
+        this.productReply('Geçerli, sıfır veya daha büyük tam sayı stok girin.');
+        return;
+      }
+
+      this.productDraft.stock = stock;
+      this.voiceProductForm.update(this.productDraft);
+      this.productStep = 'description';
+      this.productReply('Ürün açıklamasını söyleyin; boş bırakmak için geç deyin.');
+      return;
+    }
+    if (this.productStep === 'description') {
+      this.productDraft.description = /^(?:geç|boş|skip)$/u.test(normalized) ? '' : value.replace(/^(?:açıklaması|açıklama)\s*[:：]?\s+/iu, '').trim();
+      this.voiceProductForm.update(this.productDraft);
+      this.productStep = 'confirm';
+      const summary = this.language.translate('Ürün: {name}. Fiyat: {price}. Stok: {stock}. Açıklama: {description}. Kaydetmek için onayla, vazgeçmek için iptal deyin.')
+        .replace('{name}', this.productDraft.name).replace('{price}', String(this.productDraft.price))
+        .replace('{stock}', String(this.productDraft.stock))
+        .replace('{description}', this.productDraft.description || this.language.translate('boş'));
+      this.entries.push({ id: this.nextId++, sender: 'bot', text: summary, time: new Date() });
+      this.speak(summary);
+      this.changeDetector.markForCheck();
+      return;
+    }
+    if (!/^(?:onayla|confirm)$/u.test(normalized)) {
+      this.productReply('Kaydetmek için onayla, vazgeçmek için iptal deyin.');
+      return;
+    }
+    if (this.auth.session()?.userId !== this.productUserId) {
+      this.productStep = null;
+      this.voiceProductForm.finish(false);
+      this.productReply('Oturum değişti. Ürün oluşturmayı yeniden başlatın.');
+      return;
+    }
+    this.productStep = 'saving';
+    this.productReply('Ürün kaydediliyor; lütfen sonucu bekleyin.');
+    this.products.create({ ...this.productDraft }).subscribe({
+      next: () => {
+        this.voiceProductForm.finish(true);
+        this.productStep = null;
+        this.productDraft = { name: '', description: '', price: 0, stock: 0 };
+        this.productUserId = '';
+        this.productReply('Ürün kaydedildi.');
+      },
+      error: () => {
+        this.voiceProductForm.finish(false);
+        this.productStep = null;
+        this.productReply('Kayıt sonucu doğrulanamadı. Yeniden denemeden önce ürün listesini kontrol edin.');
+      }
+    });
+  }
+
+  private productNumber(input: string): number | null {
+    const text = input.trim().toLocaleLowerCase('tr-TR');
+    const numeric = text.replace(',', '.');
+    if (/^\d+(?:\.\d+)?$/.test(numeric)) {
+      const result = Number(numeric);
+      return Number.isFinite(result) ? result : null;
+    }
+    const parts = text.split(/\s+virgül\s+/);
+    if (parts.length > 2) return null;
+    const integer = this.turkishInteger(parts[0]);
+    if (integer === null) return null;
+    if (parts.length === 1) return integer;
+    const leadingZeros = parts[1].match(/^(?:sıfır\s+)+/u)?.[0].trim().split(/\s+/).length ?? 0;
+    const fractionText = leadingZeros ? parts[1].replace(/^(?:sıfır\s+)+/u, '') : parts[1];
+    const fraction = this.turkishInteger(fractionText);
+    if (fraction === null) return null;
+    return Number(`${integer}.${'0'.repeat(leadingZeros)}${fraction}`);
+  }
+
+  private turkishInteger(text: string): number | null {
+    const numbers: Record<string, number> = {
+      sıfır: 0, bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9,
+      on: 10, yirmi: 20, otuz: 30, kırk: 40, elli: 50, altmış: 60, yetmiş: 70, seksen: 80, doksan: 90
+    };
+    if (text === 'sıfır') return 0;
+    let total = 0;
+    let group = 0;
+    let previous = 1000;
+    let thousands = false;
+    for (const word of text.split(/\s+/)) {
+      if (word === 'bin' && !thousands && previous <= 1000) {
+        total = (group || 1) * 1000;
+        group = 0;
+        previous = 1000;
+        thousands = true;
+      } else if (word === 'yüz' && previous > 100 && group < 10) {
+        group = (group || 1) * 100;
+        previous = 100;
+      } else {
+        const n = numbers[word];
+        const magnitude = n >= 10 ? 10 : 1;
+        if (n === undefined || n === 0 || magnitude >= previous) return null;
+        group += n;
+        previous = magnitude;
+      }
+    }
+    return total + group;
   }
 
   private buildReply(query: string): ChatEntry | null {
