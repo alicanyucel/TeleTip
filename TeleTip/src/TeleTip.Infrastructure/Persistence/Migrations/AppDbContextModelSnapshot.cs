@@ -2031,6 +2031,86 @@ namespace MyProject.Infrastructure.Persistence.Migrations
                     b.ToTable("RadiologyReports", (string)null);
                 });
 
+            modelBuilder.Entity("MyProject.Domain.Entities.SmartProfileSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BiometricImageContentType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<byte[]>("BiometricImageEncrypted")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<bool>("BiometricsConsentGranted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("CarbonFootprintKg")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<DateTime>("ConsentedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EmotionLabel")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<decimal?>("EmotionScore")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)");
+
+                    b.Property<string>("IdentityImageContentType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<byte[]>("IdentityImageEncrypted")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<bool>("ImageStorageConsentGranted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ImageStorageConsentedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ImagesExpireAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("OcrFieldsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImagesExpireAtUtc");
+
+                    b.HasIndex("TenantId", "UserId", "CreatedAt");
+
+                    b.ToTable("SmartProfileSnapshots", (string)null);
+                });
+
             modelBuilder.Entity("MyProject.Domain.Entities.Subscription", b =>
                 {
                     b.Property<Guid>("Id")

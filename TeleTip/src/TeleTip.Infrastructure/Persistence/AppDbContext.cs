@@ -50,6 +50,7 @@ namespace MyProject.Infrastructure.Persistence
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
         public DbSet<PersonalityAssessment> PersonalityAssessments => Set<PersonalityAssessment>();
+        public DbSet<SmartProfileSnapshot> SmartProfileSnapshots => Set<SmartProfileSnapshot>();
 
         public DbSet<Tenant> Tenants => Set<Tenant>();
 
@@ -110,6 +111,8 @@ namespace MyProject.Infrastructure.Persistence
             modelBuilder.Entity<Subscription>().HasQueryFilter(entity => !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
             modelBuilder.Entity<PersonalityAssessment>().HasQueryFilter(entity =>
                 !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
+            modelBuilder.Entity<SmartProfileSnapshot>().HasQueryFilter(entity =>
+                !entity.IsDeleted && CurrentTenantId != null && entity.TenantId == CurrentTenantId);
 
             ConfigureTeleCareEntities(modelBuilder);
 
@@ -140,6 +143,22 @@ namespace MyProject.Infrastructure.Persistence
                 entity.Property(item => item.AnswersJson).IsRequired();
                 entity.Property(item => item.ScoresJson).IsRequired();
                 entity.HasIndex(item => new { item.TenantId, item.UserId, item.CompletedAtUtc });
+            });
+
+            modelBuilder.Entity<SmartProfileSnapshot>(entity =>
+            {
+                entity.ToTable("SmartProfileSnapshots");
+                entity.Property(item => item.TenantId).HasMaxLength(100).IsRequired();
+                entity.Property(item => item.OcrFieldsJson).IsRequired();
+                entity.Property(item => item.EmotionLabel).HasMaxLength(40);
+                entity.Property(item => item.CarbonFootprintKg).HasPrecision(12, 3);
+                entity.Property(item => item.EmotionScore).HasPrecision(5, 4);
+                entity.Property(item => item.IdentityImageEncrypted).HasColumnType("varbinary(max)");
+                entity.Property(item => item.IdentityImageContentType).HasMaxLength(32);
+                entity.Property(item => item.BiometricImageEncrypted).HasColumnType("varbinary(max)");
+                entity.Property(item => item.BiometricImageContentType).HasMaxLength(32);
+                entity.HasIndex(item => new { item.TenantId, item.UserId, item.CreatedAt });
+                entity.HasIndex(item => item.ImagesExpireAtUtc);
             });
 
             modelBuilder.Entity<Patient>(entity =>

@@ -127,7 +127,7 @@ Angular 22 ile `ngx-toastr` 20'nin eş bağımlılığı resmen uyumlu değildir
 npm ci --legacy-peer-deps
 ```
 
-Angular API adresi üretim ortamında (`src/app/environments/environment.ts`) `https://localhost:7139/api`, yerel geliştirme ortamında (`src/app/environments/environment.development.ts`) ise göreli `/api` olarak ayarlanmıştır. `ng serve`, `/api` ve WebSocket destekli `/hubs` isteklerini `proxy.conf.json` üzerinden `http://localhost:5270` adresindeki yerel Web API'ye aktarır. Böylece tarayıcı API'ye kendi origin'i üzerinden bağlanır; geliştirme için HTTPS sertifika/CORS ayarı gerekmez.
+Angular API adresi üretim ortamında (`src/app/environments/environment.ts`) `https://localhost:7139/api`, yerel geliştirme ortamında (`src/app/environments/environment.development.ts`) ise göreli `/api` olarak ayarlanmıştır. `ng serve`, `/api` ve WebSocket destekli `/hubs` isteklerini `proxy.conf.json` üzerinden `http://localhost:5270` adresindeki yerel Web API'ye aktarır. Geliştirme ortamında HTTP'den HTTPS'e yönlendirme yapılmaz; böylece tarayıcı yönlendirme sırasında kimlik doğrulama başlığını kaybetmez. Üretim ortamında HTTPS yönlendirmesi etkin kalır.
 
 Yerel Web API'yi Angular proje klasöründen başlatmak için:
 

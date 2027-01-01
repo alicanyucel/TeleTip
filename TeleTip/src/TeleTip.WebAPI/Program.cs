@@ -150,6 +150,7 @@ if (tokenLifetimeMinutes is < 5 or > 1440)
 
 builder.Services.AddSingleton<OfflineRelayEncryptionService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddHostedService<SmartProfileImageRetentionWorker>();
 builder.Services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>
@@ -290,7 +291,8 @@ app.UseSwaggerUI(options =>
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 app.UseCors("ConsultationClient");
 app.UseRateLimiter();
 app.UseAuthentication();

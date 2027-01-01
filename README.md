@@ -6,6 +6,9 @@ Sorular 10'ar adetlik sayfalarda gösterilir. Değerlendirme, resmî NEO-PI-R en
 
 ## Son eklenen özellikler
 
+- **Akıllı Profil:** Profil sayfasında kimlik belgesi OCR, Mediapipe yüz/duygu tahmini, biyometrik fotoğraf yükleme ve cihazdan yakalama, karbon ayak izi tahmini ve kayıt yönetimi bulunur.
+- **Görsel saklama ve gizlilik:** Kullanıcı ayrı ve açık onay verdiğinde kimlik görseli ile biyometrik fotoğraf API’ye aktarılır; ASP.NET Data Protection ile şifrelenerek tenant kapsamlı veritabanında en fazla 90 gün tutulur ve saatlik temizlik görevi süresi dolan görselleri siler. Profil kaydını silmek görselleri hemen temizler. Yüz/duygu analizi cihazda kalır; T.C. kimlik numarası API’ye gönderilmez. Üretimde Data Protection anahtar halkası kalıcı ve erişimi kısıtlanmış depoda tutulmalıdır.
+- **Erişilebilirlik paneli:** Canlı Yardım’ın solundaki erişilebilirlik düğmesi görme/bilişsel profillerini, görünüm boyutunu, yüksek kontrastı, monokrom görünümü ve metin büyütücüyü sunar.
 - Canlı Yardım'a kişilik değerlendirmesi için hızlı erişim ve arama eklendi.
 - Canlı Yardım, Türkçe ve İngilizce sesli komutları ve yazılı mesajları işler; genel sohbet sorularına yerel Ollama yapay zekâsıyla yanıt verir. Yanıtlar uygun yerel konuşma sesiyle de okunabilir. Sayfa yönlendirmeleri uygulamanın kendi kurallarıyla yapılır. Mikrofon izni ve Docker kurulumu için [Angular rehberine](TeleTip/src/TeleTip.Angular/README.md#son-eklenen-özellikler) bakın.
 

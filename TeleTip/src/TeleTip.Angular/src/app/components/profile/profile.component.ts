@@ -8,10 +8,11 @@ import { AuthService } from '../../services/auth.service';
 import { DoctorProfile, PatientProfile, TelecareMutationsService } from '../../services/telecare-mutations.service';
 import { LanguageService } from '../../services/language.service';
 import { TranslatePipe } from '../../pipe/translate.pipe';
+import { SmartProfileComponent } from '../smart-profile/smart-profile.component';
 
 @Component({
   selector: 'app-profile',
-  imports: [FormsModule, RouterLink, TranslatePipe],
+  imports: [FormsModule, RouterLink, TranslatePipe, SmartProfileComponent],
   styles: [`
     .danger-card {
       max-width: 700px;
@@ -79,6 +80,9 @@ import { TranslatePipe } from '../../pipe/translate.pipe';
         <label>{{ 'İletişim e-postası' | t }}<input type="email" name="email" [(ngModel)]="profile.email" email></label>
         <button type="submit" class="primary" [disabled]="doctorForm.invalid || saving">{{ 'Kaydet' | t }}</button>
       </form>
+    }
+    @if (patient || doctor) {
+      <app-smart-profile></app-smart-profile>
     }
     @if (patient || doctor) {
       <section class="card danger-card" [attr.aria-label]="'Profil durumu' | t">

@@ -13,14 +13,15 @@ import { PaginatePipe } from '../../pipe/paginate.pipe';
 import { SearchBoxComponent } from '../search-box/search-box.component';
 import { TranslatePipe } from '../../pipe/translate.pipe';
 import { LanguageService } from '../../services/language.service';
+import { DicomViewerComponent } from './dicom-viewer.component';
 
 @Component({
   selector: 'app-dicom',
-  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, TranslatePipe],
+  imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, TranslatePipe, DicomViewerComponent],
   template: `
     <a routerLink="/dashboard">← {{ 'Genel bakış' | t }}</a>
     <h1>{{ 'DICOM kayıtları' | t }}</h1>
-    <p>{{ 'Bu ekran görüntüleyici veya tanı aracı değildir.' | t }}</p>
+    <p>{{ 'DICOM kayıtlarını görüntüleyebilir, indirebilir ve silebilirsiniz. Doktorlar çalışma notlarını güncelleyebilir; görüntüler tanı yerine geçmez.' | t }}</p>
     <form class="form-card" #uploadForm="ngForm" (ngSubmit)="uploadForm.valid && upload()">
       <h2>{{ 'DICOM dosyası yükle' | t }}</h2>
       @if (auth.session()?.role === 'Doctor') {
@@ -37,10 +38,19 @@ import { LanguageService } from '../../services/language.service';
       <button type="submit" [disabled]="busy || !file || uploadForm.invalid || patientsFailed">{{ 'Yükle' | t }}</button>
     </form>
     @if (loading) { <p>{{ 'Kayıtlar yükleniyor…' | t }}</p> }
-    <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [count]="(studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes']).length" />
+    <div class="toolbar">
+      <label>Sayfa boyutu
+        <select [(ngModel)]="pageSize" name="pageSize" (ngModelChange)="changePageSize($event)">
+          <option [ngValue]="10">10 kayıt</option>
+          <option [ngValue]="25">25 kayıt</option>
+          <option [ngValue]="50">50 kayıt</option>
+        </select>
+      </label>
+    </div>
+    <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [pageSize]="pageSize" [count]="(studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes']).length" />
     @if (failed) { <p role="alert">{{ 'Kayıtlar yüklenemedi.' | t }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
     @if (!loading && !failed && studies.length === 0) { <p>{{ 'DICOM kaydı bulunamadı.' | t }}</p> }
-    @for (study of (studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes'] | paginate:searchPage); track study.id) {
+    @for (study of (studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes'] | paginate:searchPage:true:pageSize); track study.id) {
       <article class="card list-item">
         <strong>{{ study.originalFileName }}</strong>
         <span>{{ 'Kayıt numarası' | t }}: {{ study.id }}</span>
@@ -49,6 +59,7 @@ import { LanguageService } from '../../services/language.service';
         <time>{{ study.createdAt | date:'dd.MM.yyyy HH:mm' }}</time>
         @if (study.clinicalNotes) { <p>{{ 'Doktor notu' | t }}: {{ study.clinicalNotes }}</p> }
         <div class="toolbar">
+          <button type="button" [disabled]="busy" (click)="openViewer(study)">Görüntüleyicide aç</button>
           <button type="button" [disabled]="busy" (click)="showDetails(study)">{{ 'Ayrıntıları getir' | t }}</button>
           <button type="button" [disabled]="busy" (click)="download(study)">{{ 'Dosyayı indir' | t }}</button>
           @if (auth.session()?.role === 'Doctor') {
@@ -75,6 +86,9 @@ import { LanguageService } from '../../services/language.service';
         }
       </article>
     }
+    @if (viewerUrl) {
+      <app-dicom-viewer [url]="viewerUrl" [title]="viewerTitle" (closed)="closeViewer()" />
+    }
   `
 })
 export class DicomComponent implements OnInit {
@@ -92,6 +106,9 @@ export class DicomComponent implements OnInit {
   patientsFailed = false;
   failed = false;
   busy = false;
+  pageSize = 10;
+  viewerUrl: string | null = null;
+  viewerTitle = 'DICOM çalışma';
 
   constructor(
     public readonly auth: AuthService,
@@ -124,6 +141,30 @@ export class DicomComponent implements OnInit {
   chooseFile(event: Event): void {
     const target = event.target;
     if (target instanceof HTMLInputElement) this.file = target.files?.item(0) ?? null;
+  }
+  changePageSize(size: number): void {
+    this.pageSize = size;
+    this.searchPage = 1;
+  }
+  openViewer(study: DicomStudy): void {
+    if (this.busy) return;
+    this.busy = true;
+    this.api.download(study.id).subscribe({
+      next: file => {
+        if (this.viewerUrl) URL.revokeObjectURL(this.viewerUrl);
+        this.viewerUrl = URL.createObjectURL(file);
+        this.viewerTitle = study.originalFileName;
+        this.busy = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+    });
+  }
+  closeViewer(): void {
+    if (this.viewerUrl) {
+      URL.revokeObjectURL(this.viewerUrl);
+      this.viewerUrl = null;
+    }
   }
   upload(): void {
     if (this.busy || !this.file || !this.patientId) return;

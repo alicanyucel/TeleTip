@@ -22,6 +22,7 @@ const routes: Routes = [
   { path: 'register', loadComponent: () => import('./components/register/register.component').then(module => module.RegisterComponent) },
   { path: 'dashboard', loadComponent: () => import('./components/dashboard/dashboard.component').then(module => module.DashboardComponent) },
   { path: 'profile', component: ProfileComponent },
+  { path: 'smart-profile', loadComponent: () => import('./components/smart-profile/smart-profile.component').then(module => module.SmartProfileComponent) },
   { path: 'emergency', loadComponent: () => import('./components/emergency/emergency.component').then(module => module.EmergencyComponent) },
   { path: 'emergency/handoff', loadComponent: () => import('./components/emergency-handoff/emergency-handoff.component').then(module => module.EmergencyHandoffComponent) },
   { path: 'dicom', component: DicomComponent },

@@ -36,6 +36,28 @@ public sealed class PrivacyController(AppDbContext db) : ControllerBase
             .Where(item => item.UserId == identity.UserId && item.TenantId == tenantId)
             .Select(item => new { item.Id, item.PlanId, item.Status, item.StartedAtUtc, item.EndsAtUtc, item.CancelledAtUtc, item.PaymentConversationId, item.PaymentId, item.CreatedAt, item.UpdatedAt, item.IsDeleted, item.DeletedAt })
             .ToArrayAsync(ct);
+        export["smartProfileSnapshots"] = await db.SmartProfileSnapshots.IgnoreQueryFilters()
+            .Where(item => item.UserId == identity.UserId && item.TenantId == tenantId)
+            .Select(item => new
+            {
+                item.Id,
+                item.OcrFieldsJson,
+                item.EmotionLabel,
+                item.EmotionScore,
+                item.CarbonFootprintKg,
+                item.BiometricsConsentGranted,
+                item.ConsentedAtUtc,
+                item.ImageStorageConsentGranted,
+                item.ImageStorageConsentedAtUtc,
+                item.HasIdentityImage,
+                item.HasBiometricImage,
+                item.ImagesExpireAtUtc,
+                item.CreatedAt,
+                item.UpdatedAt,
+                item.IsDeleted,
+                item.DeletedAt
+            })
+            .ToArrayAsync(ct);
 
         if (identity.Role == ApiParticipantRole.Patient)
         {

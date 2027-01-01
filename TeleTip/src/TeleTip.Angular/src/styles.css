@@ -136,6 +136,29 @@ small, .muted { color: var(--muted); font-weight: 400; }
 .patient-detail .section-search input { border-radius: 9px; background: var(--page-bg); }
 .checkbox { display: flex; align-items: center; margin: .75rem 0; font-weight: 400; }
 .checkbox input { width: auto; }
+
+:root[data-a11y-contrast='true'] {
+  --page-bg: #000;
+  --surface: #111;
+  --text: #fff;
+  --muted: #e8e8e8;
+  --accent: #5de0ff;
+  --primary-bg: #006f91;
+  --primary-text: #fff;
+  --border: #fff;
+  --input-border: #fff;
+  --button-bg: #111;
+}
+:root[data-a11y-monochrome='true'] {
+  filter: grayscale(1);
+}
+:root[data-a11y-text='true'] {
+  font-size: 112.5%;
+}
+:root[data-a11y-cognitive='true'] body {
+  letter-spacing: .02em;
+  line-height: 1.55;
+}
 @media (max-width: 600px) { .topbar { align-items: flex-start; flex-direction: column; } .auth-card { margin: 0; padding: 1.25rem; } }
 
 .consultation-page { display: grid; gap: 1.25rem; max-width: 900px; margin: 0 auto; }

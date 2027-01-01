@@ -209,7 +209,7 @@ export const healthEnglish: Record<string, string> = {
   'Cihaz pasif': 'Device inactive',
   'Olası yinelenen kayıt': 'Possible duplicate record',
   'DICOM kayıtları': 'DICOM records',
-  'Bu ekran görüntüleyici veya tanı aracı değildir.': 'This screen is not a viewer or diagnostic tool.',
+  'DICOM kayıtlarını görüntüleyebilir, indirebilir ve silebilirsiniz. Doktorlar çalışma notlarını güncelleyebilir; görüntüler tanı yerine geçmez.': 'View, download, and delete DICOM records. Doctors can update study notes; images do not replace a clinical diagnosis.',
   'DICOM dosyası yükle': 'Upload DICOM file',
   'DICOM dosyası': 'DICOM file',
   'En fazla 100 MiB; sunucu dosya biçimini doğrular.': 'Maximum 100 MiB; the server validates the file format.',
