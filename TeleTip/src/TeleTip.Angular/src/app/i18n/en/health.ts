@@ -261,6 +261,7 @@ export const healthEnglish: Record<string, string> = {
   'Metadata yorumu istensin mi?': 'Request metadata interpretation?',
   'Sağlık bilgileri içerebilen DICOM metadata, sunucuda yapılandırılan yapay zekâ servisine gönderilir. Görüntü analiz edilmez; sonuç tanı değildir.': 'DICOM metadata, which may contain health information, is sent to the AI service configured on the server. The image is not analyzed; the result is not a diagnosis.',
   'Gönder': 'Send',
+  'Kapat': 'Close',
   'Genel bakış': 'Overview',
   'Kaydet': 'Save',
   'Vazgeç': 'Cancel',

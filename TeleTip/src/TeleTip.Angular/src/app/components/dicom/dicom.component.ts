@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
-import { AiAnalysis, Patient } from '../../models/telecare.model';
+import { Patient } from '../../models/telecare.model';
 import { AuthService } from '../../services/auth.service';
 import { DicomService, DicomStudy } from '../../services/dicom.service';
 import { TelecareService } from '../../services/telecare.service';
@@ -95,13 +95,6 @@ import { DicomViewerComponent } from './dicom-viewer.component';
             <p>{{ 'Seri açıklaması' | t }}: {{ item.seriesDescription || ('Belirtilmemiş' | t) }}</p>
           </div>
         }
-        @if (analysisStudyId === study.id && analysis; as result) {
-          <div role="status">
-            <strong>{{ 'Metadata yorumu (tanı değildir)' | t }}</strong>
-            <p>{{ 'Görüntü/piksel verisi analiz edilmemiştir; bir uzman değerlendirmesi gerekir.' | t }}</p>
-            <p>{{ result.analysisResult }}</p>
-          </div>
-        }
       </article>
     }
     @if (viewerUrl) {
@@ -121,8 +114,6 @@ export class DicomComponent implements OnInit {
   searchPage = 1;
   patientId = '';
   file: File | null = null;
-  analysis: AiAnalysis | null = null;
-  analysisStudyId: string | null = null;
   detail: DicomStudy | null = null;
   loading = false;
   patientsFailed = false;
@@ -319,9 +310,18 @@ export class DicomComponent implements OnInit {
       text: this.language.translate('Sağlık bilgileri içerebilen DICOM metadata, sunucuda yapılandırılan yapay zekâ servisine gönderilir. Görüntü analiz edilmez; sonuç tanı değildir.'),
       icon: 'warning', showCancelButton: true, confirmButtonText: this.language.translate('Gönder'), cancelButtonText: this.language.translate('Vazgeç') });
     if (!result.isConfirmed || this.busy) return;
-    this.busy = true; this.analysis = null; this.analysisStudyId = null;
+    this.busy = true;
     this.api.analyze(study.id).subscribe({
-      next: value => { this.analysis = value; this.analysisStudyId = study.id; this.busy = false; this.changeDetector.markForCheck(); },
+      next: value => {
+        this.busy = false;
+        void Swal.fire({
+          title: this.language.translate('Metadata yorumu (tanı değildir)'),
+          text: `${this.language.translate('Görüntü/piksel verisi analiz edilmemiştir; bir uzman değerlendirmesi gerekir.')}\n\n${value.analysisResult}`,
+          icon: 'info',
+          confirmButtonText: this.language.translate('Kapat')
+        });
+        this.changeDetector.markForCheck();
+      },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
   }
