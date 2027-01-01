@@ -20,15 +20,20 @@ import { DicomViewerComponent } from './dicom-viewer.component';
   selector: 'app-dicom',
   imports: [DatePipe, FormsModule, RouterLink, SearchPipe, PaginatePipe, SearchBoxComponent, TranslatePipe, DicomViewerComponent],
   template: `
-    <a routerLink="/dashboard">← {{ 'Genel bakış' | t }}</a>
-    <h1>{{ 'DICOM kayıtları' | t }}</h1>
-    <p>{{ 'DICOM kayıtlarını görüntüleyebilir, indirebilir ve silebilirsiniz. Doktorlar çalışma notlarını güncelleyebilir; görüntüler tanı yerine geçmez.' | t }}</p>
-    <div class="toolbar">
-      <button type="button" [disabled]="busy" (click)="openSample()">{{ "DICOM'u görüntüle" | t }}</button>
-      @if (sampleFailed) { <span role="alert">{{ 'Örnek DICOM görüntüsü yüklenemedi.' | t }}</span> }
-    </div>
-    <form class="form-card" #uploadForm="ngForm" (ngSubmit)="uploadForm.valid && upload()">
-      <h2>{{ 'DICOM dosyası yükle' | t }}</h2>
+    <main class="dicom-page">
+      <a class="back-link" routerLink="/dashboard"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> {{ 'Genel bakış' | t }}</a>
+      <header class="dicom-hero">
+        <div>
+          <p class="eyebrow">RADYOLOJİ</p>
+          <h1><i class="fa-solid fa-x-ray" aria-hidden="true"></i> {{ 'DICOM kayıtları' | t }}</h1>
+          <p>{{ 'DICOM kayıtlarını görüntüleyebilir, indirebilir ve silebilirsiniz. Doktorlar çalışma notlarını güncelleyebilir; görüntüler tanı yerine geçmez.' | t }}</p>
+        </div>
+      </header>
+      <form class="dicom-upload-card" #uploadForm="ngForm" (ngSubmit)="uploadForm.valid && upload()">
+        <div class="dicom-section-heading">
+          <span class="dicom-section-icon"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i></span>
+          <div><p class="eyebrow">DOSYA YÜKLEME</p><h2>{{ 'DICOM dosyası yükle' | t }}</h2></div>
+        </div>
       @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
         @if (patientsFailed) { <p role="alert">{{ 'Hasta listesi yüklenemedi.' | t }} <button type="button" (click)="loadPatients()">{{ 'Tekrar dene' | t }}</button></p> }
         <label>{{ 'Hasta' | t }}<select name="patientId" [(ngModel)]="patientId" required [disabled]="busy">
@@ -50,21 +55,29 @@ import { DicomViewerComponent } from './dicom-viewer.component';
         </div>
       }
       @if (uploadError) { <p role="alert">{{ uploadError }}</p> }
-      <button type="submit" [disabled]="busy || !file || !patientId || uploadForm.invalid || patientsFailed">
+      <button type="submit" class="dicom-primary dicom-upload-button" [disabled]="busy || !file || !patientId || uploadForm.invalid || patientsFailed">
+        <i class="fa-solid" [class.fa-spinner]="uploading" [class.fa-spin]="uploading" [class.fa-upload]="!uploading" aria-hidden="true"></i>
         {{ (uploading ? 'Yükleme sürüyor…' : 'Yükle') | t }}
       </button>
-    </form>
+      </form>
+    <section class="dicom-records">
+      <div class="dicom-section-heading dicom-record-heading">
+        <div class="dicom-section-heading-copy">
+          <span class="dicom-section-icon"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></span>
+          <div><p class="eyebrow">ÇALIŞMA LİSTESİ</p><h2>DICOM kayıtları</h2></div>
+        </div>
+      </div>
     @if (loading) { <p>{{ 'Kayıtlar yükleniyor…' | t }}</p> }
-    <div class="toolbar">
-      <label>Sayfa boyutu
+    <div class="dicom-list-toolbar">
+      <label class="dicom-page-size">Sayfa boyutu
         <select [(ngModel)]="pageSize" name="pageSize" (ngModelChange)="changePageSize($event)">
           <option [ngValue]="10">10 kayıt</option>
           <option [ngValue]="25">25 kayıt</option>
           <option [ngValue]="50">50 kayıt</option>
         </select>
       </label>
-      <button type="button" [disabled]="loading || busy" (click)="load()">
-        {{ 'DICOM kayıtlarını yenile' | t }}
+      <button type="button" class="dicom-action dicom-refresh" [disabled]="loading || busy" (click)="load()">
+        <i class="fa-solid fa-rotate-right" [class.fa-spin]="loading" aria-hidden="true"></i> {{ 'DICOM kayıtlarını yenile' | t }}
       </button>
     </div>
     <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [pageSize]="pageSize" [count]="(studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes']).length" />
@@ -72,25 +85,36 @@ import { DicomViewerComponent } from './dicom-viewer.component';
     @if (!loading && !failed && studies.length > 0) { <p role="status">{{ 'DICOM kayıtları yüklendi.' | t }}</p> }
     @if (!loading && !failed && studies.length === 0) { <p>{{ 'DICOM kaydı bulunamadı.' | t }}</p> }
     @for (study of (studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes'] | paginate:searchPage:true:pageSize); track study.id) {
-      <article class="card list-item">
-        <strong>{{ study.originalFileName }}</strong>
-        <span>{{ 'Kayıt numarası' | t }}: {{ study.id }}</span>
-        <span>{{ study.modality || ('Modalite belirtilmemiş' | t) }} · {{ study.status }}</span>
-        <span>{{ study.studyDescription || ('Çalışma açıklaması yok' | t) }}</span>
-        <time>{{ study.createdAt | date:'dd.MM.yyyy HH:mm' }}</time>
-        @if (study.clinicalNotes) { <p>{{ 'Doktor notu' | t }}: {{ study.clinicalNotes }}</p> }
-        <div class="toolbar">
-          <button type="button" [disabled]="busy" (click)="openViewer(study)">Görüntüleyicide aç</button>
-          <button type="button" [disabled]="busy" (click)="showDetails(study)">{{ 'Ayrıntıları getir' | t }}</button>
-          <button type="button" [disabled]="busy" (click)="download(study)">{{ 'Dosyayı indir' | t }}</button>
+      <article class="dicom-record-card">
+        <div class="dicom-record-main">
+          <div class="dicom-file-icon"><i class="fa-solid fa-file-medical" aria-hidden="true"></i></div>
+          <div class="dicom-record-info">
+            <strong>{{ study.originalFileName }}</strong>
+            <span><i class="fa-solid fa-id-card" aria-hidden="true"></i> {{ 'Kayıt numarası' | t }}: {{ study.id }}</span>
+            <span class="dicom-status-row">
+              <span class="dicom-status"><i class="fa-solid fa-circle" aria-hidden="true"></i> {{ study.modality || ('Modalite belirtilmemiş' | t) }}</span>
+              <span class="dicom-status">{{ study.status }}</span>
+            </span>
+            <span>{{ study.studyDescription || ('Çalışma açıklaması yok' | t) }}</span>
+            <time><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ study.createdAt | date:'dd.MM.yyyy HH:mm' }}</time>
+            @if (study.clinicalNotes) { <p class="dicom-note"><i class="fa-solid fa-notes-medical" aria-hidden="true"></i> <strong>{{ 'Doktor notu' | t }}:</strong> {{ study.clinicalNotes }}</p> }
+          </div>
+        </div>
+        <div class="dicom-actions">
+          <button type="button" class="dicom-action dicom-view dicom-icon-button" [disabled]="busy" (click)="openViewer(study)"
+            [attr.aria-label]="('Görüntüleyicide aç' | t)" [title]="('Görüntüleyicide aç' | t)">
+            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="dicom-action dicom-details" [disabled]="busy" (click)="showDetails(study)"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ 'Ayrıntıları getir' | t }}</button>
+          <button type="button" class="dicom-action dicom-download" [disabled]="busy" (click)="download(study)"><i class="fa-solid fa-download" aria-hidden="true"></i> {{ 'Dosyayı indir' | t }}</button>
           @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
-            <button type="button" [disabled]="busy" (click)="editNotes(study)">{{ 'Notu düzenle' | t }}</button>
+            <button type="button" class="dicom-action dicom-edit" [disabled]="busy" (click)="editNotes(study)"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> {{ 'Notu düzenle' | t }}</button>
           }
-          <button type="button" [disabled]="busy" (click)="analyze(study)">{{ 'Metadata yorumunu iste' | t }}</button>
-          <button type="button" [disabled]="busy" (click)="remove(study)">{{ 'Kaydı sil' | t }}</button>
+          <button type="button" class="dicom-action dicom-analyze" [disabled]="busy" (click)="analyze(study)"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> {{ 'Metadata yorumunu iste' | t }}</button>
+          <button type="button" class="dicom-action dicom-delete" [disabled]="busy" (click)="remove(study)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> {{ 'Sil' | t }}</button>
         </div>
         @if (detail?.id === study.id && detail; as item) {
-          <div>
+          <div class="dicom-detail-grid">
             <p>{{ 'Çalışma UID' | t }}: {{ item.studyInstanceUid || ('Belirtilmemiş' | t) }}</p>
             <p>{{ 'Seri UID' | t }}: {{ item.seriesInstanceUid || ('Belirtilmemiş' | t) }}</p>
             <p>SOP UID: {{ item.sopInstanceUid || ('Belirtilmemiş' | t) }}</p>
@@ -103,10 +127,83 @@ import { DicomViewerComponent } from './dicom-viewer.component';
     @if (viewerUrl) {
       <app-dicom-viewer [url]="viewerUrl" [title]="viewerTitle" (closed)="closeViewer()" />
     }
+    </section>
+    </main>
   `,
   styles: [`
+    :host { display:block; }
+    .dicom-page { display:grid; gap:1.1rem; max-width:1100px; margin:0 auto; }
+    .back-link { display:inline-flex; align-items:center; gap:.5rem; width:fit-content; font-weight:700; text-decoration:none; }
+    .dicom-hero { display:flex; align-items:center; justify-content:space-between; gap:1.25rem; padding:clamp(1.25rem,3vw,1.75rem); border:1px solid var(--border); border-radius:16px; background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--accent) 8%,var(--surface))); box-shadow:var(--card-shadow); }
+    .dicom-hero h1 { display:flex; align-items:center; gap:.65rem; margin:.25rem 0 .45rem; font-size:clamp(1.55rem,4vw,2.15rem); letter-spacing:-.025em; }
+    .dicom-hero h1 i { color:var(--accent); }
+    .dicom-hero p { max-width:42rem; margin:.25rem 0 0; color:var(--muted); line-height:1.55; }
+    .eyebrow { margin:0 0 .25rem; color:var(--accent); font-size:.72rem; font-weight:800; letter-spacing:.1em; }
+    .dicom-upload-card, .dicom-records { display:grid; gap:.9rem; padding:clamp(1rem,3vw,1.35rem); border:1px solid var(--border); border-radius:14px; background:var(--surface); box-shadow:var(--card-shadow); }
+    .dicom-upload-card { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .dicom-section-heading { grid-column:1/-1; display:flex; align-items:center; gap:.75rem; }
+    .dicom-section-heading h2 { margin:0; }
+    .dicom-section-icon { display:grid; place-items:center; width:2.8rem; height:2.8rem; flex:none; border-radius:10px; background:color-mix(in srgb,var(--accent) 13%,var(--surface)); color:var(--accent); font-size:1.05rem; }
+    .dicom-upload-card label, .dicom-upload-card p, .dicom-upload-card .dicom-upload-progress { grid-column:1/-1; }
+    .dicom-upload-card label[for], .dicom-upload-card select { grid-column:auto; }
+    .dicom-upload-card input, .dicom-upload-card select { min-height:2.75rem; border-radius:9px; background:var(--page-bg); }
+    .dicom-upload-button { justify-self:start; grid-column:1/-1; }
+    .dicom-primary { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-height:2.75rem; padding:.7rem 1rem; border:0; border-radius:9px; background:var(--primary-bg); color:var(--primary-text); box-shadow:0 8px 18px color-mix(in srgb,var(--accent) 18%,transparent); font-weight:800; }
+    .dicom-hero .dicom-icon-button { width:2.75rem; min-width:2.75rem; min-height:2.75rem; padding:.7rem; }
+    .dicom-primary:hover:not(:disabled) { filter:brightness(.96); transform:translateY(-1px); }
+    .dicom-records { gap:.85rem; }
+    .dicom-record-heading { justify-content:space-between; }
+    .dicom-section-heading-copy { display:flex; align-items:center; gap:.75rem; }
+    .dicom-list-toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.75rem; padding:.75rem; border:1px solid var(--border); border-radius:10px; background:var(--page-bg); }
+    .dicom-page-size { min-width:min(220px,100%); }
+    .dicom-page-size select { min-height:2.55rem; border-radius:8px; }
+    .dicom-alert { display:flex; align-items:center; gap:.55rem; margin:0; padding:.8rem 1rem; border:1px solid var(--alert-border); border-radius:9px; background:var(--alert-bg); color:var(--alert-text); }
+    .dicom-record-card { display:grid; gap:.8rem; padding:1rem; border:1px solid var(--border); border-radius:12px; background:color-mix(in srgb,var(--page-bg) 42%,var(--surface)); box-shadow:0 2px 10px color-mix(in srgb,var(--text) 5%,transparent); }
+    .dicom-record-main { display:flex; align-items:flex-start; gap:.85rem; }
+    .dicom-file-icon { display:grid; place-items:center; width:3.25rem; height:3.25rem; flex:none; border-radius:12px; background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 22%,var(--surface)),color-mix(in srgb,var(--accent) 7%,var(--surface))); color:var(--accent); font-size:1.25rem; }
+    .dicom-record-info { display:grid; gap:.38rem; min-width:0; }
+    .dicom-record-info > strong { font-size:1.02rem; overflow-wrap:anywhere; }
+    .dicom-record-info > span, .dicom-record-info time { color:var(--muted); font-size:.88rem; overflow-wrap:anywhere; }
+    .dicom-status-row { display:flex; flex-wrap:wrap; gap:.4rem; }
+    .dicom-status { display:inline-flex; align-items:center; gap:.35rem; width:fit-content; padding:.18rem .55rem; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text) !important; font-weight:700; }
+    .dicom-status i { color:#16804a; font-size:.48rem; }
+    .dicom-note { margin:.25rem 0 0; padding:.65rem .75rem; border-left:3px solid var(--accent); border-radius:6px; background:color-mix(in srgb,var(--accent) 7%,var(--surface)); color:var(--text); line-height:1.45; }
+    .dicom-actions { display:flex; flex-wrap:nowrap; align-items:center; gap:.55rem; padding-top:.8rem; border-top:1px solid var(--border); }
+    .dicom-action { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.55rem; padding:.55rem .75rem; border:1px solid var(--border); border-radius:8px; background:var(--button-bg); color:var(--text); font-weight:750; box-shadow:0 1px 4px color-mix(in srgb,var(--text) 5%,transparent); }
+    .dicom-action:hover:not(:disabled) { transform:translateY(-1px); }
+    .dicom-view { border-color:color-mix(in srgb,var(--accent) 55%,var(--border)); background:color-mix(in srgb,var(--accent) 11%,var(--surface)); color:var(--accent); }
+    .dicom-icon-button { width:2.55rem; min-width:2.55rem; padding:.55rem; }
+    .dicom-details { border-color:color-mix(in srgb,#65758b 55%,var(--border)); }
+    .dicom-download { border-color:color-mix(in srgb,#16804a 55%,var(--border)); background:color-mix(in srgb,#16804a 9%,var(--surface)); color:color-mix(in srgb,#16804a 82%,var(--text)); }
+    .dicom-edit { border-color:color-mix(in srgb,#a3630d 55%,var(--border)); background:color-mix(in srgb,#a3630d 10%,var(--surface)); color:color-mix(in srgb,#a3630d 82%,var(--text)); }
+    .dicom-analyze { border-color:color-mix(in srgb,#7c3aed 55%,var(--border)); background:color-mix(in srgb,#7c3aed 10%,var(--surface)); color:color-mix(in srgb,#7c3aed 80%,var(--text)); }
+    .dicom-delete { justify-self:end; margin-left:0; border-color:color-mix(in srgb,var(--alert-border) 55%,var(--border)); background:var(--alert-bg); color:var(--alert-text); }
+    .dicom-refresh { background:var(--surface); }
+    .dicom-detail-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.6rem; padding:.8rem; border-radius:9px; background:var(--page-bg); }
+    .dicom-detail-grid p { margin:0; padding:.55rem; border:1px solid var(--border); border-radius:7px; background:var(--surface); }
     .dicom-upload-progress { display:grid; gap:.35rem; }
     .dicom-upload-progress progress { width:100%; height:1rem; accent-color:var(--accent); }
+    @media(max-width:760px) {
+      .dicom-hero { align-items:flex-start; flex-direction:column; }
+      .dicom-hero .dicom-primary { width:100%; }
+      .dicom-hero .dicom-primary.dicom-icon-button { width:2.75rem; align-self:flex-end; }
+      .dicom-upload-card { grid-template-columns:1fr; }
+      .dicom-record-main { align-items:flex-start; }
+      .dicom-actions { flex-wrap:wrap; }
+      .dicom-action { width:auto; }
+      .dicom-delete { margin-left:auto; }
+    }
+    @media(max-width:520px) {
+      .dicom-page { gap:.75rem; }
+      .dicom-hero, .dicom-upload-card, .dicom-records { border-radius:12px; }
+      .dicom-record-main { display:grid; }
+      .dicom-file-icon { width:2.8rem; height:2.8rem; }
+      .dicom-actions { grid-template-columns:1fr; }
+      .dicom-delete { width:100%; margin-left:0; }
+      .dicom-list-toolbar { align-items:stretch; }
+      .dicom-page-size { width:100%; }
+      .dicom-refresh { width:100%; }
+    }
   `]
 })
 export class DicomComponent implements OnInit {
@@ -125,7 +222,6 @@ export class DicomComponent implements OnInit {
   uploading = false;
   uploadProgress: number | null = null;
   uploadError = '';
-  sampleFailed = false;
   pageSize = 10;
   viewerUrl: string | null = null;
   viewerTitle = 'DICOM çalışma';
@@ -164,7 +260,6 @@ export class DicomComponent implements OnInit {
       this.file = target.files?.item(0) ?? null;
       this.uploadError = '';
       this.uploadProgress = null;
-      this.sampleFailed = false;
     }
   }
   changePageSize(size: number): void {
@@ -181,26 +276,6 @@ export class DicomComponent implements OnInit {
         this.changeDetector.markForCheck();
       },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
-    });
-  }
-  openSample(): void {
-    this.loadSample(file => this.showInViewer(file, this.language.translate('DICOM görüntüsü')));
-  }
-  private loadSample(onLoaded: (file: Blob) => void): void {
-    if (this.busy) return;
-    this.busy = true;
-    this.sampleFailed = false;
-    this.api.sample('mr').subscribe({
-      next: file => {
-        onLoaded(file);
-        this.busy = false;
-        this.changeDetector.markForCheck();
-      },
-      error: () => {
-        this.busy = false;
-        this.sampleFailed = true;
-        this.changeDetector.markForCheck();
-      }
     });
   }
   private showInViewer(file: Blob, title: string): void {
