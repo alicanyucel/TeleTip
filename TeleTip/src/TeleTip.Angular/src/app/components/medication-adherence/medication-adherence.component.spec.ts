@@ -9,6 +9,35 @@ import { TelecareService } from '../../services/telecare.service';
 import { MedicationAdherenceComponent } from './medication-adherence.component';
 
 describe('MedicationAdherenceComponent', () => {
+  it('marks prescriptions within two weeks as nearing expiry', () => {
+    TestBed.configureTestingModule({
+      imports: [MedicationAdherenceComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { session: () => ({ role: 'Patient', userId: 'patient' }) } },
+        { provide: MedicationAdherenceService, useValue: {} },
+        { provide: TelecareService, useValue: {} },
+        { provide: ToastrService, useValue: { error: vi.fn(), success: vi.fn() } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(MedicationAdherenceComponent);
+    const component = fixture.componentInstance;
+    const prescription = {
+      id: 'rx-1',
+      patientId: 'patient',
+      doctorId: 'doctor',
+      medicationName: 'Test ilaç',
+      dosage: '1 tablet',
+      instructions: 'Günlük',
+      issuedAt: '2027-01-01T00:00:00Z',
+      expiresAt: new Date(Date.now() + 10 * 86400000).toISOString()
+    };
+
+    expect(component.expiryWarningClass(prescription)).toBe('expiry-soon');
+    expect(component.expiryDaysRemaining(prescription)).toBeGreaterThan(0);
+  });
+
   it('clears the previous patient data when the selection is cleared', () => {
     TestBed.configureTestingModule({
       imports: [MedicationAdherenceComponent],

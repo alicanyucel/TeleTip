@@ -17,7 +17,6 @@ public sealed class NotificationDeliveryService(
     IOptions<ExternalNotificationOptions> options,
     ILogger<NotificationDeliveryService> logger) : INotificationDeliveryService
 {
-    private const string GenericMessage = "TeleTip hesabınızda yeni bir bildiriminiz var. Ayrıntılar için uygulamanızı kontrol edin.";
 
     public async Task SendPatientNotificationAsync(Notification notification, CancellationToken cancellationToken)
     {
@@ -34,7 +33,7 @@ public sealed class NotificationDeliveryService(
         if (patient.EmailNotificationsEnabled)
         {
             if (settings.EmailEnabled)
-                await TrySendEmailAsync(patient.Email, cancellationToken);
+                await TrySendEmailAsync(patient.Email, notification, cancellationToken);
             else
                 logger.LogWarning("Email notification is opted in by the patient but disabled in server configuration.");
         }
@@ -42,13 +41,13 @@ public sealed class NotificationDeliveryService(
         if (patient.SmsNotificationsEnabled)
         {
             if (settings.SmsEnabled)
-                await TrySendSmsAsync(patient.PhoneNumber, cancellationToken);
+                await TrySendSmsAsync(patient.PhoneNumber, notification, cancellationToken);
             else
                 logger.LogWarning("SMS notification is opted in by the patient but disabled in server configuration.");
         }
     }
 
-    private async Task TrySendEmailAsync(string? recipient, CancellationToken cancellationToken)
+    private async Task TrySendEmailAsync(string? recipient, Notification notification, CancellationToken cancellationToken)
     {
         if (!MailAddress.TryCreate(recipient, out _))
         {
@@ -67,8 +66,8 @@ public sealed class NotificationDeliveryService(
                 client.Credentials = new NetworkCredential(settings.SmtpUsername, settings.SmtpPassword);
             using var message = new MailMessage(settings.FromEmail, recipient)
             {
-                Subject = "TeleTip bildirimi",
-                Body = GenericMessage,
+                Subject = notification.Title,
+                Body = notification.Message,
                 IsBodyHtml = false
             };
             await client.SendMailAsync(message, cancellationToken);
@@ -79,7 +78,7 @@ public sealed class NotificationDeliveryService(
         }
     }
 
-    private async Task TrySendSmsAsync(string? recipient, CancellationToken cancellationToken)
+    private async Task TrySendSmsAsync(string? recipient, Notification notification, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(recipient))
         {
@@ -98,7 +97,7 @@ public sealed class NotificationDeliveryService(
             {
                 ["To"] = recipient,
                 ["From"] = settings.TwilioFromNumber,
-                ["Body"] = GenericMessage
+                ["Body"] = $"{notification.Title}: {notification.Message}"
             });
 
             using var response = await httpClientFactory.CreateClient(nameof(NotificationDeliveryService))

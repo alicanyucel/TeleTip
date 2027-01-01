@@ -27,6 +27,9 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
     .entry-top { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem; }
     .entry-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
     .disclaimer { padding:.85rem; border-left:4px solid var(--notice-border); background:var(--notice-bg); }
+    .expiry-normal { color: var(--muted); }
+    .expiry-soon { color: #b54708; font-weight:700; }
+    .expiry-expired { color: #b42318; font-weight:700; }
     @media(max-width:600px) { .page { gap:.75rem; } .panel { padding:.85rem; } }
   `],
   template: `
@@ -109,6 +112,15 @@ import { SearchBoxComponent } from '../search-box/search-box.component';
             <article class="entry">
               <div class="entry-top"><strong>{{ medication.medicationName }}</strong><span>{{ medication.dosage }}</span></div>
               <p>{{ medication.instructions }}</p>
+              @if (medication.expiresAt) {
+                <p [class]="expiryWarningClass(medication)">
+                  <i class="fa-solid fa-calendar-day" aria-hidden="true"></i>
+                  Son kullanım tarihi: {{ medication.expiresAt | date:'dd.MM.yyyy HH:mm' }}
+                  @if (expiryDaysRemaining(medication) !== null) {
+                    · {{ expiryDaysRemaining(medication) }} gün kaldı
+                  }
+                </p>
+              }
               <button type="button" (click)="selectPrescription(medication)" [disabled]="loading">
                 {{ selectedPrescription?.id === medication.id ? 'Seçili' : 'Doz geçmişini görüntüle' }}
               </button>
@@ -409,6 +421,20 @@ export class MedicationAdherenceComponent implements OnInit {
   }
   statusLabel(status: MedicationAdherenceStatus): string { return ({ Taken: 'Alındı olarak kaydedildi', Delayed: 'Gecikti olarak kaydedildi', Skipped: 'Atlandı olarak kaydedildi' })[status]; }
   medicationName(id: string): string { return this.medications.find(item => item.id === id)?.medicationName ?? 'İlaç kaydı'; }
+  expiryDaysRemaining(medication: Prescription): number | null {
+    if (!medication.expiresAt) return null;
+    const expiresAt = new Date(medication.expiresAt);
+    if (!Number.isFinite(expiresAt.getTime())) return null;
+    return Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / 86400000));
+  }
+  expiryWarningClass(medication: Prescription): string {
+    if (!medication.expiresAt) return 'expiry-normal';
+    const expiresAt = new Date(medication.expiresAt);
+    if (!Number.isFinite(expiresAt.getTime())) return 'expiry-normal';
+    if (expiresAt.getTime() <= Date.now()) return 'expiry-expired';
+    if (expiresAt.getTime() - Date.now() <= 14 * 86400000) return 'expiry-soon';
+    return 'expiry-normal';
+  }
   private range(): { fromUtc: string; toUtc: string } {
     const to = new Date();
     return { fromUtc: new Date(to.getTime() - 30 * 86400000).toISOString(), toUtc: to.toISOString() };

@@ -124,6 +124,7 @@ namespace MyProject.Infrastructure
                 .ValidateOnStart();
             services.AddHostedService<GalaxyWatchMqttConsumer>();
             services.AddHostedService<ConsultationReminderWorker>();
+            services.AddHostedService<PrescriptionExpiryReminderWorker>();
 
             return services;
         }
