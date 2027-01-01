@@ -66,6 +66,7 @@ import { DicomViewerComponent } from './dicom-viewer.component';
     </div>
     <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [pageSize]="pageSize" [count]="(studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes']).length" />
     @if (failed) { <p role="alert">{{ 'Kayıtlar yüklenemedi.' | t }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
+    @if (!loading && !failed && studies.length > 0) { <p role="status">{{ 'DICOM kayıtları yüklendi.' | t }}</p> }
     @if (!loading && !failed && studies.length === 0) { <p>{{ 'DICOM kaydı bulunamadı.' | t }}</p> }
     @for (study of (studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes'] | paginate:searchPage:true:pageSize); track study.id) {
       <article class="card list-item">

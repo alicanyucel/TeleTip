@@ -231,6 +231,7 @@ export const healthEnglish: Record<string, string> = {
   'Bu işlem için hesabınızın yetkisi yok.': 'Your account is not authorized for this action.',
   'Kayıtlar yükleniyor…': 'Loading records…',
   'Kayıtlar yüklenemedi.': 'Could not load records.',
+  'DICOM kayıtları yüklendi.': 'DICOM records loaded.',
   'DICOM kaydı bulunamadı.': 'No DICOM records found.',
   'Kayıt numarası': 'Record number',
   'Uzmanlık alanı': 'Specialization',
