@@ -101,9 +101,8 @@ import { DicomViewerComponent } from './dicom-viewer.component';
           </div>
         </div>
         <div class="dicom-actions">
-          <button type="button" class="dicom-action dicom-view dicom-icon-button" [disabled]="busy" (click)="openViewer(study)"
-            [attr.aria-label]="('Görüntüleyicide aç' | t)" [title]="('Görüntüleyicide aç' | t)">
-            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+          <button type="button" class="dicom-action dicom-view" [disabled]="busy" (click)="openViewer(study)">
+            <i class="fa-solid fa-eye" aria-hidden="true"></i> {{ 'Görüntüleyicide aç' | t }}
           </button>
           <button type="button" class="dicom-action dicom-details" [disabled]="busy" (click)="showDetails(study)"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ 'Ayrıntıları getir' | t }}</button>
           <button type="button" class="dicom-action dicom-download" [disabled]="busy" (click)="download(study)"><i class="fa-solid fa-download" aria-hidden="true"></i> {{ 'Dosyayı indir' | t }}</button>
@@ -172,7 +171,7 @@ import { DicomViewerComponent } from './dicom-viewer.component';
     .dicom-action { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.55rem; padding:.55rem .75rem; border:1px solid var(--border); border-radius:8px; background:var(--button-bg); color:var(--text); font-weight:750; box-shadow:0 1px 4px color-mix(in srgb,var(--text) 5%,transparent); }
     .dicom-action:hover:not(:disabled) { transform:translateY(-1px); }
     .dicom-view { border-color:color-mix(in srgb,var(--accent) 55%,var(--border)); background:color-mix(in srgb,var(--accent) 11%,var(--surface)); color:var(--accent); }
-    .dicom-icon-button { width:2.55rem; min-width:2.55rem; padding:.55rem; }
+    .dicom-icon-button { width:2.55rem; min-width:2.55rem; height:2.55rem; min-height:2.55rem; padding:.55rem; box-shadow:0 1px 4px color-mix(in srgb,var(--text) 5%,transparent); }
     .dicom-details { border-color:color-mix(in srgb,#65758b 55%,var(--border)); }
     .dicom-download { border-color:color-mix(in srgb,#16804a 55%,var(--border)); background:color-mix(in srgb,#16804a 9%,var(--surface)); color:color-mix(in srgb,#16804a 82%,var(--text)); }
     .dicom-edit { border-color:color-mix(in srgb,#a3630d 55%,var(--border)); background:color-mix(in srgb,#a3630d 10%,var(--surface)); color:color-mix(in srgb,#a3630d 82%,var(--text)); }
