@@ -110,10 +110,13 @@ public sealed class DicomController(
             return Unauthorized();
 
         var query = db.DicomStudies.AsNoTracking();
-        query = identity.Role == MyProject.WebAPI.Contracts.ConsultationParticipantRole.Patient
-            ? query.Where(item => item.PatientId == identity.UserId)
-            : query.Where(item => db.TelemedicineConsultations.Any(consultation =>
-                consultation.DoctorId == identity.UserId && consultation.PatientId == item.PatientId));
+        if (!identity.IsAdmin)
+        {
+            query = identity.Role == MyProject.WebAPI.Contracts.ConsultationParticipantRole.Patient
+                ? query.Where(item => item.PatientId == identity.UserId)
+                : query.Where(item => db.TelemedicineConsultations.Any(consultation =>
+                    consultation.DoctorId == identity.UserId && consultation.PatientId == item.PatientId));
+        }
 
         var items = await query.OrderByDescending(item => item.CreatedAt).ToListAsync(cancellationToken);
         return Ok(items.Select(Map));
