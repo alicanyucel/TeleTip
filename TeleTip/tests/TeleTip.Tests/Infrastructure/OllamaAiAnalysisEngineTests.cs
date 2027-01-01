@@ -30,6 +30,29 @@ public sealed class OllamaAiAnalysisEngineTests
     }
 
     [Fact]
+    public async Task AnalyzeAsync_DicomMetadataReview_RequestsTurkishCautiousSummary()
+    {
+        var handler = new StubHttpMessageHandler(async (request, cancellationToken) =>
+        {
+            using var body = await JsonDocument.ParseAsync(await request.Content!.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+            var prompt = body.RootElement.GetProperty("prompt").GetString();
+            prompt.Should().Contain("Yanıtı yalnızca Türkçe olarak yaz");
+            prompt.Should().Contain("piksel düzeyinde görüntü analizi yapılmadığını");
+            prompt.Should().Contain("Orijinal görüntülerin");
+            prompt.Should().Contain("riskScore alanını null");
+            return JsonResponse("{\"response\":\"{\\\"summary\\\":\\\"DICOM metadata incelemesi Türkçe olarak tamamlandı.\\\",\\\"riskScore\\\":null}\"}");
+        });
+        var engine = CreateEngine(handler);
+
+        var result = await engine.AnalyzeAsync(
+            AnalysisType.DicomMetadataReview, [], "DICOM çalışma metadata bilgileri", CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Summary.Should().Be("DICOM metadata incelemesi Türkçe olarak tamamlandı.");
+        result.Value.RiskScore.Should().BeNull();
+    }
+
+    [Fact]
     public async Task AnalyzeAsync_RiskDetection_UsesPatientSpecificCautiousScreeningPrompt()
     {
         var handler = new StubHttpMessageHandler(async (request, cancellationToken) =>
