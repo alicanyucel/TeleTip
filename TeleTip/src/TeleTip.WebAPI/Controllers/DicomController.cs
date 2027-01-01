@@ -76,6 +76,19 @@ public sealed class DicomController(
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(study.SopInstanceUid) &&
+            await db.DicomStudies.IgnoreQueryFilters()
+                .AnyAsync(item => item.SopInstanceUid == study.SopInstanceUid, cancellationToken))
+        {
+            System.IO.File.Delete(absolutePath);
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Yinelenen DICOM kaydı",
+                Detail = "Bu DICOM dosyası daha önce yüklenmiş."
+            });
+        }
+
         db.DicomStudies.Add(study);
         await db.SaveChangesAsync(cancellationToken);
 

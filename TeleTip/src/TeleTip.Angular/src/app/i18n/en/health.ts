@@ -220,6 +220,7 @@ export const healthEnglish: Record<string, string> = {
   'Yüklemek için önce hasta seçin.': 'Select a patient before uploading.',
   'Hasta hesabı doğrulanamadı; yeniden giriş yapın.': 'Patient account could not be verified; please sign in again.',
   'Dosya okunabilir bir DICOM Part 10 dosyası değil.': 'The file is not a readable DICOM Part 10 file.',
+  'Bu DICOM dosyası daha önce yüklenmiş.': 'This DICOM file has already been uploaded.',
   'DICOM dosyası yükleniyor…': 'Uploading DICOM file…',
   'DICOM yükleme ilerlemesi': 'DICOM upload progress',
   'Yükle': 'Upload',
