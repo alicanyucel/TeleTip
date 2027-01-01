@@ -24,14 +24,7 @@ import { DicomViewerComponent } from './dicom-viewer.component';
     <h1>{{ 'DICOM kayıtları' | t }}</h1>
     <p>{{ 'DICOM kayıtlarını görüntüleyebilir, indirebilir ve silebilirsiniz. Doktorlar çalışma notlarını güncelleyebilir; görüntüler tanı yerine geçmez.' | t }}</p>
     <div class="toolbar">
-      <label>{{ 'Örnek DICOM' | t }}
-        <select [(ngModel)]="sampleKind" name="sampleKind" [disabled]="busy">
-          <option value="mr">{{ 'Sentetik MR görüntüsü' | t }}</option>
-          <option value="demo">{{ 'Sentetik test görüntüsü' | t }}</option>
-        </select>
-      </label>
-      <button type="button" [disabled]="busy" (click)="openSample()">{{ 'Seçili örneği görüntüle' | t }}</button>
-      <button type="button" [disabled]="busy" (click)="selectSampleForUpload()">{{ 'Seçili örneği yükleme için seç' | t }}</button>
+      <button type="button" [disabled]="busy" (click)="openSample()">{{ "DICOM'u görüntüle" | t }}</button>
       @if (sampleFailed) { <span role="alert">{{ 'Örnek DICOM görüntüsü yüklenemedi.' | t }}</span> }
     </div>
     <form class="form-card" #uploadForm="ngForm" (ngSubmit)="uploadForm.valid && upload()">
@@ -138,7 +131,6 @@ export class DicomComponent implements OnInit {
   uploadProgress: number | null = null;
   uploadError = '';
   sampleFailed = false;
-  sampleKind: 'demo' | 'mr' = 'mr';
   pageSize = 10;
   viewerUrl: string | null = null;
   viewerTitle = 'DICOM çalışma';
@@ -197,23 +189,13 @@ export class DicomComponent implements OnInit {
     });
   }
   openSample(): void {
-    const title = this.sampleKind === 'mr' ? 'Sentetik MR görüntüsü' : 'Sentetik test görüntüsü';
-    this.loadSample(file => this.showInViewer(file, this.language.translate(title)));
-  }
-  selectSampleForUpload(): void {
-    this.loadSample(file => {
-      const filename = this.sampleKind === 'mr' ? 'synthetic-mr-demo.dcm' : 'synthetic-demo.dcm';
-      this.file = new File([file], filename, { type: 'application/dicom' });
-      this.uploadError = '';
-      this.uploadProgress = null;
-      if (this.fileInput) this.fileInput.nativeElement.value = '';
-    });
+    this.loadSample(file => this.showInViewer(file, this.language.translate('DICOM görüntüsü')));
   }
   private loadSample(onLoaded: (file: Blob) => void): void {
     if (this.busy) return;
     this.busy = true;
     this.sampleFailed = false;
-    this.api.sample(this.sampleKind).subscribe({
+    this.api.sample('mr').subscribe({
       next: file => {
         onLoaded(file);
         this.busy = false;
