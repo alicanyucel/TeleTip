@@ -33,7 +33,10 @@ export class DicomService {
     form.append('file', file, file.name);
     return this.http.post<DicomStudy>(`${this.base}/upload`, form, { observe: 'events', reportProgress: true });
   }
-  sample() { return this.http.get('/samples/synthetic-demo.dcm', { responseType: 'blob' }); }
+  sample(kind: 'demo' | 'mr' = 'demo') {
+    const filename = kind === 'mr' ? 'synthetic-mr-demo.dcm' : 'synthetic-demo.dcm';
+    return this.http.get(`/samples/${filename}`, { responseType: 'blob' });
+  }
   update(id: string, clinicalNotes: string | null) {
     return this.http.put<DicomStudy>(this.url(id), { clinicalNotes });
   }

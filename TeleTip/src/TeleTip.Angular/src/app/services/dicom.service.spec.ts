@@ -30,6 +30,8 @@ describe('DicomService', () => {
     expect(uploadEvents).toEqual([HttpEventType.Sent, HttpEventType.UploadProgress, HttpEventType.Response]);
     service.sample().subscribe();
     http.expectOne('/samples/synthetic-demo.dcm').flush(new Blob());
+    service.sample('mr').subscribe();
+    http.expectOne('/samples/synthetic-mr-demo.dcm').flush(new Blob());
     service.list().subscribe();
     http.expectOne(`${environment.apiUrl}/dicom`).flush([]);
     service.get('id/one').subscribe();
