@@ -190,7 +190,7 @@ export class LoginComponent implements OnDestroy {
       error: (error: unknown) => {
         this.loading = false;
         this.changeDetector.markForCheck();
-        if (!(error instanceof HttpErrorResponse)) this.errors.show(error);
+        this.errors.show(error);
       }
     });
   }

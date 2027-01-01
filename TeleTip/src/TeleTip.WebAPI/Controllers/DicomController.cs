@@ -202,14 +202,6 @@ public sealed class DicomController(
         if (study!.Status == "Invalid")
             return BadRequest(new ProblemDetails { Status = 400, Title = "Geçersiz DICOM", Detail = "Geçersiz DICOM dosyası yorumlanamaz." });
 
-        var existing = await db.AiAnalyses.AsNoTracking()
-            .Where(item => item.PatientId == study.PatientId)
-            .Where(item => item.AnalysisResult.Contains(study.Id.ToString()))
-            .OrderByDescending(item => item.AnalyzedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (existing is not null)
-            return Ok(existing);
-
         var context = "DICOM çalışma metadata bilgileri (piksel verisi veya görüntü analizi yapılmadı):\n" +
             (study.MetadataJson ?? "Metadata bulunamadı") +
             $"\nÇalışma kaydı: {study.Id}";
