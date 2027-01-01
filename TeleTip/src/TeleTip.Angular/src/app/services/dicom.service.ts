@@ -31,8 +31,9 @@ export class DicomService {
     const form = new FormData();
     form.append('patientId', patientId);
     form.append('file', file, file.name);
-    return this.http.post<DicomStudy>(`${this.base}/upload`, form);
+    return this.http.post<DicomStudy>(`${this.base}/upload`, form, { observe: 'events', reportProgress: true });
   }
+  sample() { return this.http.get('/samples/synthetic-demo.dcm', { responseType: 'blob' }); }
   update(id: string, clinicalNotes: string | null) {
     return this.http.put<DicomStudy>(this.url(id), { clinicalNotes });
   }

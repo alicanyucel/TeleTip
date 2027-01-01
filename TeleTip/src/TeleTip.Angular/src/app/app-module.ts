@@ -1,7 +1,7 @@
 import { NgModule, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { provideToastr } from 'ngx-toastr';
 import { AppRoutingModule } from './app-routing-module';
@@ -31,7 +31,7 @@ import { TranslatePipe } from './pipe/translate.pipe';
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection(),
     provideAnimations(),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
     provideToastr({ positionClass: 'toast-bottom-right', preventDuplicates: true }),
   ],
   bootstrap: [App]

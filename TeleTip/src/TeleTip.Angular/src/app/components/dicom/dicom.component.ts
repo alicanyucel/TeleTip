@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -22,20 +23,34 @@ import { DicomViewerComponent } from './dicom-viewer.component';
     <a routerLink="/dashboard">← {{ 'Genel bakış' | t }}</a>
     <h1>{{ 'DICOM kayıtları' | t }}</h1>
     <p>{{ 'DICOM kayıtlarını görüntüleyebilir, indirebilir ve silebilirsiniz. Doktorlar çalışma notlarını güncelleyebilir; görüntüler tanı yerine geçmez.' | t }}</p>
+    <div class="toolbar">
+      <button type="button" [disabled]="busy" (click)="openSample()">{{ 'Örnek DICOM görüntüsünü aç' | t }}</button>
+      @if (sampleFailed) { <span role="alert">{{ 'Örnek DICOM görüntüsü yüklenemedi.' | t }}</span> }
+    </div>
     <form class="form-card" #uploadForm="ngForm" (ngSubmit)="uploadForm.valid && upload()">
       <h2>{{ 'DICOM dosyası yükle' | t }}</h2>
       @if (auth.session()?.role === 'Doctor') {
         @if (patientsFailed) { <p role="alert">{{ 'Hasta listesi yüklenemedi.' | t }} <button type="button" (click)="loadPatients()">{{ 'Tekrar dene' | t }}</button></p> }
-        <label>{{ 'Hasta' | t }}<select name="patientId" [(ngModel)]="patientId" required>
+        <label>{{ 'Hasta' | t }}<select name="patientId" [(ngModel)]="patientId" required [disabled]="busy">
           <option value="">{{ 'Hasta seçin' | t }}</option>
           @for (patient of patients; track patient.id) {
             <option [value]="patient.id">{{ patient.firstName }} {{ patient.lastName }}</option>
           }
         </select></label>
       }
-      <label>{{ 'DICOM dosyası' | t }}<input #fileInput type="file" accept=".dcm,application/dicom" (change)="chooseFile($event)"></label>
+      @if (auth.session()?.role === 'Patient' && !patientId) { <p role="alert">{{ 'Hasta hesabı doğrulanamadı; yeniden giriş yapın.' | t }}</p> }
+      <label>{{ 'DICOM dosyası' | t }}<input #fileInput type="file" accept=".dcm,application/dicom" (change)="chooseFile($event)" [disabled]="busy"></label>
       <p>{{ 'En fazla 100 MiB; sunucu dosya biçimini doğrular.' | t }}</p>
-      <button type="submit" [disabled]="busy || !file || uploadForm.invalid || patientsFailed">{{ 'Yükle' | t }}</button>
+      @if (uploading) {
+        <div class="dicom-upload-progress" role="status" aria-live="polite">
+          <span>{{ 'DICOM dosyası yükleniyor…' | t }} @if (uploadProgress !== null) { {{ uploadProgress }}% }</span>
+          <progress [attr.value]="uploadProgress" max="100" [attr.aria-label]="'DICOM yükleme ilerlemesi' | t"></progress>
+        </div>
+      }
+      @if (uploadError) { <p role="alert">{{ uploadError }}</p> }
+      <button type="submit" [disabled]="busy || !file || !patientId || uploadForm.invalid || patientsFailed">
+        {{ (uploading ? 'Yükleniyor…' : 'Yükle') | t }}
+      </button>
     </form>
     @if (loading) { <p>{{ 'Kayıtlar yükleniyor…' | t }}</p> }
     <div class="toolbar">
@@ -89,7 +104,11 @@ import { DicomViewerComponent } from './dicom-viewer.component';
     @if (viewerUrl) {
       <app-dicom-viewer [url]="viewerUrl" [title]="viewerTitle" (closed)="closeViewer()" />
     }
-  `
+  `,
+  styles: [`
+    .dicom-upload-progress { display:grid; gap:.35rem; }
+    .dicom-upload-progress progress { width:100%; height:1rem; accent-color:var(--accent); }
+  `]
 })
 export class DicomComponent implements OnInit {
   @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
@@ -106,6 +125,10 @@ export class DicomComponent implements OnInit {
   patientsFailed = false;
   failed = false;
   busy = false;
+  uploading = false;
+  uploadProgress: number | null = null;
+  uploadError = '';
+  sampleFailed = false;
   pageSize = 10;
   viewerUrl: string | null = null;
   viewerTitle = 'DICOM çalışma';
@@ -140,7 +163,11 @@ export class DicomComponent implements OnInit {
   }
   chooseFile(event: Event): void {
     const target = event.target;
-    if (target instanceof HTMLInputElement) this.file = target.files?.item(0) ?? null;
+    if (target instanceof HTMLInputElement) {
+      this.file = target.files?.item(0) ?? null;
+      this.uploadError = '';
+      this.uploadProgress = null;
+    }
   }
   changePageSize(size: number): void {
     this.pageSize = size;
@@ -151,14 +178,34 @@ export class DicomComponent implements OnInit {
     this.busy = true;
     this.api.download(study.id).subscribe({
       next: file => {
-        if (this.viewerUrl) URL.revokeObjectURL(this.viewerUrl);
-        this.viewerUrl = URL.createObjectURL(file);
-        this.viewerTitle = study.originalFileName;
+        this.showInViewer(file, study.originalFileName);
         this.busy = false;
         this.changeDetector.markForCheck();
       },
       error: () => { this.busy = false; this.changeDetector.markForCheck(); }
     });
+  }
+  openSample(): void {
+    if (this.busy) return;
+    this.busy = true;
+    this.sampleFailed = false;
+    this.api.sample().subscribe({
+      next: file => {
+        this.showInViewer(file, this.language.translate('Sentetik örnek görüntü'));
+        this.busy = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.busy = false;
+        this.sampleFailed = true;
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+  private showInViewer(file: Blob, title: string): void {
+    if (this.viewerUrl) URL.revokeObjectURL(this.viewerUrl);
+    this.viewerUrl = URL.createObjectURL(file);
+    this.viewerTitle = title;
   }
   closeViewer(): void {
     if (this.viewerUrl) {
@@ -173,14 +220,49 @@ export class DicomComponent implements OnInit {
       return;
     }
     this.busy = true;
+    this.uploading = true;
+    this.uploadProgress = 0;
+    this.uploadError = '';
     this.api.upload(this.patientId, this.file).subscribe({
-      next: () => {
-        this.busy = false; this.file = null;
-        if (this.fileInput) this.fileInput.nativeElement.value = '';
-        this.toastr.success(this.language.translate('DICOM kaydı yüklendi.')); this.load();
+      next: event => {
+        if (event.type === HttpEventType.UploadProgress) {
+          this.uploadProgress = event.total ? Math.round(event.loaded / event.total * 100) : null;
+        } else if (event.type === HttpEventType.Response) {
+          if (!event.body) {
+            this.uploadError = this.language.translate('Sunucudan yükleme yanıtı alınamadı.');
+            this.busy = false;
+            this.uploading = false;
+            this.uploadProgress = null;
+            this.changeDetector.markForCheck();
+            return;
+          }
+          this.busy = false;
+          this.uploading = false;
+          this.uploadProgress = null;
+          this.file = null;
+          if (this.fileInput) this.fileInput.nativeElement.value = '';
+          this.toastr.success(this.language.translate('DICOM kaydı yüklendi.'));
+          this.load();
+        }
+        this.changeDetector.markForCheck();
       },
-      error: () => { this.busy = false; this.changeDetector.markForCheck(); }
+      error: (error: unknown) => {
+        this.busy = false;
+        this.uploading = false;
+        this.uploadProgress = null;
+        this.uploadError = this.uploadErrorMessage(error);
+        this.changeDetector.markForCheck();
+      }
     });
+  }
+  private uploadErrorMessage(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) return this.language.translate('DICOM yüklemesi tamamlanamadı.');
+    if (error.status === 0) return this.language.translate('API sunucusuna ulaşılamıyor. Sunucunun çalıştığını kontrol edin.');
+    if (error.status === 401) return this.language.translate('Oturum geçersiz veya süresi dolmuş.');
+    if (error.status === 403) return this.language.translate('Bu işlem için hesabınızın yetkisi yok.');
+    if (typeof error.error?.detail === 'string') return this.language.translate(error.error.detail);
+    if (typeof error.error?.title === 'string') return this.language.translate(error.error.title);
+    return this.language.translate('DICOM dosyası yüklenemedi. Lütfen yeniden deneyin.');
   }
   showDetails(study: DicomStudy): void {
     if (this.busy) return;
