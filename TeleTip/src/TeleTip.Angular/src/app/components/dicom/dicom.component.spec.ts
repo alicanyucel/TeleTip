@@ -11,6 +11,41 @@ import { TelecareService } from '../../services/telecare.service';
 import { DicomComponent } from './dicom.component';
 
 describe('DicomComponent', () => {
+  it('renders DICOM records returned by the API', () => {
+    TestBed.configureTestingModule({
+      imports: [DicomComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { session: () => ({ role: 'Admin', userId: 'admin' }) } },
+        { provide: DicomService, useValue: { list: () => of([{
+          id: 'study-1',
+          patientId: 'patient-1',
+          originalFileName: 'synthetic-ct-demo.dcm',
+          studyInstanceUid: 'study-uid',
+          seriesInstanceUid: 'series-uid',
+          sopInstanceUid: 'sop-uid',
+          modality: 'CT',
+          studyDate: '20270101',
+          seriesDescription: 'Synthetic phantom sample',
+          studyDescription: 'Synthetic CT Demo',
+          clinicalNotes: null,
+          status: 'Uploaded',
+          aiAnalysisId: null,
+          createdAt: '2027-01-01T01:37:36Z'
+        }]) } },
+        { provide: TelecareService, useValue: { patients: () => of([]) } },
+        { provide: LanguageService, useValue: { translate: (text: string) => text } },
+        { provide: ToastrService, useValue: {} }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(DicomComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('synthetic-ct-demo.dcm');
+    expect(fixture.componentInstance.studies).toHaveLength(1);
+  });
+
   it('shows the DICOM metadata interpretation in a modal', async () => {
     const analyze = vi.fn().mockReturnValue(of({
       id: 'analysis-1',

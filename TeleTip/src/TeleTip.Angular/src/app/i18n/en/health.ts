@@ -233,6 +233,7 @@ export const healthEnglish: Record<string, string> = {
   'Kayıtlar yükleniyor…': 'Loading records…',
   'Kayıtlar yüklenemedi.': 'Could not load records.',
   'DICOM kayıtları yüklendi.': 'DICOM records loaded.',
+  'DICOM kayıtlarını yenile': 'Refresh DICOM records',
   'DICOM kaydı bulunamadı.': 'No DICOM records found.',
   'Kayıt numarası': 'Record number',
   'Uzmanlık alanı': 'Specialization',

@@ -63,6 +63,9 @@ import { DicomViewerComponent } from './dicom-viewer.component';
           <option [ngValue]="50">50 kayıt</option>
         </select>
       </label>
+      <button type="button" [disabled]="loading || busy" (click)="load()">
+        {{ 'DICOM kayıtlarını yenile' | t }}
+      </button>
     </div>
     <app-search-box [(query)]="query" [(page)]="searchPage" [paginate]="true" [pageSize]="pageSize" [count]="(studies | search:query:['originalFileName', 'modality', 'studyDescription', 'clinicalNotes']).length" />
     @if (failed) { <p role="alert">{{ 'Kayıtlar yüklenemedi.' | t }} <button type="button" (click)="load()">{{ 'Tekrar dene' | t }}</button></p> }
