@@ -221,7 +221,7 @@ export const healthEnglish: Record<string, string> = {
   'DICOM dosyası yükleniyor…': 'Uploading DICOM file…',
   'DICOM yükleme ilerlemesi': 'DICOM upload progress',
   'Yükle': 'Upload',
-  'Yükleniyor…': 'Uploading…',
+  'Yükleme sürüyor…': 'Uploading…',
   'Sunucudan yükleme yanıtı alınamadı.': 'No upload response was received from the server.',
   'DICOM yüklemesi tamamlanamadı.': 'DICOM upload could not be completed.',
   'DICOM dosyası yüklenemedi. Lütfen yeniden deneyin.': 'The DICOM file could not be uploaded. Please try again.',

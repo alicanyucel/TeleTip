@@ -27,7 +27,7 @@ describe('DicomService', () => {
     expect(upload.request.body.get('file').size).toBe(file.size);
     upload.event({ type: HttpEventType.UploadProgress, loaded: file.size / 2, total: file.size });
     upload.flush({});
-    expect(uploadEvents).toEqual([HttpEventType.UploadProgress, HttpEventType.Response]);
+    expect(uploadEvents).toEqual([HttpEventType.Sent, HttpEventType.UploadProgress, HttpEventType.Response]);
     service.sample().subscribe();
     http.expectOne('/samples/synthetic-demo.dcm').flush(new Blob());
     service.list().subscribe();

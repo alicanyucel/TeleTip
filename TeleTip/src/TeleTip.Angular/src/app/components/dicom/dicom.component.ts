@@ -49,7 +49,7 @@ import { DicomViewerComponent } from './dicom-viewer.component';
       }
       @if (uploadError) { <p role="alert">{{ uploadError }}</p> }
       <button type="submit" [disabled]="busy || !file || !patientId || uploadForm.invalid || patientsFailed">
-        {{ (uploading ? 'Yükleniyor…' : 'Yükle') | t }}
+        {{ (uploading ? 'Yükleme sürüyor…' : 'Yükle') | t }}
       </button>
     </form>
     @if (loading) { <p>{{ 'Kayıtlar yükleniyor…' | t }}</p> }
