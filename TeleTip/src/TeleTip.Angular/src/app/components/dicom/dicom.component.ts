@@ -36,7 +36,7 @@ import { DicomViewerComponent } from './dicom-viewer.component';
     </div>
     <form class="form-card" #uploadForm="ngForm" (ngSubmit)="uploadForm.valid && upload()">
       <h2>{{ 'DICOM dosyası yükle' | t }}</h2>
-      @if (auth.session()?.role === 'Doctor') {
+      @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
         @if (patientsFailed) { <p role="alert">{{ 'Hasta listesi yüklenemedi.' | t }} <button type="button" (click)="loadPatients()">{{ 'Tekrar dene' | t }}</button></p> }
         <label>{{ 'Hasta' | t }}<select name="patientId" [(ngModel)]="patientId" required [disabled]="busy">
           <option value="">{{ 'Hasta seçin' | t }}</option>
@@ -86,7 +86,7 @@ import { DicomViewerComponent } from './dicom-viewer.component';
           <button type="button" [disabled]="busy" (click)="openViewer(study)">Görüntüleyicide aç</button>
           <button type="button" [disabled]="busy" (click)="showDetails(study)">{{ 'Ayrıntıları getir' | t }}</button>
           <button type="button" [disabled]="busy" (click)="download(study)">{{ 'Dosyayı indir' | t }}</button>
-          @if (auth.session()?.role === 'Doctor') {
+          @if (auth.session()?.role === 'Doctor' || auth.session()?.role === 'Admin') {
             <button type="button" [disabled]="busy" (click)="editNotes(study)">{{ 'Notu düzenle' | t }}</button>
           }
           <button type="button" [disabled]="busy" (click)="analyze(study)">{{ 'Metadata yorumunu iste' | t }}</button>
